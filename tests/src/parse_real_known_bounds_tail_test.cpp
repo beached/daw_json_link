@@ -22,6 +22,7 @@
 
 #if not defined( _WIN32 )
 #include <sys/mman.h>
+#include <unistd.h>
 #endif
 
 namespace {
@@ -93,14 +94,16 @@ namespace {
 
 #if not defined( _WIN32 )
 	/// Every whole and fraction digit count ending right before a page that
-	/// cannot be read
+	/// cannot be read.  The page size is not always 4096, e.g. it is 16384 on
+	/// macOS on Apple silicon, and mprotect needs a page aligned address
 	void test_end_of_page( std::mt19937_64 &rng ) {
+		auto const page_size = static_cast<std::size_t>( sysconf( _SC_PAGESIZE ) );
 		auto *const pages = static_cast<char *>(
-		  mmap( nullptr, 8192, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS,
-		        -1, 0 ) );
+		  mmap( nullptr, 2 * page_size, PROT_READ | PROT_WRITE,
+		        MAP_PRIVATE | MAP_ANONYMOUS, -1, 0 ) );
 		daw_ensure( pages != MAP_FAILED );
-		daw_ensure( mprotect( pages + 4096, 4096, PROT_NONE ) == 0 );
-		auto *const last = pages + 4096;
+		daw_ensure( mprotect( pages + page_size, page_size, PROT_NONE ) == 0 );
+		auto *const last = pages + page_size;
 		for( int whole = 1; whole <= 20; ++whole ) {
 			for( int fraction = 0; fraction <= 20; ++fraction ) {
 				for( int n = 0; n < 20; ++n ) {
@@ -117,7 +120,7 @@ namespace {
 				}
 			}
 		}
-		munmap( pages, 8192 );
+		munmap( pages, 2 * page_size );
 	}
 #endif
 } // namespace
