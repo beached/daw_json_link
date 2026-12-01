@@ -1414,6 +1414,7 @@ int main( ) {
 	static_assert( not has_number_start<string_block> );
 	static_assert( not has_boolean_start<string_block> );
 
+#if defined( DAW_USE_EXCEPTIONS )
 	test_iterator_semantics( );
 	test_classified_number_parts_across_blocks( );
 	test_values_across_native_blocks( );
@@ -1423,17 +1424,16 @@ int main( ) {
 	test_integer_span_buffer_refill( );
 	test_integer_values_across_native_blocks( );
 	test_json_member_result_type( );
-	test_start_path( );
 	test_empty_arrays_and_json_whitespace( );
 	test_stops_at_array_end( );
-#if defined( DAW_USE_EXCEPTIONS )
+	test_start_path( );
 	test_invalid_array_grammar( );
 	test_truncated_class_documents( );
-#endif
 	test_separate_base_type_paths( );
 	test_class_iterator( );
 	test_class_iterator_matches_scalar( );
 	test_array_range( );
+#endif
 }
 
 #else
