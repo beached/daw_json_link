@@ -372,9 +372,9 @@ namespace daw::json {
 							// Every legal escape character (", \, /, b, f, n, r, t, u) is
 							// handled by an explicit case above; anything else following a
 							// backslash is not a valid JSON escape.
-							daw_json_error_weak( ErrorReason::InvalidString, parse_state );
 							*it++ = parse_state.front( );
 							parse_state.remove_prefix( );
+							daw_json_error_weak( ErrorReason::InvalidString, parse_state );
 						}
 					} else {
 						daw_json_assert_weak( not has_quote or

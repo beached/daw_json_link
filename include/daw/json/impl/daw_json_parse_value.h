@@ -89,6 +89,162 @@ namespace daw::json {
 				}
 			}
 
+			/// @brief The member a class mapping is parsed as when its
+			/// json_data_contract maps it to another member, as json_type_alias and
+			/// json_class_map do.  void for a class parsed from its members
+			template<typename JsonMember, typename = void>
+			struct class_contract_member {
+				using type = void;
+			};
+
+			template<typename JsonMember>
+			struct class_contract_member<
+			  JsonMember,
+			  std::void_t<typename json_data_contract_trait_t<
+			    typename JsonMember::wrapped_type>::json_member>> {
+				using type = typename json_data_contract_trait_t<
+				  typename JsonMember::wrapped_type>::json_member;
+			};
+
+			/// @brief How the value of a member may appear in the JSON.  A member that
+			/// was skipped is parsed from its known range, and a skipped string's
+			/// range has lost its quotes.  Any other value keeps its first character,
+			/// which the parsers of a known range check
+			struct skipped_value_kinds {
+				bool string;
+				bool non_string;
+			};
+
+			template<typename JsonMember>
+			[[nodiscard]] constexpr skipped_value_kinds allowed_skipped_values( ) {
+				if constexpr( is_json_nullable_v<JsonMember> ) {
+					// A null value is a missing member, that is handled before
+					return allowed_skipped_values<typename JsonMember::member_type>( );
+				} else {
+					constexpr auto type = JsonMember::expected_type;
+					if constexpr( type == JsonParseTypes::Real or
+					              type == JsonParseTypes::Signed or
+					              type == JsonParseTypes::Unsigned or
+					              type == JsonParseTypes::Bool ) {
+						constexpr auto quoting = JsonMember::literal_as_string;
+						return { quoting != options::LiteralAsStringOpt::Never,
+						         quoting != options::LiteralAsStringOpt::Always };
+					} else if constexpr( type == JsonParseTypes::StringRaw or
+					                     type == JsonParseTypes::StringEscaped or
+					                     type == JsonParseTypes::StringInsitu or
+					                     type == JsonParseTypes::Date ) {
+						return { true, false };
+					} else if constexpr( type == JsonParseTypes::Class ) {
+						using contract_member =
+						  typename class_contract_member<JsonMember>::type;
+						if constexpr( std::is_void_v<contract_member> ) {
+							return { false, true };
+						} else {
+							return allowed_skipped_values<contract_member>( );
+						}
+					} else if constexpr( type == JsonParseTypes::KeyValue or
+					                     type == JsonParseTypes::Array or
+					                     type == JsonParseTypes::SizedArray or
+					                     type == JsonParseTypes::KeyValueArray or
+					                     type == JsonParseTypes::Tuple ) {
+						return { false, true };
+					} else if constexpr( type == JsonParseTypes::Custom ) {
+						if constexpr( JsonMember::custom_json_type ==
+						              options::JsonCustomTypes::String ) {
+							return { true, false };
+						} else {
+							return { true, true };
+						}
+					} else {
+						// Variants and raw values can be any JSON type
+						return { true, true };
+					}
+				}
+			}
+
+			/// @brief The ErrorReason when a skipped value is not as JsonMember
+			/// allows.  It is the one the in order parsers give
+			template<typename JsonMember>
+			[[nodiscard]] constexpr ErrorReason skipped_value_error( ) {
+				if constexpr( is_json_nullable_v<JsonMember> ) {
+					return skipped_value_error<typename JsonMember::member_type>( );
+				} else {
+					constexpr auto type = JsonMember::expected_type;
+					if constexpr( type == JsonParseTypes::Real or
+					              type == JsonParseTypes::Signed or
+					              type == JsonParseTypes::Unsigned or
+					              type == JsonParseTypes::Bool ) {
+						if constexpr( JsonMember::literal_as_string ==
+						              options::LiteralAsStringOpt::Always ) {
+							return ErrorReason::InvalidNumberUnexpectedQuoting;
+						} else if constexpr( type == JsonParseTypes::Bool ) {
+							return ErrorReason::InvalidLiteral;
+						} else {
+							return ErrorReason::InvalidNumberStart;
+						}
+					} else if constexpr( type == JsonParseTypes::Class ) {
+						using contract_member =
+						  typename class_contract_member<JsonMember>::type;
+						if constexpr( std::is_void_v<contract_member> ) {
+							return ErrorReason::InvalidClassStart;
+						} else {
+							return skipped_value_error<contract_member>( );
+						}
+					} else if constexpr( type == JsonParseTypes::KeyValue ) {
+						return ErrorReason::ExpectedKeyValueToStartWithBrace;
+					} else if constexpr( type == JsonParseTypes::KeyValueArray ) {
+						return ErrorReason::ExpectedKeyValueArrayToStartWithBracket;
+					} else if constexpr( type == JsonParseTypes::Array or
+					                     type == JsonParseTypes::SizedArray or
+					                     type == JsonParseTypes::Tuple ) {
+						return ErrorReason::InvalidArrayStart;
+					} else {
+						return ErrorReason::InvalidString;
+					}
+				}
+			}
+
+			/// @brief Is JsonMember a raw value, through any nullable
+			template<typename JsonMember>
+			[[nodiscard]] constexpr bool is_raw_value_member( ) {
+				if constexpr( is_json_nullable_v<JsonMember> ) {
+					return is_raw_value_member<typename JsonMember::member_type>( );
+				} else {
+					return JsonMember::expected_type == JsonParseTypes::Unknown;
+				}
+			}
+
+			/// @brief A member that was skipped is parsed from the range of its
+			/// value.  Check the value is as JsonMember allows, and give a raw value
+			/// back its quotes.  The range of a skipped string starts after its
+			/// opening quote, any other value's at its first character.  A value is
+			/// after the opening brace or bracket of its class, so the character
+			/// before it can be read
+			/// @param loc the range of the skipped value, not null
+			template<typename JsonMember, typename ParseState>
+			DAW_ATTRIB_INLINE constexpr void
+			check_skipped_value( ParseState &loc ) {
+				constexpr auto allowed = allowed_skipped_values<JsonMember>( );
+				constexpr bool check_kind = not( allowed.string and allowed.non_string );
+				if constexpr( check_kind or is_raw_value_member<JsonMember>( ) ) {
+					[[maybe_unused]] bool const is_string =
+					  loc.class_first < loc.first and *std::prev( loc.first ) == '"';
+					if constexpr( check_kind ) {
+						daw_json_assert_weak( is_string ? allowed.string
+						                                : allowed.non_string,
+						                      skipped_value_error<JsonMember>( ),
+						                      loc );
+					}
+					if constexpr( is_raw_value_member<JsonMember>( ) ) {
+						// A raw value is the JSON text, so a string keeps its quotes
+						if( is_string ) {
+							--loc.first;
+							++loc.last;
+						}
+					}
+				}
+			}
+
 			template<typename JsonMember, bool KnownBounds, typename ParseState>
 			[[nodiscard]] constexpr json_result_t<JsonMember>
 			parse_value_real( ParseState &parse_state ) {
@@ -416,15 +572,18 @@ namespace daw::json {
 				using constructor_t = json_constructor_t<JsonMember>;
 
 				if constexpr( KnownBounds ) {
-					// We have already checked if it is a true/false
 					if constexpr( ParseState::is_unchecked_input ) {
 						return static_cast<bool>( parse_state.counter );
 					} else {
-						switch( parse_state.front( ) ) {
-						case 't':
+						// The range may be the contents of a quoted bool, so it must be
+						// exactly true or false
+						if( std::size( parse_state ) == 4 and
+						    parse_state.starts_with( "true" ) ) {
 							return construct_value<json_result_t<JsonMember>, constructor_t>(
 							  parse_state, true );
-						case 'f':
+						}
+						if( std::size( parse_state ) == 5 and
+						    parse_state.starts_with( "false" ) ) {
 							return construct_value<json_result_t<JsonMember>, constructor_t>(
 							  parse_state, false );
 						}
@@ -1263,7 +1422,10 @@ namespace daw::json {
 								return result;
 							}
 						} else {
-							// Known Bounds
+							// Known Bounds, the element was skipped
+							if( not parse_state2.is_null( ) ) {
+								check_skipped_value<json_member_t>( parse_state2 );
+							}
 							return parse_value<json_member_t,
 							                   true,
 							                   json_member_t::expected_type>( parse_state2 );

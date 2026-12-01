@@ -150,6 +150,7 @@ namespace daw::json {
 				}
 
 				// Member was previously skipped
+				check_skipped_value<without_name<JsonMember>>( loc );
 				return member_parser.template parse<true>( loc );
 			}
 
