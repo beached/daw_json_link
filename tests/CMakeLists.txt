@@ -1310,6 +1310,18 @@ add_test( NAME number_range_check_test COMMAND number_range_check_test )
 add_dependencies( ci_tests number_range_check_test )
 add_dependencies( full number_range_check_test )
 
+add_executable( to_formatted_string_test src/to_formatted_string_test.cpp )
+target_link_libraries( to_formatted_string_test PRIVATE json_test )
+add_test( NAME to_formatted_string_test COMMAND to_formatted_string_test )
+add_dependencies( ci_tests to_formatted_string_test )
+add_dependencies( full to_formatted_string_test )
+
+add_executable( from_json_array_test src/from_json_array_test.cpp )
+target_link_libraries( from_json_array_test PRIVATE json_test )
+add_test( NAME from_json_array_test COMMAND from_json_array_test )
+add_dependencies( ci_tests from_json_array_test )
+add_dependencies( full from_json_array_test )
+
 add_executable( decode_member_name_test src/decode_member_name_test.cpp )
 target_link_libraries( decode_member_name_test PRIVATE json_test )
 add_test( NAME decode_member_name_test COMMAND decode_member_name_test )

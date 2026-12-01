@@ -183,8 +183,10 @@ namespace daw::json {
 				constexpr bool is_range_checked =
 				  RangeChecked != options::JsonRangeCheck::Never;
 
-				daw::not_null<char const *> first = parse_state.first;
-				daw::not_null<char const *> last = parse_state.last;
+				daw_dbg_ensure( parse_state.first != nullptr );
+				char const *first = parse_state.first;
+				daw_dbg_ensure( parse_state.last != nullptr );
+				char const *last = parse_state.last;
 				uresult_t result = uresult_t( );
 				// The bounds may come from a skip, which takes any number, so a
 				// fraction or exponent is caught here
@@ -280,7 +282,7 @@ namespace daw::json {
 				                             typename ParseState::iterator> ) {
 					parse_state.first = first;
 				} else {
-					parse_state.first += first.get( ) - parse_state.first;
+					parse_state.first += first - parse_state.first;
 				}
 				// When range checked, result is <= max_value<Unsigned> here
 				return daw::construct_a<Unsigned>( static_cast<Unsigned>( result ) );
@@ -306,11 +308,11 @@ namespace daw::json {
 				                      ErrorReason::UnexpectedEndOfData,
 				                      parse_state );
 				daw_dbg_ensure( parse_state.first != nullptr );
-				auto first = parse_state.first;
+				char const *first = parse_state.first;
 				auto const orig_first = first;
 				(void)orig_first; // only used inside if constexpr and gcc9 warns
 				daw_dbg_ensure( parse_state.last != nullptr );
-				auto const last = parse_state.last;
+				char const *last = parse_state.last;
 				uresult_t result = uresult_t( );
 				bool has_eight =
 				  last - first >= 8 ? is_made_of_eight_digits_cx( first ) : false;
@@ -404,7 +406,7 @@ namespace daw::json {
 				                             typename ParseState::iterator> ) {
 					parse_state.first = first;
 				} else {
-					parse_state.first += first.get( ) - parse_state.first;
+					parse_state.first += first - parse_state.first;
 				}
 				// When range checked, result is <= max_value<Unsigned> here
 				return daw::construct_a<Unsigned>(

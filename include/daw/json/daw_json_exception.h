@@ -19,6 +19,7 @@
 
 #include <cstddef>
 #include <exception>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -321,38 +322,47 @@ namespace daw::json {
 		/***
 		 * Helper to provide output formatted information about json_exception
 		 * @param je json_exception to be formatted
+		 * @param json_document the document that was parsed when je was thrown.
+		 * The location is only shown when the error is inside of it.
 		 * @return string representation of json_exception
 		 */
 		DAW_ATTRIB_NOINLINE [[nodiscard]] DAW_JSON_CPP26_CX_EXCEPT std::string
 		to_formatted_string( json_exception const &je,
-		                     char const *json_document = nullptr ) {
+		                     std::string_view json_document ) {
 			using namespace std::string_literals;
 			std::string result = "reason: "s + je.reason( );
-			if( json_document == nullptr or je.parse_location( ) == nullptr ) {
+			char const *const first = std::data( json_document );
+			char const *const last = daw::data_end( json_document );
+			char const *const location = je.parse_location( );
+			if( first == nullptr or location == nullptr or
+			    std::less<>{ }( location, first ) or
+			    std::less<>{ }( last, location ) ) {
 				return result;
 			}
-			char const *last_nl = nullptr;
+			// The start of the line holding the error, first when there is no
+			// newline before it
+			char const *line_start = first;
 			auto const line_no =
-			  daw::algorithm::accumulate( json_document,
-			                              je.parse_location( ),
+			  daw::algorithm::accumulate( first,
+			                              location,
 			                              std::size_t{ 1 },
 			                              [&]( std::size_t count, char const &c ) {
 				                              if( c == '\n' ) {
-					                              last_nl = &c;
+					                              line_start = &c + 1;
 					                              ++count;
 				                              }
 				                              return count;
 			                              } );
 			auto const col_no =
-			  static_cast<std::size_t>( je.parse_location( ) - last_nl ) + 1U;
+			  static_cast<std::size_t>( location - line_start ) + 1U;
+			// Up to 50 characters before the error, never before first, and the
+			// character at the error unless it is at the end of the document
 			auto const previous_char_count =
 			  (std::min)( { static_cast<std::size_t>( 50 ),
-			                static_cast<std::size_t>( std::distance(
-			                  json_document, je.parse_location( ) + 1 ) ) } );
-			auto const loc_data = std::string_view(
-			  std::prev( je.parse_location( ),
-			             static_cast<std::ptrdiff_t>( previous_char_count ) ),
-			  previous_char_count + 1 );
+			                static_cast<std::size_t>( location - first ) } );
+			auto const loc_data =
+			  std::string_view( location - previous_char_count,
+			                    previous_char_count + ( location < last ? 1U : 0U ) );
 			result += " \nlocation: near line: " + std::to_string( line_no ) +
 			          " col: " + std::to_string( col_no ) + "\n\"";
 #if not defined( DAW_JSON_NO_COLOUR )
@@ -384,6 +394,24 @@ namespace daw::json {
 #endif
 			result += "\"\n";
 			return result;
+		}
+
+		/***
+		 * Helper to provide output formatted information about json_exception
+		 * @param je json_exception to be formatted
+		 * @param json_document zero terminated document that was parsed when je
+		 * was thrown. Use the std::string_view overload when the document is not
+		 * zero terminated.
+		 * @return string representation of json_exception
+		 */
+		DAW_ATTRIB_NOINLINE [[nodiscard]] DAW_JSON_CPP26_CX_EXCEPT std::string
+		to_formatted_string( json_exception const &je,
+		                     char const *json_document = nullptr ) {
+			if( json_document == nullptr ) {
+				using namespace std::string_literals;
+				return "reason: "s + je.reason( );
+			}
+			return to_formatted_string( je, std::string_view( json_document ) );
 		}
 	} // namespace DAW_JSON_VER
 } // namespace daw::json
