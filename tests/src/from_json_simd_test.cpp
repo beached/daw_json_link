@@ -9,7 +9,7 @@
 #include <tuple>
 #include <variant>
 #include <vector>
-#if defined( DAW_JSON_HAS_FROM_JSON_SIMD )
+#if defined( DAW_JSON_HAS_FROM_JSON_SIMD ) and defined( DAW_USE_EXCEPTIONS )
 void check( bool v ) {
 	if( !v ) {
 		std::abort( );
@@ -221,7 +221,7 @@ namespace daw::json {
 		using type = json_member_list<
 		  json_key_value<by_name, std::map<std::string, int>, int>,
 		  json_key_value<by_id, std::map<std::int64_t, std::string>, std::string,
-		                 json_number_no_name<
+			               json_number_no_name<
 		                   std::int64_t, options::number_opt(
 		                                   options::LiteralAsStringOpt::Always )>>>;
 	};
@@ -238,7 +238,7 @@ namespace daw::json {
 		using type = json_type_alias<json_key_value_no_name<
 		  std::map<std::uint64_t, int>, int,
 		  json_number_no_name<std::uint64_t,
-		                      options::number_opt(
+			                    options::number_opt(
 		                        options::LiteralAsStringOpt::Always )>>>;
 	};
 	template<>
@@ -280,10 +280,10 @@ namespace daw::json {
 		static constexpr char first[] = "first", second[] = "second";
 		using type = json_member_list<
 		  json_custom<first, scan_lifetime, scan_lifetime_converter, use_default,
-		              options::json_custom_opt(
+			            options::json_custom_opt(
 		                options::JsonCustomTypes::Literal )>,
 		  json_custom<second, scan_lifetime, scan_lifetime_converter, use_default,
-		              options::json_custom_opt(
+			            options::json_custom_opt(
 		                options::JsonCustomTypes::Literal )>>;
 	};
 
@@ -315,8 +315,8 @@ namespace daw::json {
 		static constexpr char id[] = "id", value[] = "value", points[] = "points";
 		using type =
 		  json_member_list<json_number<id, int>,
-		                   json_number_null<value, std::optional<double>>,
-		                   json_array<points, std::tuple<double, double>>>;
+			                 json_number_null<value, std::optional<double>>,
+			                 json_array<points, std::tuple<double, double>>>;
 		static auto to_json_data( scan_record const &v ) {
 			return std::tie( v.id, v.value, v.points );
 		}
@@ -344,7 +344,7 @@ namespace daw::json {
 		static constexpr char name[] = "name", tags[] = "tags";
 		using type =
 		  json_member_list<json_string_insitu<name>,
-		                   json_array<tags, json_string_insitu_no_name<>>>;
+			                 json_array<tags, json_string_insitu_no_name<>>>;
 	};
 	template<>
 	struct json_data_contract<scan_fb_point> {
@@ -357,9 +357,9 @@ namespace daw::json {
 		                      values[] = "values", size[] = "size";
 		using type = json_member_list<
 		  json_tagged_variant<value, scan_fb_variant_t, json_number<type_mem, int>,
-		                      scan_fb_switcher>,
+			                    scan_fb_switcher>,
 		  json_sized_array<values, int, json_number<size, std::size_t>,
-		                   std::vector<int>, scan_fb_sized_vector>>;
+			                 std::vector<int>, scan_fb_sized_vector>>;
 	};
 	template<>
 	struct json_data_contract<scan_fb_v1> {
@@ -387,7 +387,7 @@ namespace daw::json {
 		  json_number<id, int>, json_class<tagged, scan_fb_tagged>,
 		  json_array<configs, scan_fb_config>, json_array<empty, scan_fb_empty>,
 		  json_custom<any, std::string, scan_fb_any_string, scan_fb_any_string,
-		              options::json_custom_opt( options::JsonCustomTypes::Any )>>;
+			            options::json_custom_opt( options::JsonCustomTypes::Any )>>;
 	};
 } // namespace daw::json
 template<class T>
@@ -512,7 +512,7 @@ int main( ) {
 	           daw::json::options::MustVerifyEndOfDataIsValid::no> ) == 1 );
 	check(
 	  from_json_simd<scan_record>( R"({"points":[],"id":4})",
-	                               daw::json::options::parse_flags<
+		                             daw::json::options::parse_flags<
 	                                 daw::json::options::CheckedParseMode::no> )
 	    .id == 4 );
 
@@ -552,10 +552,10 @@ int main( ) {
 	reject<std::vector<int>>( "[1 2]" );
 	// By default, like simdjson's On-Demand, a skipped class or array only has
 	// its depth counted.  options::StrictSkipChecks::yes checks its structure
-	// too, nesting at most DAW_JSON_STRICT_SKIP_MAX_DEPTH deep.  Neither recurses,
-	// so deep input cannot overflow the stack
-	auto const strict = daw::json::options::parse_flags<
-	  daw::json::options::StrictSkipChecks::yes>;
+	// too, nesting at most DAW_JSON_STRICT_SKIP_MAX_DEPTH deep.  Neither
+	// recurses, so deep input cannot overflow the stack
+	auto const strict =
+	  daw::json::options::parse_flags<daw::json::options::StrictSkipChecks::yes>;
 	auto const strict_rejects = [&]( std::string const &text ) {
 		try {
 			(void)from_json_simd<scan_record>( text, strict );
@@ -572,7 +572,8 @@ int main( ) {
 	check( from_json_simd<scan_record>(
 	         nested_skip( DAW_JSON_STRICT_SKIP_MAX_DEPTH, "" ), strict )
 	         .id == 4 );
-	check( strict_rejects( nested_skip( DAW_JSON_STRICT_SKIP_MAX_DEPTH + 1, "" ) ) );
+	check(
+	  strict_rejects( nested_skip( DAW_JSON_STRICT_SKIP_MAX_DEPTH + 1, "" ) ) );
 	for( auto const &balanced :
 	     { nested_skip( 3, "1 2" ),
 	       std::string( R"({"id":4,"points":[],"o":[[[}]]})" ),
@@ -585,13 +586,20 @@ int main( ) {
 	// the scalar checked skips do
 	for( auto const &unspelled :
 	     { R"({"id":4,"o":{"a":[tru,-,{"b":nul},],},"points":[]})",
-	       R"({"id":4,"o":x,"points":[]})", R"({"id":4,"o":tru,"points":[]})",
-	       R"({"id":4,"points":[],"o":nul})", R"({"id":4,"o":[falsey],"points":[]})",
-	       R"({"id":4,"o":[truex],"points":[]})", R"({"id":4,"o":[1.],"points":[]})",
-	       R"({"id":4,"o":[.5],"points":[]})", R"({"id":4,"o":[-],"points":[]})",
-	       R"({"id":4,"o":[+],"points":[]})", R"({"id":4,"o":[1e],"points":[]})",
-	       R"({"id":4,"o":1e+,"points":[]})", R"({"id":4,"o":1e-x,"points":[]})",
-	       R"({"id":4,"o":[1x],"points":[]})", R"({"id":4,"o":[0x1],"points":[]})",
+	       R"({"id":4,"o":x,"points":[]})",
+	       R"({"id":4,"o":tru,"points":[]})",
+	       R"({"id":4,"points":[],"o":nul})",
+	       R"({"id":4,"o":[falsey],"points":[]})",
+	       R"({"id":4,"o":[truex],"points":[]})",
+	       R"({"id":4,"o":[1.],"points":[]})",
+	       R"({"id":4,"o":[.5],"points":[]})",
+	       R"({"id":4,"o":[-],"points":[]})",
+	       R"({"id":4,"o":[+],"points":[]})",
+	       R"({"id":4,"o":[1e],"points":[]})",
+	       R"({"id":4,"o":1e+,"points":[]})",
+	       R"({"id":4,"o":1e-x,"points":[]})",
+	       R"({"id":4,"o":[1x],"points":[]})",
+	       R"({"id":4,"o":[0x1],"points":[]})",
 	       R"({"id":4,"o":{"c":1.5.5},"points":[]})" } ) {
 		check( from_json_simd<scan_record>( unspelled ).id == 4 );
 		check( strict_rejects( unspelled ) );
@@ -600,8 +608,10 @@ int main( ) {
 	// skipped numbers, the number parsers check them
 	for( auto const &spelled :
 	     { R"({"id":4,"o":[1e+5,-0.5E-3,0,-0,true,false,null,"x"],"points":[]})",
-	       R"({"id":4,"o":+1,"points":[]})", R"({"id":4,"o":[01,-00.5e+1],"points":[]})",
-	       R"({"id":4,"points":[],"o":007})", R"({"id":4,"points":[],"o":true})" } ) {
+	       R"({"id":4,"o":+1,"points":[]})",
+	       R"({"id":4,"o":[01,-00.5e+1],"points":[]})",
+	       R"({"id":4,"points":[],"o":007})",
+	       R"({"id":4,"points":[],"o":true})" } ) {
 		check( from_json_simd<scan_record>( spelled, strict ).id == 4 );
 	}
 	reject<std::vector<int>>( "[1,2" );
@@ -627,14 +637,18 @@ int main( ) {
 	// Tuple members with positions are read in order, skipping the elements
 	// between them, the same as the scalar parser
 #if not defined( DAW_JSON_BUGFIX_MSVC_EVAL_ORDER_002 )
-	static_assert( daw::json::json_details::simd_parse::forward_supported<
-	               daw::json::json_details::json_deduced_type<scan_gapped_point>>( ) );
-	static_assert( daw::json::json_details::simd_parse::forward_supported<
-	               daw::json::json_details::json_deduced_type<scan_ordered_point>>( ) );
+	static_assert(
+	  daw::json::json_details::simd_parse::forward_supported<
+	    daw::json::json_details::json_deduced_type<scan_gapped_point>>( ) );
+	static_assert(
+	  daw::json::json_details::simd_parse::forward_supported<
+	    daw::json::json_details::json_deduced_type<scan_ordered_point>>( ) );
 #endif
-	for( std::string_view const doc :
-	     { R"([1,[2,[]],{"x":3},4])", "[1,2,3,4,5,6]", "[1,2,3,4,5,6,7,[8]]",
-	       "[1,2,3,4,]", "[1,2,3,4,5,null]" } ) {
+	for( std::string_view const doc : { R"([1,[2,[]],{"x":3},4])",
+	                                    "[1,2,3,4,5,6]",
+	                                    "[1,2,3,4,5,6,7,[8]]",
+	                                    "[1,2,3,4,]",
+	                                    "[1,2,3,4,5,null]" } ) {
 		auto const simd = from_json_simd<scan_gapped_point>( doc );
 		auto const scalar = daw::json::from_json<scan_gapped_point>( doc );
 		check( simd.a == scalar.a and simd.b == scalar.b and simd.c == scalar.c );
@@ -808,18 +822,21 @@ int main( ) {
 	// Values that are not walked from the index are given to the scalar parser
 	// within their bounds, while the values around them are walked
 	static_assert( sp::forward_supported<json_deduced_type<scan_fb_holder>>( ) );
-	static_assert( not sp::forward_supported<json_deduced_type<scan_fb_tagged>>( ) );
+	static_assert(
+	  not sp::forward_supported<json_deduced_type<scan_fb_tagged>>( ) );
 	static_assert( not sp::forward_supported<
 	               sp::aliased_member_t<json_deduced_type<scan_fb_config>>>( ) );
-	static_assert( not sp::forward_supported<json_deduced_type<scan_fb_empty>>( ) );
-	for( std::string const fb_doc :
-	     { R"({"id":1,"tagged":{"type":2,"value":{"x":3,"y":4},"size":2,"values":[5,6]},)"
-	       R"("configs":[{"version":1,"file":"a"},{"n":7,"version":2}],)"
-	       R"("empty":[{},{ }],"any":{"a":[1,{"b":2}]}})",
-	       R"({"any" : [1, "]"] ,"empty":[],"configs":[],"id":2,)"
-	       R"("tagged":{"value":"s","values":[],"size":0,"type":1}})",
-	       R"({"id":3,"tagged":{"values":[8],"value":9,"type":0,"size":1},)"
-	       R"("configs":[{"file":"b\"c","version":1}],"empty":[{}],"any":"q"})" } ) {
+	static_assert(
+	  not sp::forward_supported<json_deduced_type<scan_fb_empty>>( ) );
+	for(
+	  std::string const fb_doc :
+	  { R"({"id":1,"tagged":{"type":2,"value":{"x":3,"y":4},"size":2,"values":[5,6]},)"
+		  R"("configs":[{"version":1,"file":"a"},{"n":7,"version":2}],)"
+		  R"("empty":[{},{ }],"any":{"a":[1,{"b":2}]}})",
+		  R"({"any" : [1, "]"] ,"empty":[],"configs":[],"id":2,)"
+		  R"("tagged":{"value":"s","values":[],"size":0,"type":1}})",
+		  R"({"id":3,"tagged":{"values":[8],"value":9,"type":0,"size":1},)"
+		  R"("configs":[{"file":"b\"c","version":1}],"empty":[{}],"any":"q"})" } ) {
 		auto const simd = from_json_simd<scan_fb_holder>( fb_doc );
 		auto const scalar = daw::json::from_json<scan_fb_holder>( fb_doc );
 		check( simd.id == scalar.id and simd.any == scalar.any );
@@ -829,7 +846,8 @@ int main( ) {
 		if( auto const *p = std::get_if<scan_fb_point>( &simd.tagged.value ) ) {
 			auto const &q = std::get<scan_fb_point>( scalar.tagged.value );
 			check( p->x == q.x and p->y == q.y );
-		} else if( auto const *str = std::get_if<std::string>( &simd.tagged.value ) ) {
+		} else if( auto const *str =
+		             std::get_if<std::string>( &simd.tagged.value ) ) {
 			check( *str == std::get<std::string>( scalar.tagged.value ) );
 		} else {
 			check( std::get<int>( simd.tagged.value ) ==

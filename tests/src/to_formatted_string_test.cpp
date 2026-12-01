@@ -56,6 +56,7 @@ std::string format_error_zstring( std::string const &json_doc ) {
 }
 
 int main( ) {
+#if defined( DAW_USE_EXCEPTIONS )
 	// Error near the start of the document
 	auto result = format_error( "[1,x]" );
 	daw_ensure( contains( result, "line: 1 col: 4" ) );
@@ -118,4 +119,5 @@ int main( ) {
 	auto const other_doc = std::string( "[1,x]" );
 	result = daw::json::to_formatted_string( *je, other_doc );
 	daw_ensure( contains( result, "reason: " ) and not has_location( result ) );
+#endif
 }

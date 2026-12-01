@@ -38,6 +38,7 @@ int main( ) {
 	daw_ensure( parse( "  [1,2]  " ) == std::vector<int>{ 1, 2 } );
 	daw_ensure( parse( "\n\t[1]\r\n" ) == std::vector<int>{ 1 } );
 
+#if defined( DAW_USE_EXCEPTIONS )
 	// A document that is only whitespace has no array and must not be read past
 	// its end
 	expect_error( " ", daw::json::ErrorReason::InvalidArrayStart );
@@ -45,4 +46,5 @@ int main( ) {
 	expect_error( "\n\t\r ", daw::json::ErrorReason::InvalidArrayStart );
 	expect_error( "  x", daw::json::ErrorReason::InvalidArrayStart );
 	expect_error( "", daw::json::ErrorReason::EmptyJSONDocument );
+#endif
 }
