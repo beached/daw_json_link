@@ -1304,6 +1304,12 @@ add_test( NAME issue_496_test COMMAND issue_496_test WORKING_DIRECTORY "${CMAKE_
 add_dependencies( ci_tests issue_496_test )
 add_dependencies( full issue_496_test )
 
+add_executable( number_range_check_test src/number_range_check_test.cpp )
+target_link_libraries( number_range_check_test PRIVATE json_test )
+add_test( NAME number_range_check_test COMMAND number_range_check_test )
+add_dependencies( ci_tests number_range_check_test )
+add_dependencies( full number_range_check_test )
+
 add_executable( decode_member_name_test src/decode_member_name_test.cpp )
 target_link_libraries( decode_member_name_test PRIVATE json_test )
 add_test( NAME decode_member_name_test COMMAND decode_member_name_test )

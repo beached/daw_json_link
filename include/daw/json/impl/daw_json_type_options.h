@@ -47,9 +47,9 @@ namespace daw::json {
 			/// @brief Control if narrowing checks are performed
 			enum class JsonRangeCheck : unsigned {
 				/// Do not attempt to check for narrowing when parsing integral types
-				Never,
+				Never = 0,
 				/// Attempt to check for narrowing when parsing integral types
-				CheckForNarrowing
+				CheckForNarrowing = 1
 			}; // 1bit
 		} // namespace options
 
