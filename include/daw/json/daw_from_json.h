@@ -596,14 +596,10 @@ namespace daw::json {
 		/// @return A Container containing parsed data from JSON string
 		/// @throws daw::json::json_exception
 		template<typename JsonElement, typename Container, typename Constructor,
-		         bool KnownBounds, typename String, auto... PolicyFlags>
+		         bool KnownBounds, auto... PolicyFlags>
 		[[nodiscard]] constexpr Container
-		from_json_array( String &&json_data,
+		from_json_array( daw::string_view json_data,
 		                 options::parse_flags_t<PolicyFlags...> ) {
-			static_assert(
-			  json_details::is_string_view_like_v<String>,
-			  "String type must have a be a contiguous range of Characters" );
-
 			daw_json_ensure( std::size( json_data ) != 0,
 			                 ErrorReason::EmptyJSONDocument );
 			daw_json_ensure( std::data( json_data ) != nullptr,
@@ -622,33 +618,28 @@ namespace daw::json {
 			using ParsePolicy =
 			  BasicParsePolicy<options::parse_flags_t<PolicyFlags...>::value>;
 
-			/// A daw::string_view knows at runtime if it is zero terminated
-			if constexpr( json_details::can_use_runtime_zstring_v<ParsePolicy,
-			                                                      String> ) {
+			/// A daw::string_view knows at runtime if it is zero terminated, e.g.
+			/// when made from a std::string or a string literal.  Allow optimization
+			/// on that
+			if constexpr( not ParsePolicy::is_zero_terminated_string ) {
 				if( json_details::is_runtime_zstring<ParsePolicy>( json_data ) ) {
 					constexpr auto zstring_flags =
 					  options::parse_flags<PolicyFlags...,
 					                       options::ZeroTerminatedString::yes>;
 					return from_json_array<JsonElement, Container, Constructor, KnownBounds>(
-					  DAW_FWD( json_data ), zstring_flags );
+					  json_data, zstring_flags );
 				}
 			}
 
-			/// @brief If the string is known to have a trailing zero, allow
-			/// optimization on that
-			using policy_zstring_t = json_details::apply_zstring_policy_option_t<
-			  ParsePolicy,
-			  String,
-			  options::ZeroTerminatedString::yes>;
-
 			using ParseState =
-			  daw::conditional_t<policy_zstring_t::is_default_parse_policy,
+			  daw::conditional_t<ParsePolicy::is_default_parse_policy,
 			                     DefaultParsePolicy,
-			                     policy_zstring_t>;
+			                     ParsePolicy>;
 			auto parse_state =
 			  ParseState{ std::data( json_data ), daw::data_end( json_data ) };
 
-			parse_state.trim_left_unchecked( );
+			// The document may be all whitespace and not zero terminated
+			parse_state.trim_left_checked( );
 #if defined( DAW_JSON_BUGFIX_FROM_JSON_001 )
 			daw_json_ensure( parse_state.is_opening_bracket_checked( ),
 			                 ErrorReason::InvalidArrayStart,
@@ -682,13 +673,11 @@ namespace daw::json {
 		/// @return A Container containing parsed data from JSON string
 		/// @throws daw::json::json_exception
 		template<typename JsonElement, typename Container, typename Constructor,
-		         bool KnownBounds, typename String>
-		[[nodiscard]] constexpr Container from_json_array( String &&json_data ) {
-			static_assert(
-			  json_details::is_string_view_like_v<String>,
-			  "String type must have a be a contiguous range of Characters" );
+		         bool KnownBounds>
+		[[nodiscard]] constexpr Container
+		from_json_array( daw::string_view json_data ) {
 			return from_json_array<JsonElement, Container, Constructor, KnownBounds>(
-			  DAW_FWD( json_data ), options::parse_flags<> );
+			  json_data, options::parse_flags<> );
 		}
 
 		/// @brief Parse JSON data where the root item is an array
@@ -705,14 +694,10 @@ namespace daw::json {
 		/// @return A Container containing parsed data from JSON string
 		/// @throws daw::json::json_exception
 		template<typename JsonElement, typename Container, typename Constructor,
-		         bool KnownBounds, typename String, auto... PolicyFlags>
+		         bool KnownBounds, auto... PolicyFlags>
 		[[nodiscard]] constexpr Container
-		from_json_array( String &&json_data, std::string_view member_path,
+		from_json_array( daw::string_view json_data, std::string_view member_path,
 		                 options::parse_flags_t<PolicyFlags...> ) {
-			static_assert(
-			  json_details::is_string_view_like_v<String>,
-			  "String type must have a be a contiguous range of Characters" );
-
 			daw_json_ensure( std::size( json_data ) != 0,
 			                 ErrorReason::EmptyJSONDocument );
 			daw_json_ensure( std::data( json_data ) != nullptr,
@@ -733,29 +718,23 @@ namespace daw::json {
 			using ParsePolicy =
 			  BasicParsePolicy<options::parse_flags_t<PolicyFlags...>::value>;
 
-			/// A daw::string_view knows at runtime if it is zero terminated
-			if constexpr( json_details::can_use_runtime_zstring_v<ParsePolicy,
-			                                                      String> ) {
+			/// A daw::string_view knows at runtime if it is zero terminated, e.g.
+			/// when made from a std::string or a string literal.  Allow optimization
+			/// on that
+			if constexpr( not ParsePolicy::is_zero_terminated_string ) {
 				if( json_details::is_runtime_zstring<ParsePolicy>( json_data ) ) {
 					constexpr auto zstring_flags =
 					  options::parse_flags<PolicyFlags...,
 					                       options::ZeroTerminatedString::yes>;
 					return from_json_array<JsonElement, Container, Constructor, KnownBounds>(
-					  DAW_FWD( json_data ), member_path, zstring_flags );
+					  json_data, member_path, zstring_flags );
 				}
 			}
 
-			/// @brief If the string is known to have a trailing zero, allow
-			/// optimization on that
-			using policy_zstring_t = json_details::apply_zstring_policy_option_t<
-			  ParsePolicy,
-			  String,
-			  options::ZeroTerminatedString::yes>;
-
 			using ParseState =
-			  daw::conditional_t<policy_zstring_t::is_default_parse_policy,
+			  daw::conditional_t<ParsePolicy::is_default_parse_policy,
 			                     DefaultParsePolicy,
-			                     policy_zstring_t>;
+			                     ParsePolicy>;
 			auto first = std::data( json_data );
 			auto last = daw::data_end( json_data );
 			if( first != last and last[-1] == 0 ) {
@@ -773,7 +752,7 @@ namespace daw::json {
 				daw_json_ensure( jv, ErrorReason::JSONPathNotFound );
 			}
 			auto parse_state = jv.get_raw_state( );
-			parse_state.trim_left_unchecked( );
+			parse_state.trim_left_checked( );
 #if defined( DAW_JSON_BUGFIX_FROM_JSON_001 )
 			daw_json_ensure( parse_state.is_opening_bracket_checked( ),
 			                 ErrorReason::InvalidArrayStart,
@@ -810,15 +789,11 @@ namespace daw::json {
 		/// @return A Container containing parsed data from JSON string
 		/// @throws daw::json::json_exception
 		template<typename JsonElement, typename Container, typename Constructor,
-		         bool KnownBounds, typename String>
+		         bool KnownBounds>
 		[[nodiscard]] constexpr Container
-		from_json_array( String &&json_data, std::string_view member_path ) {
-			static_assert(
-			  json_details::is_string_view_like_v<String>,
-			  "String type must have a be a contiguous range of Characters" );
-
+		from_json_array( daw::string_view json_data, std::string_view member_path ) {
 			return from_json_array<JsonElement, Container, Constructor, KnownBounds>(
-			  DAW_FWD( json_data ), member_path, options::parse_flags<> );
+			  json_data, member_path, options::parse_flags<> );
 		}
 	} // namespace DAW_JSON_VER
 } // namespace daw::json

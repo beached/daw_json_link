@@ -89,6 +89,162 @@ namespace daw::json {
 				}
 			}
 
+			/// @brief The member a class mapping is parsed as when its
+			/// json_data_contract maps it to another member, as json_type_alias and
+			/// json_class_map do.  void for a class parsed from its members
+			template<typename JsonMember, typename = void>
+			struct class_contract_member {
+				using type = void;
+			};
+
+			template<typename JsonMember>
+			struct class_contract_member<
+			  JsonMember,
+			  std::void_t<typename json_data_contract_trait_t<
+			    typename JsonMember::wrapped_type>::json_member>> {
+				using type = typename json_data_contract_trait_t<
+				  typename JsonMember::wrapped_type>::json_member;
+			};
+
+			/// @brief How the value of a member may appear in the JSON.  A member that
+			/// was skipped is parsed from its known range, and a skipped string's
+			/// range has lost its quotes.  Any other value keeps its first character,
+			/// which the parsers of a known range check
+			struct skipped_value_kinds {
+				bool string;
+				bool non_string;
+			};
+
+			template<typename JsonMember>
+			[[nodiscard]] constexpr skipped_value_kinds allowed_skipped_values( ) {
+				if constexpr( is_json_nullable_v<JsonMember> ) {
+					// A null value is a missing member, that is handled before
+					return allowed_skipped_values<typename JsonMember::member_type>( );
+				} else {
+					constexpr auto type = JsonMember::expected_type;
+					if constexpr( type == JsonParseTypes::Real or
+					              type == JsonParseTypes::Signed or
+					              type == JsonParseTypes::Unsigned or
+					              type == JsonParseTypes::Bool ) {
+						constexpr auto quoting = JsonMember::literal_as_string;
+						return { quoting != options::LiteralAsStringOpt::Never,
+						         quoting != options::LiteralAsStringOpt::Always };
+					} else if constexpr( type == JsonParseTypes::StringRaw or
+					                     type == JsonParseTypes::StringEscaped or
+					                     type == JsonParseTypes::StringInsitu or
+					                     type == JsonParseTypes::Date ) {
+						return { true, false };
+					} else if constexpr( type == JsonParseTypes::Class ) {
+						using contract_member =
+						  typename class_contract_member<JsonMember>::type;
+						if constexpr( std::is_void_v<contract_member> ) {
+							return { false, true };
+						} else {
+							return allowed_skipped_values<contract_member>( );
+						}
+					} else if constexpr( type == JsonParseTypes::KeyValue or
+					                     type == JsonParseTypes::Array or
+					                     type == JsonParseTypes::SizedArray or
+					                     type == JsonParseTypes::KeyValueArray or
+					                     type == JsonParseTypes::Tuple ) {
+						return { false, true };
+					} else if constexpr( type == JsonParseTypes::Custom ) {
+						if constexpr( JsonMember::custom_json_type ==
+						              options::JsonCustomTypes::String ) {
+							return { true, false };
+						} else {
+							return { true, true };
+						}
+					} else {
+						// Variants and raw values can be any JSON type
+						return { true, true };
+					}
+				}
+			}
+
+			/// @brief The ErrorReason when a skipped value is not as JsonMember
+			/// allows.  It is the one the in order parsers give
+			template<typename JsonMember>
+			[[nodiscard]] constexpr ErrorReason skipped_value_error( ) {
+				if constexpr( is_json_nullable_v<JsonMember> ) {
+					return skipped_value_error<typename JsonMember::member_type>( );
+				} else {
+					constexpr auto type = JsonMember::expected_type;
+					if constexpr( type == JsonParseTypes::Real or
+					              type == JsonParseTypes::Signed or
+					              type == JsonParseTypes::Unsigned or
+					              type == JsonParseTypes::Bool ) {
+						if constexpr( JsonMember::literal_as_string ==
+						              options::LiteralAsStringOpt::Always ) {
+							return ErrorReason::InvalidNumberUnexpectedQuoting;
+						} else if constexpr( type == JsonParseTypes::Bool ) {
+							return ErrorReason::InvalidLiteral;
+						} else {
+							return ErrorReason::InvalidNumberStart;
+						}
+					} else if constexpr( type == JsonParseTypes::Class ) {
+						using contract_member =
+						  typename class_contract_member<JsonMember>::type;
+						if constexpr( std::is_void_v<contract_member> ) {
+							return ErrorReason::InvalidClassStart;
+						} else {
+							return skipped_value_error<contract_member>( );
+						}
+					} else if constexpr( type == JsonParseTypes::KeyValue ) {
+						return ErrorReason::ExpectedKeyValueToStartWithBrace;
+					} else if constexpr( type == JsonParseTypes::KeyValueArray ) {
+						return ErrorReason::ExpectedKeyValueArrayToStartWithBracket;
+					} else if constexpr( type == JsonParseTypes::Array or
+					                     type == JsonParseTypes::SizedArray or
+					                     type == JsonParseTypes::Tuple ) {
+						return ErrorReason::InvalidArrayStart;
+					} else {
+						return ErrorReason::InvalidString;
+					}
+				}
+			}
+
+			/// @brief Is JsonMember a raw value, through any nullable
+			template<typename JsonMember>
+			[[nodiscard]] constexpr bool is_raw_value_member( ) {
+				if constexpr( is_json_nullable_v<JsonMember> ) {
+					return is_raw_value_member<typename JsonMember::member_type>( );
+				} else {
+					return JsonMember::expected_type == JsonParseTypes::Unknown;
+				}
+			}
+
+			/// @brief A member that was skipped is parsed from the range of its
+			/// value.  Check the value is as JsonMember allows, and give a raw value
+			/// back its quotes.  The range of a skipped string starts after its
+			/// opening quote, any other value's at its first character.  A value is
+			/// after the opening brace or bracket of its class, so the character
+			/// before it can be read
+			/// @param loc the range of the skipped value, not null
+			template<typename JsonMember, typename ParseState>
+			DAW_ATTRIB_INLINE constexpr void
+			check_skipped_value( ParseState &loc ) {
+				constexpr auto allowed = allowed_skipped_values<JsonMember>( );
+				constexpr bool check_kind = not( allowed.string and allowed.non_string );
+				if constexpr( check_kind or is_raw_value_member<JsonMember>( ) ) {
+					[[maybe_unused]] bool const is_string =
+					  loc.class_first < loc.first and *std::prev( loc.first ) == '"';
+					if constexpr( check_kind ) {
+						daw_json_assert_weak( is_string ? allowed.string
+						                                : allowed.non_string,
+						                      skipped_value_error<JsonMember>( ),
+						                      loc );
+					}
+					if constexpr( is_raw_value_member<JsonMember>( ) ) {
+						// A raw value is the JSON text, so a string keeps its quotes
+						if( is_string ) {
+							--loc.first;
+							++loc.last;
+						}
+					}
+				}
+			}
+
 			template<typename JsonMember, bool KnownBounds, typename ParseState>
 			[[nodiscard]] constexpr json_result_t<JsonMember>
 			parse_value_real( ParseState &parse_state ) {
@@ -202,8 +358,8 @@ namespace daw::json {
 				using element_t = json_base_type_t<JsonMember>;
 				using int_type =
 				  typename daw::conditional_t<std::is_enum_v<element_t>,
-				                              std::underlying_type<element_t>,
-				                              daw::traits::identity<element_t>>::type;
+					                            std::underlying_type<element_t>,
+					                            daw::traits::identity<element_t>>::type;
 
 				static_assert( daw::is_signed_v<int_type>, "Expected signed type" );
 				if constexpr( KnownBounds ) {
@@ -226,12 +382,13 @@ namespace daw::json {
 				  parse_policy_details::validate_signed_first( parse_state ) );
 				using uint_type =
 				  typename daw::conditional_t<daw::is_system_integral_v<int_type>,
-				                              daw::make_unsigned<int_type>,
-				                              daw::traits::identity<int_type>>::type;
-				auto parsed_val = to_signed(
-				  unsigned_parser<uint_type, JsonMember::range_check, KnownBounds>(
-				    parse_state ),
-				  sign );
+					                            daw::make_unsigned<int_type>,
+					                            daw::traits::identity<int_type>>::type;
+				auto parsed_val =
+				  to_signed<JsonMember::range_check != options::JsonRangeCheck::Never>(
+				    unsigned_parser<uint_type, JsonMember::range_check, KnownBounds>(
+				      parse_state ),
+				    sign );
 
 				if constexpr( KnownBounds ) {
 					return construct_value<json_result_t<JsonMember>, constructor_t>(
@@ -262,8 +419,8 @@ namespace daw::json {
 				using element_t = json_base_type_t<JsonMember>;
 				using uint_type =
 				  typename daw::conditional_t<std::is_enum_v<element_t>,
-				                              std::underlying_type<element_t>,
-				                              daw::traits::identity<element_t>>::type;
+					                            std::underlying_type<element_t>,
+					                            daw::traits::identity<element_t>>::type;
 
 				if constexpr( KnownBounds ) {
 					parse_policy_details::validate_unsigned_first( parse_state );
@@ -311,9 +468,25 @@ namespace daw::json {
 				}
 			}
 
-			template<typename JsonMember, bool KnownBounds, typename ParseState>
+			/// @brief Parses a JsonMember value with parse_value
+			template<typename JsonMember>
+			struct value_parser {
+				template<bool KnownBounds, typename ParseState>
+				[[nodiscard]] DAW_ATTRIB_INLINE constexpr json_result_t<JsonMember>
+				parse( ParseState &parse_state ) const {
+					return parse_value<JsonMember,
+					                   KnownBounds,
+					                   JsonMember::expected_type>( parse_state );
+				}
+			};
+
+			/// @param base_parser parses the value when it is not null
+			template<
+			  typename JsonMember, bool KnownBounds, typename ParseState,
+			  typename BaseParser = value_parser<typename JsonMember::member_type>>
 			[[nodiscard]] DAW_ATTRIB_INLINE static constexpr json_result_t<JsonMember>
-			parse_value_null( ParseState &parse_state ) {
+			parse_value_null( ParseState &parse_state,
+			                  BaseParser const &base_parser = BaseParser{ } ) {
 
 				using constructor_t = json_constructor_t<JsonMember>;
 				auto const construct_empty = [&] {
@@ -337,10 +510,7 @@ namespace daw::json {
 						return construct_empty( );
 					}
 					return construct_value<base_member_type, constructor_t>(
-					  parse_state,
-					  parse_value<base_member_type,
-					              true,
-					              base_member_type::expected_type>( parse_state ) );
+					  parse_state, base_parser.template parse<true>( parse_state ) );
 				} else if constexpr( ParseState::is_unchecked_input ) {
 					if( not parse_state.has_more( ) or
 					    parse_state.is_at_token_after_value( ) ) {
@@ -352,15 +522,19 @@ namespace daw::json {
 						return construct_empty( );
 					}
 					return construct_value<base_member_type, constructor_t>(
-					  parse_state,
-					  parse_value<base_member_type,
-					              false,
-					              base_member_type::expected_type>( parse_state ) );
+					  parse_state, base_parser.template parse<false>( parse_state ) );
 				} else {
-					if( parse_state.is_null( ) or not parse_state.has_more( ) or
-					    parse_state.is_at_token_after_value( ) ) {
+					if( parse_state.is_null( ) ) {
 						return construct_empty( );
 					}
+					// The member is there, so it has a value.  A missing member is
+					// the null state above
+					daw_json_assert_weak( parse_state.has_more( ),
+					                      ErrorReason::UnexpectedEndOfData,
+					                      parse_state );
+					daw_json_assert_weak( not parse_state.is_at_token_after_value( ),
+					                      ErrorReason::InvalidStartOfValue,
+					                      parse_state );
 					if( parse_state.starts_with( "null" ) ) {
 						parse_state.remove_prefix( 4 );
 						// Trim first, a comment can directly follow the literal
@@ -384,15 +558,10 @@ namespace daw::json {
 						  parse_state,
 						  concepts::construct_nullable_with_pointer,
 						  new parse_to_t{
-						    parse_value<base_member_type,
-						                false,
-						                base_member_type::expected_type>( parse_state ) } );
+						    base_parser.template parse<false>( parse_state ) } );
 					} else {
 						return construct_value<base_member_type, constructor_t>(
-						  parse_state,
-						  parse_value<base_member_type,
-						              false,
-						              base_member_type::expected_type>( parse_state ) );
+						  parse_state, base_parser.template parse<false>( parse_state ) );
 					}
 				}
 			}
@@ -403,15 +572,18 @@ namespace daw::json {
 				using constructor_t = json_constructor_t<JsonMember>;
 
 				if constexpr( KnownBounds ) {
-					// We have already checked if it is a true/false
 					if constexpr( ParseState::is_unchecked_input ) {
 						return static_cast<bool>( parse_state.counter );
 					} else {
-						switch( parse_state.front( ) ) {
-						case 't':
+						// The range may be the contents of a quoted bool, so it must be
+						// exactly true or false
+						if( std::size( parse_state ) == 4 and
+						    parse_state.starts_with( "true" ) ) {
 							return construct_value<json_result_t<JsonMember>, constructor_t>(
 							  parse_state, true );
-						case 'f':
+						}
+						if( std::size( parse_state ) == 5 and
+						    parse_state.starts_with( "false" ) ) {
 							return construct_value<json_result_t<JsonMember>, constructor_t>(
 							  parse_state, false );
 						}
@@ -516,7 +688,7 @@ namespace daw::json {
 				if constexpr( can_parse_to_stdstring_fast_v<JsonMember> ) {
 					using AllowHighEightbits =
 					  std::bool_constant<JsonMember::eight_bit_mode !=
-					                     options::EightBitModes::DisallowHigh>;
+						                   options::EightBitModes::DisallowHigh>;
 					auto parse_state2 =
 					  KnownBounds ? parse_state : skip_string( parse_state );
 					if( not AllowHighEightbits::value or
@@ -537,7 +709,7 @@ namespace daw::json {
 					  KnownBounds ? parse_state : skip_string( parse_state );
 					using AllowHighEightbits =
 					  std::bool_constant<JsonMember::eight_bit_mode !=
-					                     options::EightBitModes::DisallowHigh>;
+						                   options::EightBitModes::DisallowHigh>;
 					if( not AllowHighEightbits::value or
 					    needs_slow_path( parse_state2 ) ) {
 						// There are escapes in the string
@@ -689,8 +861,8 @@ namespace daw::json {
 
 				using iter_t =
 				  json_parse_kv_class_iterator<JsonMember,
-				                               ParseState,
-				                               can_be_random_iterator_v<KnownBounds>>;
+					                             ParseState,
+					                             can_be_random_iterator_v<KnownBounds>>;
 
 				using constructor_t = json_constructor_t<JsonMember>;
 				return construct_value<json_result_t<JsonMember>, constructor_t>(
@@ -721,8 +893,8 @@ namespace daw::json {
 
 				using iter_t =
 				  json_parse_kv_array_iterator<JsonMember,
-				                               ParseState,
-				                               can_be_random_iterator_v<KnownBounds>>;
+					                             ParseState,
+					                             can_be_random_iterator_v<KnownBounds>>;
 				using constructor_t = json_constructor_t<JsonMember>;
 				return construct_value<json_result_t<JsonMember>, constructor_t>(
 				  parse_state, iter_t( parse_state ), iter_t( ) );
@@ -742,8 +914,8 @@ namespace daw::json {
 
 				using iterator_t =
 				  json_parse_array_iterator<JsonMember,
-				                            ParseState,
-				                            can_be_random_iterator_v<KnownBounds>>;
+					                          ParseState,
+					                          can_be_random_iterator_v<KnownBounds>>;
 				using constructor_t = json_constructor_t<JsonMember>;
 #if defined( DAW_JSON_HAS_CPP23_RANGE_CTOR )
 				if constexpr( KnownBounds and
@@ -754,9 +926,9 @@ namespace daw::json {
 					if( parse_state.counter > 0 ) {
 						using counted_iterator_t =
 						  json_parse_array_counted_iterator<iterator_t>;
-						static_assert( std::ranges::sized_range<
-						               iter_range_t<counted_iterator_t,
-						                            json_parse_array_sized_end>> );
+						static_assert(
+						  std::ranges::sized_range<
+						    iter_range_t<counted_iterator_t, json_parse_array_sized_end>> );
 						return construct_value<json_result_t<JsonMember>, constructor_t>(
 						  parse_state,
 						  counted_iterator_t(
@@ -785,21 +957,11 @@ namespace daw::json {
 				  parse_state, iterator_t( parse_state, size_hint ), iterator_t( ) );
 			}
 
-			template<typename JsonMember, bool KnownBounds, typename ParseState>
+			/// @brief Parse a sized array whose size sz was already found
+			template<typename JsonMember, bool KnownBounds, typename ParseState,
+			         typename Size>
 			[[nodiscard]] static constexpr json_result_t<JsonMember>
-			parse_value_sz_array( ParseState &parse_state ) {
-
-				using size_member = dependent_member_t<JsonMember>;
-
-				auto [parse_state2, is_found] = find_range<ParseState>(
-				  ParseState( parse_state.class_first, parse_state.last ),
-				  size_member::name );
-
-				daw_json_ensure(
-				  is_found, ErrorReason::TagMemberNotFound, parse_state );
-				auto const sz =
-				  parse_value<size_member, false, size_member::expected_type>(
-				    parse_state2 );
+			parse_value_sz_array_sized( ParseState &parse_state, Size const sz ) {
 
 				if constexpr( KnownBounds and ParseState::is_unchecked_input ) {
 					// We have the requested size and the actual size.  Let's see if they
@@ -826,6 +988,52 @@ namespace daw::json {
 				  iterator_t( ),
 				  static_cast<std::size_t>( sz ) );
 			}
+
+			template<typename JsonMember, bool KnownBounds, typename ParseState>
+			[[nodiscard]] static constexpr json_result_t<JsonMember>
+			parse_value_sz_array( ParseState &parse_state ) {
+
+				using size_member = dependent_member_t<JsonMember>;
+
+				// The class is read again to find the size, nothing is decoded in
+				// place
+				using size_state_t = typename ParseState::without_string_mutation_type;
+				auto [parse_state2, is_found] = find_range<size_state_t>(
+				  size_state_t( parse_state.class_first, parse_state.last ),
+				  size_member::name );
+
+				daw_json_ensure(
+				  is_found,
+				  missing_member( std::string_view( std::data( size_member::name ),
+					                                  std::size( size_member::name ) ) ),
+				  parse_state );
+				return parse_value_sz_array_sized<JsonMember, KnownBounds>(
+				  parse_state,
+				  parse_value<size_member, false, size_member::expected_type>(
+				    parse_state2 ) );
+			}
+
+			/// @brief Parses a sized array, also when nullable.  get_size gives the
+			/// size and is only called when there is a value to parse
+			template<typename JsonMember, typename GetSize>
+			struct sized_array_parser {
+				GetSize get_size;
+
+				template<bool KnownBounds, typename ParseState>
+				[[nodiscard]] constexpr json_result_t<JsonMember>
+				parse( ParseState &parse_state ) const {
+					if constexpr( daw::is_detected_v<json_nullable_member_type_t,
+					                                 JsonMember> ) {
+						return parse_value_null<JsonMember, KnownBounds>(
+						  parse_state,
+						  sized_array_parser<json_nullable_member_type_t<JsonMember>,
+							                   GetSize>{ get_size } );
+					} else {
+						return parse_value_sz_array_sized<JsonMember, KnownBounds>(
+						  parse_state, get_size( ) );
+					}
+				}
+			};
 
 			template<JsonBaseParseTypes BPT, typename JsonMembers, bool KnownBounds,
 			         typename ParseState>
@@ -902,22 +1110,24 @@ namespace daw::json {
 			}
 
 			template<typename Result, typename TypeList, std::size_t pos = 0,
-			         typename ParseState>
+			         bool KnownBounds = false, typename ParseState>
 			DAW_ATTRIB_INLINE constexpr Result
 			parse_visit( std::size_t idx, ParseState &parse_state ) {
 				if( idx == pos ) {
 					using JsonMember = pack_element_t<pos, TypeList>;
 					if constexpr( std::is_same_v<json_result_t<JsonMember>, Result> ) {
-						return parse_value<JsonMember, false, JsonMember::expected_type>(
-						  parse_state );
+						return parse_value<JsonMember,
+						                   KnownBounds,
+						                   JsonMember::expected_type>( parse_state );
 					} else {
 						return Result{
-						  parse_value<JsonMember, false, JsonMember::expected_type>(
+						  parse_value<JsonMember, KnownBounds, JsonMember::expected_type>(
 						    parse_state ) };
 					}
 				}
 				if constexpr( pos + 1 < pack_size_v<TypeList> ) {
-					return parse_visit<Result, TypeList, pos + 1>( idx, parse_state );
+					return parse_visit<Result, TypeList, pos + 1, KnownBounds>(
+					  idx, parse_state );
 				} else {
 					if constexpr( ParseState::is_unchecked_input ) {
 						DAW_UNREACHABLE( );
@@ -934,10 +1144,12 @@ namespace daw::json {
 				using class_wrapper_t = typename JsonMember::tag_member_class_wrapper;
 
 				using switcher_t = typename JsonMember::switcher;
-				auto parse_state2 = ParseState( parse_state.class_first,
-				                                parse_state.class_last,
-				                                parse_state.class_first,
-				                                parse_state.class_last );
+				// The class is read again to find the tag, nothing is decoded in place
+				auto parse_state2 = typename ParseState::without_string_mutation_type(
+				  parse_state.class_first,
+				  parse_state.class_last,
+				  parse_state.class_first,
+				  parse_state.class_last );
 				if constexpr( is_an_ordered_member_v<tag_member> ) {
 					// This is an ordered class, class must start with '['
 					daw_json_assert_weak( parse_state2.is_opening_bracket_checked( ),
@@ -967,6 +1179,31 @@ namespace daw::json {
 				  index, parse_state );
 			}
 
+			/// @brief Parses a tagged variant, also when nullable.  get_index gives
+			/// the alternative and is only called when there is a value to parse
+			template<typename JsonMember, typename GetIndex>
+			struct tagged_variant_parser {
+				GetIndex get_index;
+
+				template<bool KnownBounds, typename ParseState>
+				[[nodiscard]] constexpr json_result_t<JsonMember>
+				parse( ParseState &parse_state ) const {
+					if constexpr( daw::is_detected_v<json_nullable_member_type_t,
+					                                 JsonMember> ) {
+						return parse_value_null<JsonMember, KnownBounds>(
+						  parse_state,
+						  tagged_variant_parser<json_nullable_member_type_t<JsonMember>,
+							                      GetIndex>{ get_index } );
+					} else {
+						return parse_visit<
+						  json_result_t<JsonMember>,
+						  typename JsonMember::json_elements::element_map_t,
+						  0,
+						  KnownBounds>( get_index( ), parse_state );
+					}
+				}
+			};
+
 			template<typename JsonMember, typename ParseState>
 			[[nodiscard]] constexpr json_result_t<JsonMember>
 			parse_value_variant_intrusive( ParseState &parse_state ) {
@@ -974,18 +1211,20 @@ namespace daw::json {
 					using tag_submember = typename JsonMember::tag_submember;
 					using class_wrapper_t =
 					  typename JsonMember::tag_submember_class_wrapper;
-					auto parse_state2 = parse_state;
+					// The class is parsed again after its tag, so the tag is not
+					// decoded in place
+					auto parse_state2 = parse_state.without_string_mutation( );
 					using switcher_t = typename JsonMember::switcher;
 					if constexpr( is_an_ordered_member_v<tag_submember> ) {
 						return switcher_t{ }( std::get<0>(
 						  parse_value<class_wrapper_t,
-						              false,
-						              class_wrapper_t::expected_type>( parse_state2 ) ) );
+							            false,
+							            class_wrapper_t::expected_type>( parse_state2 ) ) );
 					} else {
 						return switcher_t{ }( std::get<0>(
 						  parse_value<class_wrapper_t,
-						              false,
-						              class_wrapper_t::expected_type>( parse_state2 )
+							            false,
+							            class_wrapper_t::expected_type>( parse_state2 )
 						    .members ) );
 					}
 				}( );
@@ -1035,7 +1274,7 @@ namespace daw::json {
 					while( ( current_position < desired_position ) &
 					       ( skip_check_end::value or parse_state.front( ) != ']' ) ) {
 						(void)skip_value( parse_state );
-						parse_state.move_next_member_or_end( );
+						parse_state.move_next_member_or_end_after_value( );
 						++current_position;
 						daw_json_assert_weak( parse_state.has_more( ),
 						                      ErrorReason::UnexpectedEndOfData,
@@ -1095,7 +1334,7 @@ namespace daw::json {
 						if( current != daw::data_end( parse_locations ) ) {
 							current->state = state;
 						}
-						parse_state.move_next_member_or_end( );
+						parse_state.move_next_member_or_end_after_value( );
 						++current_position;
 						daw_json_assert_weak( parse_state.has_more( ),
 						                      ErrorReason::UnexpectedEndOfData,
@@ -1114,7 +1353,7 @@ namespace daw::json {
 				template<typename Idx, typename JsonMember>
 				inline constexpr std::size_t member_index_v =
 				  daw::conditional_t<has_member_index_v<JsonMember>,
-				                     member_index_t<JsonMember>, Idx>::value;
+					                   member_index_t<JsonMember>, Idx>::value;
 			} // namespace pocm_details
 
 			template<typename JsonMember, bool KnownBounds, typename ParseState,
@@ -1177,13 +1416,16 @@ namespace daw::json {
 							} else {
 								auto result =
 								  parse_value<json_member_t,
-								              false,
-								              json_member_t::expected_type>( parse_state );
+									            false,
+									            json_member_t::expected_type>( parse_state );
 								parse_state.move_next_member_or_end( );
 								return result;
 							}
 						} else {
-							// Known Bounds
+							// Known Bounds, the element was skipped
+							if( not parse_state2.is_null( ) ) {
+								check_skipped_value<json_member_t>( parse_state2 );
+							}
 							return parse_value<json_member_t,
 							                   true,
 							                   json_member_t::expected_type>( parse_state2 );
@@ -1397,8 +1639,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 1: {
 						using cur_json_class_t =
@@ -1406,8 +1648,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 2: {
 						using cur_json_class_t =
@@ -1415,8 +1657,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 3: {
 						using cur_json_class_t =
@@ -1424,8 +1666,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 4: {
 						using cur_json_class_t =
@@ -1433,8 +1675,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 5: {
 						using cur_json_class_t =
@@ -1442,8 +1684,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 6: {
 						using cur_json_class_t =
@@ -1451,8 +1693,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 7: {
 						using cur_json_class_t =
@@ -1460,8 +1702,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					default:
 						if constexpr( sizeof...( JsonClasses ) >= N + 8 ) {
@@ -1481,8 +1723,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 1: {
 						using cur_json_class_t =
@@ -1490,8 +1732,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 2: {
 						using cur_json_class_t =
@@ -1499,8 +1741,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 3: {
 						using cur_json_class_t =
@@ -1508,8 +1750,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 4: {
 						using cur_json_class_t =
@@ -1517,8 +1759,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 5: {
 						using cur_json_class_t =
@@ -1526,8 +1768,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					default: {
 						DAW_ASSUME( idx == N + 6 );
@@ -1536,8 +1778,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					}
 				} else if constexpr( sizeof...( JsonClasses ) == N + 6 ) {
@@ -1548,8 +1790,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 1: {
 						using cur_json_class_t =
@@ -1557,8 +1799,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 2: {
 						using cur_json_class_t =
@@ -1566,8 +1808,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 3: {
 						using cur_json_class_t =
@@ -1575,8 +1817,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 4: {
 						using cur_json_class_t =
@@ -1584,8 +1826,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					default: {
 						DAW_ASSUME( idx == N + 5 );
@@ -1594,8 +1836,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					}
 				} else if constexpr( sizeof...( JsonClasses ) == N + 5 ) {
@@ -1606,8 +1848,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 1: {
 						using cur_json_class_t =
@@ -1615,8 +1857,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 2: {
 						using cur_json_class_t =
@@ -1624,8 +1866,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 3: {
 						using cur_json_class_t =
@@ -1633,8 +1875,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					default: {
 						DAW_ASSUME( idx == N + 4 );
@@ -1643,8 +1885,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					}
 				} else if constexpr( sizeof...( JsonClasses ) == N + 4 ) {
@@ -1655,8 +1897,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 1: {
 						using cur_json_class_t =
@@ -1664,8 +1906,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 2: {
 						using cur_json_class_t =
@@ -1673,8 +1915,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					default: {
 						DAW_ASSUME( idx == N + 3 );
@@ -1683,8 +1925,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					}
 				} else if constexpr( sizeof...( JsonClasses ) == N + 3 ) {
@@ -1695,8 +1937,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					case N + 1: {
 						using cur_json_class_t =
@@ -1704,8 +1946,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					default: {
 						DAW_ASSUME( idx == N + 2 );
@@ -1714,8 +1956,8 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					}
 				} else if constexpr( sizeof...( JsonClasses ) == N + 2 ) {
@@ -1725,24 +1967,24 @@ namespace daw::json {
 						return construct_value<T, Constructor>(
 						  parse_state,
 						  parse_value<cur_json_class_t,
-						              false,
-						              cur_json_class_t::expected_type>( parse_state ) );
+							            false,
+							            cur_json_class_t::expected_type>( parse_state ) );
 					}
 					using cur_json_class_t =
 					  daw::traits::nth_element<N + 1, JsonClasses...>;
 					return construct_value<T, Constructor>(
 					  parse_state,
 					  parse_value<cur_json_class_t,
-					              false,
-					              cur_json_class_t::expected_type>( parse_state ) );
+						            false,
+						            cur_json_class_t::expected_type>( parse_state ) );
 				} else {
 					using cur_json_class_t =
 					  daw::traits::nth_element<N + 0, JsonClasses...>;
 					return construct_value<T, Constructor>(
 					  parse_state,
 					  parse_value<cur_json_class_t,
-					              false,
-					              cur_json_class_t::expected_type>( parse_state ) );
+						            false,
+						            cur_json_class_t::expected_type>( parse_state ) );
 				}
 			}
 		} // namespace json_details
