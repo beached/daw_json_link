@@ -9,7 +9,7 @@
 #include <tuple>
 #include <variant>
 #include <vector>
-#if defined( DAW_JSON_HAS_FROM_JSON_SIMD ) and defined( DAW_USE_EXCEPTIONS )
+#if defined( DAW_HAS_SIMD ) and defined( DAW_USE_EXCEPTIONS )
 void check( bool v ) {
 	if( !v ) {
 		std::abort( );
@@ -623,12 +623,10 @@ int main( ) {
 		auto r = from_json_simd<scan_record>( text );
 		check( r.id == 9 && r.value == 200 && r.points.size( ) == 2 );
 	}
-#if defined( DAW_JSON_HAS_FROM_JSON_SIMD )
 	// The explicit experiment gives skipped literals structural validation only.
 	check( from_json_simd<scan_record>(
 	         R"({"unknown":[invalid,1e],"id":2,"points":[]})" )
 	         .id == 2 );
-#endif
 	auto t = from_json_simd<scan_nullable_point>( "[1]" );
 	check( !t.y );
 	check( std::get<0>( from_json_simd<std::tuple<int, int>>( "[1,2,3]" ) ) ==

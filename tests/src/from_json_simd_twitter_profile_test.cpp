@@ -14,7 +14,7 @@ int main( int argc, char **argv ) {
 		return 1;
 	}
 
-#if defined( DAW_JSON_HAS_FROM_JSON_SIMD )
+#if defined( DAW_HAS_SIMD )
 	auto const document = daw::read_file( argv[1] ).value( );
 	auto const repetitions =
 	  argc == 3

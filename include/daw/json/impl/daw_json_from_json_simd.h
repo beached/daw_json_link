@@ -8,6 +8,8 @@
 #include "daw/json/impl/daw_json_parse_policy.h"
 #include "daw/json/impl/daw_json_parse_value.h"
 
+#include <daw/daw_attributes.h>
+#include <daw/daw_construct_at.h>
 #include <daw/daw_span.h>
 
 #include <array>
@@ -98,7 +100,7 @@ namespace daw::json {
 				template<typename... Args>
 				inline T &construct_at( std::size_t idx, Args &&...args ) {
 					daw_dbg_ensure( m_size < m_capacity );
-					return *std::construct_at(
+					return *daw::construct_at<T>(
 					  m_data + static_cast<std::ptrdiff_t>( idx ), DAW_FWD( args )... );
 				}
 
@@ -314,7 +316,7 @@ namespace daw::json {
 			};
 
 			template<typename JsonMember>
-			struct class_members<JsonMember,
+			struct DAW_ATTRIB_HIDDEN class_members<JsonMember,
 			                     std::void_t<typename JsonMember::wrapped_type,
 			                                 json_class_member_list_t<JsonMember>>>
 			  : member_list_of<json_class_member_list_t<JsonMember>> {};
@@ -404,7 +406,7 @@ namespace daw::json {
 			};
 
 			template<typename Member>
-			struct tuple_members<
+			struct DAW_ATTRIB_HIDDEN tuple_members<
 			  Member, JsonParseTypes::Class,
 			  std::void_t<json_data_contract_trait_t<typename Member::wrapped_type>>>
 			  : tuple_list_of<
@@ -524,7 +526,8 @@ namespace daw::json {
 						std::destroy_at( std::get<I>( m_slots ).get( ) );
 						word &= ~bit;
 					}
-					std::construct_at( std::get<I>( m_slots ).get( ), DAW_FWD( value ) );
+					daw::construct_at<value_t<I>>( std::get<I>( m_slots ).get( ),
+					                               DAW_FWD( value ) );
 					word |= bit;
 				}
 
@@ -1098,6 +1101,11 @@ namespace daw::json {
 				                        forward_array_iterator const &rhs ) {
 					return lhs.r == rhs.r;
 				}
+
+				friend bool operator!=( forward_array_iterator const &lhs,
+				                        forward_array_iterator const &rhs ) {
+					return not( lhs == rhs );
+				}
 			};
 
 			/// The members of a json_key_value object as key/value pairs, read from
@@ -1172,6 +1180,11 @@ namespace daw::json {
 				friend bool operator==( forward_kv_iterator const &lhs,
 				                        forward_kv_iterator const &rhs ) {
 					return lhs.r == rhs.r;
+				}
+
+				friend bool operator!=( forward_kv_iterator const &lhs,
+				                        forward_kv_iterator const &rhs ) {
+					return not( lhs == rhs );
 				}
 			};
 

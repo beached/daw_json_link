@@ -10,10 +10,8 @@
 
 #include "defines.h"
 
-#include <daw/json/daw_json_link.h>
-#if DAW_CPP_VERSION >= 202002L
 #include <daw/json/daw_from_json_simd.h>
-#endif
+#include <daw/json/daw_json_link.h>
 
 #include <string>
 #include <string_view>
@@ -179,7 +177,7 @@ namespace {
 		}
 	};
 
-#if defined( DAW_JSON_HAS_FROM_JSON_SIMD )
+#if defined( DAW_HAS_SIMD )
 	struct simd_parser {
 		template<typename T, typename Flags>
 		T parse( std::string_view json, Flags flags ) const {
@@ -346,7 +344,7 @@ int main( )
 	DAW_CONSTEXPR bool in_order = parse_escaped_in_order( );
 	daw_ensure( in_order );
 	parse_escaped_names( scalar_parser{ } );
-#if defined( DAW_JSON_HAS_FROM_JSON_SIMD )
+#if defined( DAW_HAS_SIMD )
 	parse_escaped_names( simd_parser{ } );
 #endif
 	json_pair_decoded_name( );
@@ -362,7 +360,7 @@ int main( )
 	daw_ensure( is_rejected( R"(\ud83dabcdef)" ) );
 	daw_ensure( is_rejected( R"(\ud83d\u0061)" ) );
 	reject_escaped_names( scalar_parser{ } );
-#if defined( DAW_JSON_HAS_FROM_JSON_SIMD )
+#if defined( DAW_HAS_SIMD )
 	reject_escaped_names( simd_parser{ } );
 #endif
 	reject_invalid_escapes( );

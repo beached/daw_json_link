@@ -1658,7 +1658,6 @@ target_compile_features( fast_path_benchmark PRIVATE cxx_std_20 )
 add_executable( from_json_simd_twitter_profile_test
                 src/from_json_simd_twitter_profile_test.cpp )
 target_link_libraries( from_json_simd_twitter_profile_test PRIVATE json_test )
-target_compile_features( from_json_simd_twitter_profile_test PRIVATE cxx_std_20 )
 add_test( NAME from_json_simd_twitter_profile_test
           COMMAND from_json_simd_twitter_profile_test ./twitter.json
           WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test_data/" )
@@ -1667,7 +1666,6 @@ add_dependencies( full from_json_simd_twitter_profile_test )
 
 add_executable( from_json_simd_test src/from_json_simd_test.cpp )
 target_link_libraries( from_json_simd_test PRIVATE json_test )
-target_compile_features( from_json_simd_test PRIVATE cxx_std_20 )
 add_test( NAME from_json_simd_test COMMAND from_json_simd_test )
 add_dependencies( ci_tests from_json_simd_test )
 add_dependencies( full from_json_simd_test )
