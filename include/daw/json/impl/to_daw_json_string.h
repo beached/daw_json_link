@@ -415,8 +415,9 @@ namespace daw::json {
 					if constexpr( WritableType::restricted_string_output ==
 					              options::RestrictedStringOutput::ErrorInvalidUTF8 ) {
 						daw_json_error( true, ErrorReason::InvalidUTFCodepoint );
+					} else {
+						cp = { static_cast<unsigned char>( first_byte ), 1 };
 					}
-					cp = { static_cast<unsigned char>( first_byte ), 1 };
 				}
 				return escape_codepoint_to_iterator<RestrictHigh>( it, cp.codepoint );
 			}
@@ -632,6 +633,7 @@ namespace daw::json {
 								++first;
 							}
 						}
+						return it;
 					}
 				} else {
 					if constexpr( json_details::is_string_view_like_v<Container> ) {
@@ -644,6 +646,7 @@ namespace daw::json {
 						}
 						it.write( daw::string_view( std::data( container ),
 						                            std::size( container ) ) );
+						return it;
 					} else {
 						for( auto c : container ) {
 							if constexpr( restrict_high::value ) {
@@ -653,9 +656,9 @@ namespace daw::json {
 							}
 							it.put( c );
 						}
+						return it;
 					}
 				}
-				return it;
 			}
 
 			template<
