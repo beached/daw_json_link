@@ -64,9 +64,10 @@ namespace daw::json {
 					None,
 					/// When invalid UTF8 is encountered, throw an error
 					ErrorInvalidUTF8,
-					/* Restrict all string member values and all member names to 7bits.
-					   This will result in escaping all values >= 0x80.  This can affect
-					   round trips where the name contains high bits set*/
+					/* Restrict all string values to 7bits.  It is an error to serialize a
+					   string with the high bit set in any of its characters.  To escape
+					   them instead, use EightBitModes::DisallowHigh on the json_string
+					   mapping */
 					OnlyAllow7bitStrings
 				};
 

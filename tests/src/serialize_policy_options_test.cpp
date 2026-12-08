@@ -154,6 +154,34 @@ int main( )
 		expected += R"("})";
 		daw_ensure( out == expected );
 	}
+#if defined( DAW_USE_EXCEPTIONS )
+	// Any character with the high bit set is an error, valid UTF-8 or not
+	for( std::string_view bad : { "\xC3\xA9", "\xC3", "\xFF" } ) {
+		for( std::size_t n : { std::size_t{ 0 }, std::size_t{ 3 },
+		                       std::size_t{ 100 } } ) {
+			auto value = std::string( n, 'a' );
+			value += bad;
+			bool has_error = false;
+			try {
+				(void)to_json( RestrictedOutputHolder{ value },
+				               options::output_flags<
+				                 options::RestrictedStringOutput::OnlyAllow7bitStrings> );
+			} catch( json_exception const &e ) {
+				has_error = e.reason_type( ) == ErrorReason::InvalidStringHighASCII;
+			}
+			daw_ensure( has_error );
+		}
+	}
+#endif
+	// EightBitModes::DisallowHigh escapes them
+	{
+		using disallow_high_string = json_string_no_name<
+		  std::string,
+		  options::string_opt( options::EightBitModes::DisallowHigh )>;
+		std::string_view const value = "\xC3\xA9\xF0\x9F\x98\x80";
+		daw_ensure( to_json<disallow_high_string>( value ) ==
+		            R"("\u00E9\uD83D\uDE00")" );
+	}
 	{
 		using disallow_high_string = json_string_no_name<
 		  std::string,

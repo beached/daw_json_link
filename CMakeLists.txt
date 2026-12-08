@@ -76,7 +76,6 @@ if( NOT DAW_USE_PACKAGE_MANAGEMENT )
 	add_subdirectory( extern )
 else()
 	find_package( daw-header-libraries REQUIRED )
-	find_package( daw-utf-range REQUIRED )
 endif()
 
 if( DAW_JSON_PARSER_DIAGNOSTICS )
@@ -145,7 +144,7 @@ endif()
 
 add_library( daw::json_link ALIAS ${PROJECT_NAME} )
 if( NOT DAW_USE_PACKAGE_MANAGEMENT )
-	target_link_libraries( ${PROJECT_NAME} INTERFACE daw::daw-header-libraries daw::daw-utf-range )
+	target_link_libraries( ${PROJECT_NAME} INTERFACE daw::daw-header-libraries )
 endif()
 
 target_compile_features( ${PROJECT_NAME} INTERFACE cxx_std_17 )

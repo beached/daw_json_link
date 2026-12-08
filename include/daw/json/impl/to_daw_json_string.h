@@ -20,6 +20,7 @@
 
 #include <daw/daw_algorithm.h>
 #include <daw/daw_arith_traits.h>
+#include <daw/daw_attributes.h>
 #include <daw/daw_callable.h>
 #include <daw/daw_constant.h>
 #include <daw/daw_cpp_feature_check.h>
@@ -33,14 +34,16 @@
 #include <daw/daw_visit.h>
 #include <daw/third_party/dragonbox/dragonbox.h>
 #include <daw/traits/daw_traits_is_explicitly_convertible.h>
-#include <daw/utf8/unchecked.h>
 
 #include <array>
 #if defined( DAW_HAS_CPP20_CONCEPTS )
 #include <concepts>
 #endif
+#include <cstddef>
+#include <cstdint>
 #include <daw/stdinc/move_fwd_exch.h>
 #include <daw/stdinc/tuple_traits.h>
+#include <iterator>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -276,6 +279,76 @@ namespace daw::json {
 				}
 				daw_json_error( true, ErrorReason::InvalidUTFCodepoint );
 			}
+
+			/// Strings with chars that are contiguous in memory
+			template<typename T, typename = void>
+			inline constexpr bool is_contiguous_chars_v = false;
+
+			template<typename T>
+			inline constexpr bool is_contiguous_chars_v<
+			  T, std::void_t<decltype( std::data( std::declval<T const &>( ) ) ),
+			                 decltype( std::size( std::declval<T const &>( ) ) )>> =
+			  std::is_convertible_v<decltype( std::data(
+			                          std::declval<T const &>( ) ) ),
+			                        char const *>;
+
+			struct utf8_codepoint {
+				std::uint32_t codepoint;
+				/// Number of bytes in the sequence, 0 when it is not valid
+				std::uint32_t size;
+			};
+
+			/// Parse the UTF-8 sequence at the start of [ptr, ptr + size). size must
+			/// not be 0. A sequence that does not end within size bytes is not valid.
+			[[nodiscard]] DAW_ATTRIB_INLINE constexpr utf8_codepoint
+			parse_utf8_codepoint( char const *ptr, std::size_t size ) {
+				DAW_JSON_CPP23_STATIC_CALL_OP_DISABLE_WARNING
+				DAW_CPP23_STATIC_LOCAL constexpr auto u8 =
+				  []( char c ) DAW_JSON_CPP23_STATIC_CALL_OP {
+					  return static_cast<std::uint32_t>(
+					    static_cast<unsigned char>( c ) );
+				  };
+				DAW_JSON_CPP23_STATIC_CALL_OP_ENABLE_WARNING
+				auto const b0 = u8( ptr[0] );
+				if( b0 < 0x80U ) {
+					return { b0, 1 };
+				}
+				// Below 0xC2 is a trailing byte or an overlong lead
+				if( DAW_UNLIKELY( b0 < 0xC2U or size < 2 ) ) {
+					return { 0, 0 };
+				}
+				// A valid trailing byte ^ 0x80 is at most 0x3F
+				auto const c1 = u8( ptr[1] ) ^ 0x80U;
+				if( b0 < 0xE0U ) {
+					if( DAW_UNLIKELY( c1 > 0x3FU ) ) {
+						return { 0, 0 };
+					}
+					return { ( ( b0 & 0x1FU ) << 6U ) | c1, 2 };
+				}
+				if( DAW_UNLIKELY( size < 3 ) ) {
+					return { 0, 0 };
+				}
+				auto const c2 = u8( ptr[2] ) ^ 0x80U;
+				if( b0 < 0xF0U ) {
+					auto const cp = ( ( b0 & 0x0FU ) << 12U ) | ( c1 << 6U ) | c2;
+					// Below 0x800 is overlong, 0xD800-0xDFFF are surrogates
+					if( DAW_UNLIKELY( ( c1 | c2 ) > 0x3FU or cp < 0x800U or ( cp >> 11U ) == 0x1BU ) ) {
+						return { 0, 0 };
+					}
+					return { cp, 3 };
+				}
+				if( DAW_UNLIKELY( b0 > 0xF4U or size < 4 ) ) {
+					return { 0, 0 };
+				}
+				auto const c3 = u8( ptr[3] ) ^ 0x80U;
+				auto const cp =
+				  ( ( b0 & 0x07U ) << 18U ) | ( c1 << 12U ) | ( c2 << 6U ) | c3;
+				// Must be in 0x10000-0x10FFFF, below that is overlong
+				if( DAW_UNLIKELY( ( c1 | c2 | c3 ) > 0x3FU or cp - 0x1'0000U > 0xF'FFFFU ) ) {
+					return { 0, 0 };
+				}
+				return { cp, 4 };
+			}
 		} // namespace json_details
 
 		namespace utils {
@@ -330,6 +403,68 @@ namespace daw::json {
 				return it;
 			}
 
+			/// Write the codepoint from a string. When it was not valid, it is an
+			/// error or the byte at the start of it is used as the codepoint
+			template<bool RestrictHigh, typename WritableType>
+			[[nodiscard]] static constexpr WritableType
+			escape_codepoint_to_iterator( WritableType it,
+			                              json_details::utf8_codepoint &cp,
+			                              char first_byte ) {
+				if( cp.size == 0 ) {
+					// Not a valid unicode cp
+					if constexpr( WritableType::restricted_string_output ==
+					              options::RestrictedStringOutput::ErrorInvalidUTF8 ) {
+						daw_json_error( true, ErrorReason::InvalidUTFCodepoint );
+					}
+					cp = { static_cast<unsigned char>( first_byte ), 1 };
+				}
+				return escape_codepoint_to_iterator<RestrictHigh>( it, cp.codepoint );
+			}
+
+			/// Escape the codepoints that start in [first, stop), nothing is read at
+			/// or after last. Runs that do not need an escape are written as one
+			/// block. first is moved past the codepoints written
+			template<bool RestrictHigh, typename WritableType>
+			[[nodiscard]] static constexpr WritableType
+			copy_escaped_utf8( WritableType it, char const *&first,
+			                   char const *const stop, char const *const last ) {
+				constexpr bool only_7bit =
+				  WritableType::restricted_string_output ==
+				  options::RestrictedStringOutput::OnlyAllow7bitStrings;
+				auto const *run_first = first;
+				while( first < stop ) {
+					auto const c = static_cast<unsigned char>( *first );
+					if( c < 0x80U and c >= 0x20U and c != '"' and c != '\\' ) {
+						++first;
+						continue;
+					}
+					if constexpr( only_7bit ) {
+						// Only the high bit matters, it isn't parsed as UTF-8
+						daw_json_ensure( c < 0x80U, ErrorReason::InvalidStringHighASCII );
+					}
+					auto cp = json_details::parse_utf8_codepoint(
+					  first, static_cast<std::size_t>( last - first ) );
+					if constexpr( not RestrictHigh ) {
+						if( c >= 0x80U and cp.size != 0 ) {
+							first += cp.size;
+							continue;
+						}
+					}
+					if( run_first != first ) {
+						it.write( daw::string_view(
+						  run_first, static_cast<std::size_t>( first - run_first ) ) );
+					}
+					it = escape_codepoint_to_iterator<RestrictHigh>( it, cp, *first );
+					first += cp.size;
+					run_first = first;
+				}
+				if( run_first != first ) {
+					it.write( daw::string_view(
+					  run_first, static_cast<std::size_t>( first - run_first ) ) );
+				}
+				return it;
+			}
+
 #if defined( DAW_JSON_HAS_SERIALIZE_STRING_SIMD )
 			/// Escape [first, last) for output that allows 8-bit strings, using a
 			/// SIMD scan to find each byte that needs work.  Runs between them are
@@ -340,7 +475,6 @@ namespace daw::json {
 			[[nodiscard]] DAW_ATTRIB_NOINLINE static WritableType
 			copy_escaped_string_simd( WritableType it, char const *first,
 			                          char const *const last ) {
-				using it_t = utf8::unchecked::iterator<char const *>;
 				if( first >= last ) {
 					return it;
 				}
@@ -373,23 +507,8 @@ namespace daw::json {
 					    ? hit +
 					        ( block_end_addr - reinterpret_cast<std::uintptr_t>( hit ) )
 					    : last;
-					auto cp_first = it_t( hit );
-					while( cp_first.base( ) < block_end ) {
-						auto const cp_start = cp_first;
-						auto const cp = *cp_first++;
-						if( cp_start == cp_first ) {
-							// Not a valid unicode cp
-							if constexpr( WritableType::restricted_string_output ==
-							              options::RestrictedStringOutput::
-							                ErrorInvalidUTF8 ) {
-								daw_json_error( true, ErrorReason::InvalidUTFCodepoint );
-							} else {
-								cp_first = it_t( std::next( cp_first.base( ) ) );
-							}
-						}
-						it = escape_codepoint_to_iterator<false>( it, cp );
-					}
-					first = cp_first.base( );
+					first = hit;
+					it = copy_escaped_utf8<false>( it, first, block_end, last );
 				}
 				return it;
 			}
@@ -484,25 +603,35 @@ namespace daw::json {
 							return it;
 						}
 					}
-					using iter = DAW_TYPEOF( std::begin( container ) );
-					using it_t = utf8::unchecked::iterator<iter>;
-
-					auto first = it_t( std::begin( container ) );
-					auto const last = it_t( std::end( container ) );
-					while( first != last ) {
-						auto const last_it = first;
-						auto const cp = *first++;
-						if( last_it == first ) {
-							// Not a valid unicode cp
+					if constexpr( json_details::is_contiguous_chars_v<Container> ) {
+						char const *first = std::data( container );
+						auto const *const last = first + std::size( container );
+						return copy_escaped_utf8<restrict_high::value>( it, first, last,
+						                                                last );
+					} else {
+						auto first = std::begin( container );
+						auto const last = std::end( container );
+						while( first != last ) {
 							if constexpr( WritableType::restricted_string_output ==
 							              options::RestrictedStringOutput::
-							                ErrorInvalidUTF8 ) {
-								daw_json_error( true, ErrorReason::InvalidUTFCodepoint );
-							} else {
-								first = it_t( std::next( first.base( ) ) );
+							                OnlyAllow7bitStrings ) {
+								daw_json_ensure( static_cast<unsigned char>( *first ) < 0x80U,
+								                 ErrorReason::InvalidStringHighASCII );
+							}
+							// The longest sequence is 4 bytes
+							char buff[4]{ };
+							std::size_t size = 0;
+							for( auto pos = first; size < 4 and pos != last; ++pos ) {
+								buff[size] = static_cast<char>( *pos );
+								++size;
+							}
+							auto cp = json_details::parse_utf8_codepoint( buff, size );
+							it = escape_codepoint_to_iterator<restrict_high::value>(
+							  it, cp, buff[0] );
+							for( std::uint32_t n = 0; n < cp.size; ++n ) {
+								++first;
 							}
 						}
-						it = escape_codepoint_to_iterator<restrict_high::value>( it, cp );
 					}
 				} else {
 					if constexpr( json_details::is_string_view_like_v<Container> ) {
@@ -544,11 +673,10 @@ namespace daw::json {
 				    options::RestrictedStringOutput::OnlyAllow7bitStrings )>;
 
 				if constexpr( do_escape ) {
-					auto chr_it = utf8::unchecked::iterator<char const *>( ptr );
-					while( *chr_it.base( ) != '\0' ) {
-						auto const cp = *chr_it++;
-						it = escape_codepoint_to_iterator<restrict_high::value>( it, cp );
-					}
+					auto const sv = daw::string_view( ptr );
+					char const *first = std::data( sv );
+					auto const *const last = first + std::size( sv );
+					it = copy_escaped_utf8<restrict_high::value>( it, first, last, last );
 				} else if constexpr( restrict_high::value ) {
 					auto const *const first = ptr;
 					while( *ptr != '\0' ) {

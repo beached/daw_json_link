@@ -8,12 +8,10 @@
 
 #include "defines.h"
 
-#include <daw/utf8/checked.h>
-
 #include <array>
 #include <cstdint>
 #include <iostream>
-#include <iterator>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -356,16 +354,20 @@ std::string output_hex( uint16_t c ) {
 	return result;
 }
 
+std::vector<uint16_t> to_utf16( uint32_t cp ) {
+	if( cp < 0x10000U ) {
+		return { static_cast<uint16_t>( cp ) };
+	}
+	// Surrogate pair
+	return { static_cast<uint16_t>( 0xD7C0U + ( cp >> 10U ) ),
+	         static_cast<uint16_t>( 0xDC00U + ( cp & 0x3FFU ) ) };
+}
+
 void output_item( uint32_t cp ) {
 	std::cout << "\n\t{\n";
 	std::cout << "\t\t\"escaped\": ";
-	uint32_t tmp32[]{ cp, 0 };
-	uint16_t tmp8[]{ 0, 0, 0, 0, 0, 0, 0, 0 };
-	std::vector<uint16_t> tmp16{ };
-	auto *last8 = daw::utf8::utf32to8( tmp32, tmp32 + 1, tmp8 );
-	daw::utf8::utf8to16( tmp8, last8, std::back_inserter( tmp16 ) );
 	std::cout << "\"";
-	for( uint16_t u : tmp16 ) {
+	for( uint16_t u : to_utf16( cp ) ) {
 		std::cout << output_hex( u );
 	}
 	std::cout << "\",\n\t\t\"unicode\": \"" << std::hex << cp << "\"\n\t}";
