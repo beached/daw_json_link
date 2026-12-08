@@ -237,6 +237,7 @@ namespace daw::json {
 				std::uint64_t string_start = 0;
 				std::uint64_t string_end = 0;
 				std::uint64_t escape_characters = 0;
+				std::uint64_t invalid_string_characters = 0;
 			};
 
 			template<JsonBaseParseTypes ExpectedType, typename CharT>
@@ -497,7 +498,9 @@ namespace daw::json {
 					return result;
 				}
 
-				template<bool ValidateStart = true>
+				/// With ValidateCharacters, invalid_string_characters is the bytes in
+				/// strings that options::ExcludeSpecialEscapes::yes does not allow
+				template<bool ValidateStart = true, bool ValidateCharacters = false>
 				[[nodiscard]] static DAW_SIMD_CONSTEXPR block_type classify_string(
 				  char const *first, std::size_t count, state_type &state ) {
 					count = count < block_size ? count : block_size;
@@ -575,6 +578,22 @@ namespace daw::json {
 					result.string_start = string_start_bits;
 					result.string_end = string_end_bits & active_bits;
 					result.escape_characters = backslash_bits & active_bits;
+					if constexpr( ValidateCharacters ) {
+						auto const string_bits = in_string_bits & ~quote_bits & active_bits;
+						// The lower bound keeps out UTF-8 when char is signed
+						auto const control =
+						  ( input >= simd_details::splat<simd_type>( '\0' ) ) &
+						  ( input <= simd_details::splat<simd_type>( '\x1f' ) );
+						result.invalid_string_characters =
+						  control.to_ullong( ) & string_bits;
+						auto const escaped_string_bits = escaped_bits & string_bits;
+						if( escaped_string_bits != 0 ) {
+							auto const allowed = simd_details::
+							  one_of<'"', '\\', '/', 'b', 'f', 'n', 'r', 't', 'u'>( input );
+							result.invalid_string_characters |=
+							  escaped_string_bits & ~allowed.to_ullong( );
+						}
+					}
 					return result;
 				}
 			};

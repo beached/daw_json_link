@@ -153,11 +153,24 @@ namespace daw::json {
 							return ParseState( span.first, span.last );
 						}
 					}( );
-					auto value =
-					  json_details::parse_value<raw_number_json_member,
-					                            true,
-					                            raw_number_json_member::expected_type>(
-					    parse_state );
+					auto value = [&] {
+						if constexpr( number_type == JsonParseTypes::Real and
+						              JsonMember::literal_as_string ==
+						                options::LiteralAsStringOpt::Never and
+						              not ParseState::is_unchecked_input ) {
+							// The span is every byte up to the next separator.  It was not
+							// found by skipping a number, so its digits must be checked
+							return json_details::parse_real<
+							  json_base_type_t<raw_number_json_member>,
+							  true,
+							  true>( parse_state );
+						} else {
+							return json_details::parse_value<
+							  raw_number_json_member,
+							  true,
+							  raw_number_json_member::expected_type>( parse_state );
+						}
+					}( );
 					using constructor_t = json_constructor_t<json_member>;
 					static_assert(
 					  daw::is_callable_v<constructor_t, bool>,

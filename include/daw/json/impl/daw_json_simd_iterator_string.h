@@ -25,6 +25,11 @@ namespace daw::json {
 				  simd_json_classifier<JsonBaseParseTypes::String, CharT>;
 				using block_type = simd_json_block<JsonBaseParseTypes::String, CharT>;
 				static constexpr std::size_t block_size = block_type::block_size;
+				/// The scan has the bounds of the strings, so the scalar string scan
+				/// that checks the characters in the strict modes never runs
+				static constexpr bool validate_characters =
+				  ParseState::exclude_special_escapes and
+				  not ParseState::is_unchecked_input;
 
 			public:
 				using json_member = JsonMember;
@@ -60,7 +65,8 @@ namespace daw::json {
 
 					auto const remaining = static_cast<std::size_t>( m_last - m_first );
 					auto const block = classifier_type::template classify_string<
-					  not ParseState::is_unchecked_input>( m_first, remaining, m_state );
+					  not ParseState::is_unchecked_input,
+					  validate_characters>( m_first, remaining, m_state );
 					m_block_data = block.data;
 					m_quote_index = 0;
 					m_quote_count = daw::simd::flatten_mask(
@@ -81,6 +87,14 @@ namespace daw::json {
 						                                   block.comma,
 						                                   block.array_end,
 						                                   m_grammar_state );
+					}
+					if constexpr( validate_characters ) {
+						if( DAW_UNLIKELY( block.invalid_string_characters != 0 ) ) {
+							auto const lane = daw::simd::count_trailing_zeros(
+							  block.invalid_string_characters );
+							auto error_state = ParseState( block.data + lane, m_last );
+							daw_json_error( true, ErrorReason::InvalidString, error_state );
+						}
 					}
 					if( block.array_end != 0 ) {
 						m_first = m_last;

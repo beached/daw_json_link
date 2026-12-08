@@ -1560,6 +1560,37 @@ namespace daw::json {
 				}
 			}
 
+			/// Reject an escape JSON does not have in [first, last), the inside of a
+			/// string.  The byte at last is an unescaped quote, so a byte follows
+			/// every backslash
+			template<typename State>
+			DAW_ATTRIB_INLINE void check_escapes( reader<State> const &r,
+			                                      char const *first,
+			                                      char const *const last ) {
+				while( first < last ) {
+					first = static_cast<char const *>( std::memchr(
+					  first, '\\', static_cast<std::size_t>( last - first ) ) );
+					if( first == nullptr ) {
+						return;
+					}
+					switch( first[1] ) {
+					case '"':
+					case '\\':
+					case '/':
+					case 'b':
+					case 'f':
+					case 'n':
+					case 'r':
+					case 't':
+					case 'u':
+						break;
+					default:
+						error_at( r, first, ErrorReason::InvalidString );
+					}
+					first += 2;
+				}
+			}
+
 			template<typename JsonMember, typename ParseState>
 			inline json_result_t<JsonMember> consume_value( reader<ParseState> &r ) {
 				constexpr auto type = JsonMember::expected_type;
@@ -1648,6 +1679,11 @@ namespace daw::json {
 							// control char must be escaped.  The index gives the bounds,
 							// so that scan never runs
 							check_no_control_chars( r, state.first, state.last );
+							if constexpr( type == JsonParseTypes::StringRaw and
+							              not ParseState::is_unchecked_input ) {
+								// The others reject these when they are decoded
+								check_escapes( r, state.first, state.last );
+							}
 						}
 						if constexpr( type != JsonParseTypes::StringRaw ) {
 							auto const slash = static_cast<char const *>( std::memchr(

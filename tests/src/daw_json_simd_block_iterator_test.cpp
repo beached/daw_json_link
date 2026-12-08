@@ -27,6 +27,10 @@
 #include <type_traits>
 #include <vector>
 
+#if __has_include( <stdfloat>)
+#include <stdfloat>
+#endif
+
 struct simd_iterator_child {
 	int value;
 };
@@ -949,6 +953,106 @@ namespace {
 		  string_block::block_size, R"json("a")json", R"json("b")json" );
 	}
 
+	/// A bad byte anywhere in a real is rejected, for every length of the whole,
+	/// fraction and exponent digits, as each length is parsed differently
+	template<typename Real>
+	void test_malformed_reals( ) {
+		using real_iterator =
+		  daw::json::experimental::json_simd_block_iterator<Real>;
+		auto const rejects = []( std::string const &number ) {
+			// Alone, between other values, and across a block boundary
+			for( auto const &document :
+			     { "[" + number + "]",
+			       "[" + number + " ]",
+			       "[1," + number + ",2]",
+			       std::string( "[" ) + std::string( 60, ' ' ) + number + "]" } ) {
+				if( not rejects_array<real_iterator>( document ) ) {
+					return false;
+				}
+			}
+			return true;
+		};
+		for( char const *number :
+		     { "1x", "12x", "1.5x", "1.5.5", "1-2", "1+2", "1e5e5", "1e5.5",
+		       "1.5e5.5", "1a", "1:2", "1/2", "1e1x", "1e+-5", "--1", "1.", "1e",
+		       "1e+", "01", "-", "0x10", "1.-5", "1\"2" } ) {
+			test_assert( rejects( number ), number );
+		}
+		char const bad_bytes[] = { '/', ':', 'x', '-', '+', '!', '~', '\xff' };
+		for( std::size_t length = 1; length <= 26; ++length ) {
+			auto const digits = std::string( length, '1' );
+			// The same digits without a bad byte are accepted
+			for( auto const &valid : { digits, "0." + digits } ) {
+				auto const document = "[" + valid + "]";
+				auto count = std::size_t{ 0 };
+				for( auto it = real_iterator( document ); it; ++it ) {
+					(void)*it;
+					++count;
+				}
+				test_assert( count == 1, valid );
+			}
+			for( std::size_t position = 0; position < length; ++position ) {
+				for( char const bad : bad_bytes ) {
+					auto digits_bad = digits;
+					digits_bad[position] = bad;
+					test_assert( rejects( "1" + digits_bad ), digits_bad );
+					test_assert( rejects( "1." + digits_bad ), digits_bad );
+					// Not just after the e, where a sign is allowed
+					test_assert( rejects( "1e1" + digits_bad ), digits_bad );
+				}
+			}
+		}
+	}
+
+	/// With ExcludeSpecialEscapes::yes a control character or an unknown escape
+	/// in a string is rejected at every position in a block, read or not
+	template<typename JsonMember>
+	void test_exclude_special_escapes( ) {
+		using strict_iterator = daw::json::experimental::json_simd_block_iterator<
+		  JsonMember,
+		  char,
+		  daw::json::options::ExcludeSpecialEscapes::yes>;
+		using default_iterator =
+		  daw::json::experimental::json_simd_block_iterator<JsonMember>;
+		using unchecked_iterator =
+		  daw::json::experimental::json_simd_block_iterator<
+		    JsonMember,
+		    char,
+		    daw::json::options::ExcludeSpecialEscapes::yes,
+		    daw::json::options::CheckedParseMode::no>;
+		auto const rejects_unread = []( std::string_view document ) {
+			try {
+				for( auto it = strict_iterator( document ); it; ++it ) {}
+			} catch( daw::json::json_exception const & ) { return true; }
+			return false;
+		};
+		for( std::size_t padding = 0; padding <= 2U * string_block::block_size;
+		     ++padding ) {
+			auto const in_string = std::string( padding, 'a' );
+			for( int c = 0; c < 0x20; ++c ) {
+				auto const bad = std::string( 1, static_cast<char>( c ) );
+				auto const document =
+				  R"json(["x",")json" + in_string + bad + R"json(","y"])json";
+				daw_ensure( rejects_array<strict_iterator>( document ) );
+				daw_ensure( rejects_unread( document ) );
+				daw_ensure( count_values<default_iterator>( document ) == 3 );
+				daw_ensure( count_values<unchecked_iterator>( document ) == 3 );
+			}
+			for( char const *bad : { R"(\q)", R"(\x)", R"(\0)", R"(\ )", R"(\\\q)" } ) {
+				auto const document =
+				  R"json(["x",")json" + in_string + bad + R"json(","y"])json";
+				daw_ensure( rejects_array<strict_iterator>( document ) );
+				daw_ensure( rejects_unread( document ) );
+			}
+			// Every escape and UTF-8 is allowed, so is q after an escaped backslash,
+			// and whitespace outside of strings and anything after the array
+			auto const valid = "[\n\t\"x\",\r\"" + in_string +
+			                   R"json(\"\\\/\b\f\n\r\t\u00e9\\q)json" +
+			                   "\x7f\xc3\xa9\xf0\x9f\x98\x80\"\n] \x01\"\x02\\q\"";
+			daw_ensure( count_values<strict_iterator>( valid ) == 2 );
+		}
+	}
+
 	/// Every proper prefix of a class array is rejected.  Cut right after a
 	/// '{', ':' or ',' outside of a string the data ends where more is
 	/// expected, in mapped and skipped members alike
@@ -1428,6 +1532,17 @@ int main( ) {
 	test_stops_at_array_end( );
 	test_start_path( );
 	test_invalid_array_grammar( );
+	test_exclude_special_escapes<daw::json::json_string_no_name<>>( );
+	test_exclude_special_escapes<daw::json::json_string_raw_no_name<>>( );
+	test_malformed_reals<float>( );
+	test_malformed_reals<double>( );
+	test_malformed_reals<long double>( );
+#if defined( __STDCPP_FLOAT16_T__ )
+	test_malformed_reals<std::float16_t>( );
+#endif
+#if defined( __STDCPP_BFLOAT16_T__ )
+	test_malformed_reals<std::bfloat16_t>( );
+#endif
 	test_truncated_class_documents( );
 	test_separate_base_type_paths( );
 	test_class_iterator( );

@@ -527,6 +527,90 @@ namespace daw::json {
 				}
 #endif
 
+#if defined( DAW_HAS_SIMD )
+				/// As try_parse_digit_tail, and also check that the n bytes are
+				/// digits.  Returns 0 when the caller must use the digit loop, 1 when
+				/// accumulated, and 2 when a byte is not a digit
+				[[nodiscard]] DAW_ATTRIB_INLINE int
+				try_parse_digit_tail_checked( char const *first, std::size_t const n,
+				                              std::uint64_t &value ) {
+					if( n < 4 ) {
+						return 0;
+					}
+					std::uint64_t word = 0;
+#if defined( DAW_JSON_NO_OVERREAD )
+					std::memcpy( &word, first, n );
+#else
+					if( DAW_UNLIKELY(
+					      ( reinterpret_cast<std::uintptr_t>( first ) & 4095U ) >
+					      4096U - 8U ) ) {
+						return 0;
+					}
+					std::memcpy( &word, first, 8 );
+#endif
+					// A borrow only reaches the byte above a byte below '0', which is
+					// itself rejected.  The shifted in low lanes are 0
+					word -= 0x3030'3030'3030'3030ULL;
+					word <<= 64U - 8U * n;
+					using v8 = daw::simd::vec128<std::uint8_t>;
+					auto const digits = v8::load_low( &word );
+					if( sub_sat( digits, v8( 9 ) ).low64( ) != 0 ) {
+						return 2;
+					}
+					value = value * daw::cxmath::pow10( n ) +
+					        simd_digits_details::combine_8_digits( digits );
+					return 1;
+				}
+#endif
+
+				/// Accumulate exactly [first, last), returning false when a byte is
+				/// not a digit.  For bounds that were not found by skipping a number,
+				/// e.g. the SIMD number iterator's
+				template<typename ExecTag, typename Accumulator, typename Iterator>
+				[[nodiscard]] DAW_ATTRIB_INLINE constexpr bool
+				parse_known_digits_checked( Iterator first, Iterator const last,
+				                            Accumulator &value ) {
+					while( last - first >= 8 ) {
+						std::uint32_t eight = 0;
+						if( not try_parse_8_digits<ExecTag>( first, eight ) ) {
+							return false;
+						}
+						value = value * static_cast<Accumulator>( 100'000'000U ) +
+						        static_cast<Accumulator>( eight );
+						first += 8;
+					}
+#if defined( DAW_HAS_SIMD )
+					if constexpr( std::is_same_v<Accumulator, std::uint64_t> ) {
+						if( not use_constexpr_exec_mode<ExecTag>( ) ) {
+							auto const r = try_parse_digit_tail_checked(
+							  &*first, static_cast<std::size_t>( last - first ), value );
+							if( r != 0 ) {
+								return r == 1;
+							}
+						}
+					}
+#endif
+					unsigned bad = 0;
+					for( ; first < last; ++first ) {
+						auto const digit = parse_digit( *first );
+						bad |= static_cast<unsigned>( digit >= 10U );
+						value = value * static_cast<Accumulator>( 10U ) +
+						        static_cast<Accumulator>( digit );
+					}
+					return bad == 0;
+				}
+
+				/// Whether [first, last) is all digits
+				template<typename Iterator>
+				[[nodiscard]] constexpr bool all_digits( Iterator first,
+				                                         Iterator const last ) {
+					unsigned bad = 0;
+					for( ; first < last; ++first ) {
+						bad |= static_cast<unsigned>( parse_digit( *first ) >= 10U );
+					}
+					return bad == 0;
+				}
+
 				/// Accumulate exactly [first, last), which is known to be digits
 				template<typename ExecTag, typename Accumulator, typename Iterator>
 				DAW_ATTRIB_INLINE constexpr void
@@ -561,8 +645,12 @@ namespace daw::json {
 			/// front, the digit runs are parsed without checking each character or
 			/// searching for the decimal point and exponent.  The positions are
 			/// taken by value so they arrive in registers instead of being reloaded
-			/// from a state the caller just wrote
-			template<typename Result, typename ParseState>
+			/// from a state the caller just wrote.
+			/// CheckDigits checks that the whole, fraction and exponent digits are
+			/// digits, for bounds that were not found by skip_number.  The decimal
+			/// point and exponent marker are the first ones, so a second one, a
+			/// misplaced sign or any other byte is in one of those runs
+			template<typename Result, typename ParseState, bool CheckDigits = false>
 			[[nodiscard]] constexpr Result parse_real_known_bounds_values(
 			  typename ParseState::iterator const number_first,
 			  typename ParseState::iterator const last,
@@ -614,11 +702,20 @@ namespace daw::json {
 					daw_json_assert_weak( first < last and parse_digit( *first ) < 10U,
 					                      ErrorReason::InvalidNumber,
 					                      parse_state.copy( first ) );
+					[[maybe_unused]] unsigned bad = 0;
 					for( ; first < last; ++first ) {
-						if( explicit_exponent < sp::max_explicit_exponent ) {
-							explicit_exponent =
-							  explicit_exponent * 10 + parse_digit( *first );
+						auto const digit = parse_digit( *first );
+						if constexpr( CheckDigits ) {
+							bad |= static_cast<unsigned>( digit >= 10U );
 						}
+						if( explicit_exponent < sp::max_explicit_exponent ) {
+							explicit_exponent = explicit_exponent * 10 + digit;
+						}
+					}
+					if constexpr( CheckDigits ) {
+						daw_json_ensure( bad == 0,
+						                 ErrorReason::InvalidNumber,
+						                 parse_state.copy( exponent_marker ) );
 					}
 					if( negative_exponent ) {
 						explicit_exponent = -explicit_exponent;
@@ -631,8 +728,27 @@ namespace daw::json {
 				    DAW_LIKELY( ( whole_last - whole_first ) +
 				                  ( fract_last - fract_first ) <=
 				                sp::max_u64_digits ) ) {
-					sp::parse_known_digits<typename ParseState::exec_tag_t>( whole_first, whole_last, mantissa );
-					sp::parse_known_digits<typename ParseState::exec_tag_t>( fract_first, fract_last, mantissa );
+					if constexpr( CheckDigits ) {
+						using exec_t = typename ParseState::exec_tag_t;
+						bool const whole_ok = sp::parse_known_digits_checked<exec_t>(
+						  whole_first, whole_last, mantissa );
+						bool const fract_ok = sp::parse_known_digits_checked<exec_t>(
+						  fract_first, fract_last, mantissa );
+						daw_json_ensure( whole_ok and fract_ok,
+						                 ErrorReason::InvalidNumber,
+						                 parse_state.copy( whole_first ) );
+					} else {
+						sp::parse_known_digits<typename ParseState::exec_tag_t>(
+						  whole_first, whole_last, mantissa );
+						sp::parse_known_digits<typename ParseState::exec_tag_t>(
+						  fract_first, fract_last, mantissa );
+					}
+				} else if constexpr( CheckDigits ) {
+					// The long number rescan does not check its digits
+					daw_json_ensure( sp::all_digits( whole_first, whole_last ) and
+					                   sp::all_digits( fract_first, fract_last ),
+					                 ErrorReason::InvalidNumber,
+					                 parse_state.copy( whole_first ) );
 				}
 				return finish_real<Result, ParseState>( sign,
 				                                        mantissa,
@@ -649,7 +765,8 @@ namespace daw::json {
 			/// skip_number or the SIMD number iterator.  [first, last) is exactly
 			/// the number, class_first is the decimal point and class_last the
 			/// exponent marker, or null when absent
-			template<typename Result, typename ParseState>
+			/// CheckDigits is as in parse_real_known_bounds_values
+			template<typename Result, bool CheckDigits = false, typename ParseState>
 			[[nodiscard]] DAW_ATTRIB_INLINE constexpr Result
 			parse_real_known_bounds( ParseState &parse_state ) {
 				auto const first = parse_state.first;
@@ -657,11 +774,13 @@ namespace daw::json {
 				auto const decimal_point = parse_state.class_first;
 				auto const exponent_marker = parse_state.class_last;
 				parse_state.first = last;
-				return parse_real_known_bounds_values<Result, ParseState>(
+				return parse_real_known_bounds_values<Result, ParseState, CheckDigits>(
 				  first, last, decimal_point, exponent_marker );
 			}
 
-			template<typename Result, bool KnownRange, typename ParseState>
+			/// @tparam CheckDigits With KnownRange, check that the digits are digits
+			template<typename Result, bool KnownRange, bool CheckDigits = false,
+			         typename ParseState>
 			[[nodiscard]] constexpr Result parse_real( ParseState &parse_state );
 
 			/// @brief True when f is exactly halfway between two values of the
@@ -698,12 +817,14 @@ namespace daw::json {
 				return ( mantissa & ( ( half << 1U ) - 1U ) ) == half;
 			}
 
-			template<typename Result, bool KnownRange, typename ParseState>
+			template<typename Result, bool KnownRange, bool CheckDigits,
+			         typename ParseState>
 			[[nodiscard]] constexpr Result
 			parse_narrow_real( ParseState &parse_state ) {
 				char const *const number_first = parse_state.first;
 				daw_dbg_ensure( number_first != nullptr );
-				float const f = parse_real<float, KnownRange>( parse_state );
+				float const f =
+				  parse_real<float, KnownRange, CheckDigits>( parse_state );
 				if constexpr( ParseState::precise_ieee754 ) {
 					if( DAW_UNLIKELY( is_halfway_for_narrowing<Result>( f ) ) ) {
 						auto const number_last =
@@ -716,13 +837,15 @@ namespace daw::json {
 				return static_cast<Result>( f );
 			}
 
-			template<typename Result, bool KnownRange, typename ParseState>
+			template<typename Result, bool KnownRange, bool CheckDigits,
+			         typename ParseState>
 			[[nodiscard]] constexpr Result parse_real( ParseState &parse_state ) {
 				if constexpr( is_narrow_real_v<Result> ) {
-					return parse_narrow_real<Result, KnownRange>( parse_state );
+					return parse_narrow_real<Result, KnownRange, CheckDigits>(
+					  parse_state );
 				} else if constexpr( KnownRange ) {
 					// The skipper already found the end, decimal point and exponent
-					return parse_real_known_bounds<Result>( parse_state );
+					return parse_real_known_bounds<Result, CheckDigits>( parse_state );
 				} else {
 					return parse_real_single_pass<Result>( parse_state );
 				}

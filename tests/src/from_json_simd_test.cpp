@@ -1,6 +1,7 @@
 // Copyright (c) Darrell Wright
 // Distributed under the Boost Software License, Version 1.0.
 #include <cstdlib>
+#include <daw/daw_ensure.h>
 #include <daw/json/daw_from_json_simd.h>
 #include <map>
 #include <optional>
@@ -409,7 +410,80 @@ void reject_at( std::string const &text, std::size_t offset ) {
 	check( caught );
 }
 
+/// With ExcludeSpecialEscapes::yes, raw strings reject control characters and
+/// the escapes JSON does not have, as from_json does
+void test_raw_string_escapes( ) {
+	using raw_t = daw::json::json_string_raw_no_name<std::string>;
+	using array_t = daw::json::json_array_no_name<raw_t>;
+	namespace options = daw::json::options;
+	auto const strict =
+	  options::parse_flags<options::ExcludeSpecialEscapes::yes>;
+	// The offset of the error when rejected, or -1
+	auto const simd_error = [&]( std::string const &doc ) -> std::ptrdiff_t {
+		try {
+			(void)daw::json::experimental::from_json_simd<array_t>( doc, strict );
+		} catch( daw::json::json_exception const &je ) {
+			return je.parse_location( ) - doc.data( );
+		}
+		return -1;
+	};
+	auto const scalar_rejects = [&]( std::string const &doc ) {
+		try {
+			(void)daw::json::from_json<array_t>( doc, strict );
+		} catch( daw::json::json_exception const & ) { return true; }
+		return false;
+	};
+	for( auto const size : { 0U, 1U, 7U, 8U, 31U, 32U, 63U, 64U, 65U, 200U } ) {
+		for( auto const &prefix :
+		     { std::string( size, 'a' ),
+		       std::string( size, 'a' ) + R"(\\)",
+		       std::string( size, 'a' ) + R"(\n\"\u00e9)" } ) {
+			// Every byte after a backslash
+			for( int c = 0; c < 256; ++c ) {
+				auto const valid =
+				  c != 0 and
+				  std::string_view( "\"\\/bfnrtu" ).find( static_cast<char>( c ) ) !=
+				    std::string_view::npos;
+				auto const contents = prefix + '\\' + static_cast<char>( c );
+				for( std::string const suffix : { "", "z" } ) {
+					auto const doc =
+					  R"(["x",")" + contents + suffix + R"(" , "y"])";
+					daw_ensure( scalar_rejects( doc ) == not valid );
+					if( valid ) {
+						auto const values =
+						  daw::json::experimental::from_json_simd<array_t>( doc, strict );
+						daw_ensure( values.size( ) == 3 );
+						daw_ensure( values[1] == contents + suffix );
+					} else {
+						// At the backslash, or the control character after it
+						auto const slash =
+						  static_cast<std::ptrdiff_t>( 6 + prefix.size( ) );
+						daw_ensure( simd_error( doc ) == ( c < 0x20 ? slash + 1 : slash ) );
+					}
+					// Without the option anything may be escaped
+					daw_ensure(
+					  daw::json::experimental::from_json_simd<array_t>( doc ).size( ) ==
+					  3 );
+					daw_ensure( daw::json::experimental::from_json_simd<array_t>(
+					              doc,
+					              options::parse_flags<options::CheckedParseMode::no> )
+					              .size( ) == 3 );
+				}
+			}
+		}
+	}
+	// A whole document, with nothing after the string
+	daw_ensure( daw::json::experimental::from_json_simd<raw_t>(
+	              R"("a\\q")", strict ) == R"(a\\q)" );
+	bool rejected = false;
+	try {
+		(void)daw::json::experimental::from_json_simd<raw_t>( R"("a\q")", strict );
+	} catch( daw::json::json_exception const & ) { rejected = true; }
+	daw_ensure( rejected );
+}
+
 int main( ) {
+	test_raw_string_escapes( );
 	using daw::json::experimental::from_json_simd;
 	check( from_json_simd<scan_ordered_point>( "[9,7]" ).y == 7 );
 	// Members are parsed in mapping order, as scalar does; one found before
