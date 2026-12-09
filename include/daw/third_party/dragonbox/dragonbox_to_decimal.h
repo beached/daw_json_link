@@ -2429,7 +2429,9 @@ namespace daw::jkj::dragonbox {
 				template<class ReturnType, class IntervalTypeProvider, class SignPolicy,
 				         class TrailingZeroPolicy, class CorrectRoundingPolicy,
 				         class CachePolicy>
-				[[nodiscard]] JKJ_SAFEBUFFERS static constexpr inline ReturnType
+				// Out of line: inlined into a caller's loop, gcc builds the 128 bit
+				// products through vector registers and runs slower
+				[[nodiscard]] JKJ_SAFEBUFFERS DAW_ATTRIB_NOINLINE static constexpr ReturnType
 				compute_nearest( ieee754_bits<Float> const br ) noexcept {
 					//////////////////////////////////////////////////////////////////////
 					// Step 1: integer promotion & Schubfach multiplier calculation

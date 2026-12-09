@@ -1006,6 +1006,199 @@ namespace daw::json {
 			}
 			inline constexpr auto digits100 = make_digits100( );
 
+			/// True when the output is a char * the number can be written to
+			/// directly
+			template<typename WriteableType, typename = void>
+			inline constexpr bool is_char_ptr_output_v = false;
+
+			template<typename WriteableType>
+			inline constexpr bool is_char_ptr_output_v<
+			  WriteableType,
+			  std::enable_if_t<std::is_same_v<
+			    daw::remove_cvref_t<decltype( std::declval<WriteableType &>( ).get( ) )>,
+			    char *>>> = true;
+
+			/// Write a short number's text with `writer( char * ) -> char *end`,
+			/// at most 48 bytes.  A char * output gets it directly; anything else
+			/// gets it from a local buffer in one write
+			template<typename WriteableType, typename Writer>
+			DAW_ATTRIB_INLINE constexpr void write_number_text( WriteableType &it,
+			                                                    Writer const &writer ) {
+				if constexpr( is_char_ptr_output_v<WriteableType> ) {
+					char *&dst = it.get( );
+					dst = writer( dst );
+				} else {
+					char buff[48]{ };
+					it.copy_buffer( buff, writer( buff ) );
+				}
+			}
+
+			/// Write the 8 digits of `value`, leading zeroes included, to
+			/// p[0, 8).  `value` must be below 10^8.  This is jeaiii's method
+			/// (James Edward Anhalt III): one multiply turns `value` into a 32.32
+			/// fixed point number whose integer part is the first digit pair, then
+			/// each multiply of the fraction by 100 brings the next pair into the
+			/// integer part.  The constant was checked against every value below
+			/// 10^8
+			DAW_ATTRIB_INLINE constexpr void write_8_digits( char *p,
+			                                                 std::uint32_t value ) {
+				constexpr std::uint64_t magic =
+				  ( std::uint64_t{ 1 } << 51U ) / 1'000'000U + 2U;
+				std::uint64_t t = ( ( magic * value ) >> 19U ) + 4U;
+				auto const put_pair = [&]( std::size_t pos ) {
+					auto const pair = static_cast<std::size_t>( t >> 32U );
+					// digits100 holds each pair low digit first
+					p[pos] = digits100[pair][1];
+					p[pos + 1] = digits100[pair][0];
+				};
+				put_pair( 0 );
+				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
+				put_pair( 2 );
+				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
+				put_pair( 4 );
+				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
+				put_pair( 6 );
+			}
+
+			/// Write the leading digit pair of a jeaiii conversion, 1 digit when
+			/// it is below 10
+			DAW_ATTRIB_INLINE constexpr char *write_lead_digits( char *p,
+			                                                     std::uint32_t lead ) {
+				if( lead < 10U ) {
+					*p = static_cast<char>( '0' + static_cast<char>( lead ) );
+					return p + 1;
+				}
+				p[0] = digits100[lead][1];
+				p[1] = digits100[lead][0];
+				return p + 2;
+			}
+
+			/// Bring the next digit pair of a jeaiii conversion out of the
+			/// fraction and write it
+			DAW_ATTRIB_INLINE constexpr char *write_next_pair( char *p,
+			                                                   std::uint64_t &t ) {
+				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
+				auto const pair = static_cast<std::size_t>( t >> 32U );
+				p[0] = digits100[pair][1];
+				p[1] = digits100[pair][0];
+				return p + 2;
+			}
+
+			/// Write `value`, below 10^8, without leading zeroes.  jeaiii's
+			/// method, picking the scale by magnitude.  Each constant was checked
+			/// against every value in its range
+			DAW_ATTRIB_INLINE constexpr char *
+			write_short_unsigned( char *p, std::uint32_t value ) {
+				if( value < 100U ) {
+					return write_lead_digits( p, value );
+				}
+				if( value < 10'000U ) {
+					constexpr std::uint64_t magic =
+					  ( std::uint64_t{ 1 } << 32U ) / 100U + 1U;
+					std::uint64_t t = magic * value;
+					p = write_lead_digits( p, static_cast<std::uint32_t>( t >> 32U ) );
+					return write_next_pair( p, t );
+				}
+				if( value < 1'000'000U ) {
+					constexpr std::uint64_t magic =
+					  ( std::uint64_t{ 1 } << 32U ) / 10'000U + 1U;
+					std::uint64_t t = magic * value;
+					p = write_lead_digits( p, static_cast<std::uint32_t>( t >> 32U ) );
+					p = write_next_pair( p, t );
+					return write_next_pair( p, t );
+				}
+				constexpr std::uint64_t magic =
+				  ( std::uint64_t{ 1 } << 51U ) / 1'000'000U + 2U;
+				std::uint64_t t = ( ( magic * value ) >> 19U ) + 4U;
+				p = write_lead_digits( p, static_cast<std::uint32_t>( t >> 32U ) );
+				p = write_next_pair( p, t );
+				p = write_next_pair( p, t );
+				return write_next_pair( p, t );
+			}
+
+			/// Write an unsigned integer of at most 64 bits without leading
+			/// zeroes, left to right, and return the end
+			template<typename UInt>
+			DAW_ATTRIB_INLINE constexpr char *write_unsigned_text( char *p,
+			                                                       UInt value ) {
+				static_assert( std::is_unsigned_v<UInt> and
+				               sizeof( UInt ) <= sizeof( std::uint64_t ) );
+				if( value < 100'000'000U ) {
+					return write_short_unsigned( p, static_cast<std::uint32_t>( value ) );
+				}
+				if constexpr( sizeof( UInt ) > sizeof( std::uint32_t ) ) {
+					if( value >= 10'000'000'000'000'000ULL ) {
+						auto const top = value / 10'000'000'000'000'000ULL;
+						auto const low16 = value - top * 10'000'000'000'000'000ULL;
+						auto const hi8 = low16 / 100'000'000U;
+						p = write_short_unsigned( p, static_cast<std::uint32_t>( top ) );
+						write_8_digits( p, static_cast<std::uint32_t>( hi8 ) );
+						write_8_digits(
+						  p + 8, static_cast<std::uint32_t>( low16 - hi8 * 100'000'000U ) );
+						return p + 16;
+					}
+				}
+				auto const hi = value / 100'000'000U;
+				p = write_short_unsigned( p, static_cast<std::uint32_t>( hi ) );
+				write_8_digits( p, static_cast<std::uint32_t>( value - hi * 100'000'000U ) );
+				return p + 8;
+			}
+
+			/// Write the exponent of scientific notation, 'e', a '-' when negative
+			/// and the digits without leading zeroes, as dragonbox does
+			DAW_ATTRIB_INLINE constexpr char *write_exponent_text( char *p,
+			                                                       std::int32_t e ) {
+				*p++ = 'e';
+				if( e < 0 ) {
+					*p++ = '-';
+					e = -e;
+				}
+				auto const ue = static_cast<std::uint32_t>( e );
+				if( ue >= 100U ) {
+					*p++ = static_cast<char>( '0' + static_cast<char>( ue / 100U ) );
+					auto const pair = ue % 100U;
+					p[0] = digits100[pair][1];
+					p[1] = digits100[pair][0];
+					return p + 2;
+				}
+				return write_lead_digits( p, ue );
+			}
+
+			/// The text of write_exponent_text in the low bytes of an integer, so
+			/// it can go into a vector without a trip through memory
+			DAW_ATTRIB_INLINE constexpr std::uint64_t
+			exponent_text_bits( std::int32_t e, unsigned &len ) {
+				auto const byte = []( char c ) {
+					return static_cast<std::uint64_t>( static_cast<unsigned char>( c ) );
+				};
+				std::uint64_t bits = byte( 'e' );
+				unsigned n = 1;
+				if( e < 0 ) {
+					bits |= byte( '-' ) << 8U;
+					n = 2;
+					e = -e;
+				}
+				auto const ue = static_cast<std::uint32_t>( e );
+				if( ue >= 100U ) {
+					auto const pair = ue % 100U;
+					bits |= byte( static_cast<char>( '0' + static_cast<char>( ue / 100U ) ) )
+					        << ( 8U * n );
+					bits |= byte( digits100[pair][1] ) << ( 8U * ( n + 1U ) );
+					bits |= byte( digits100[pair][0] ) << ( 8U * ( n + 2U ) );
+					n += 3;
+				} else if( ue >= 10U ) {
+					bits |= byte( digits100[ue][1] ) << ( 8U * n );
+					bits |= byte( digits100[ue][0] ) << ( 8U * ( n + 1U ) );
+					n += 2;
+				} else {
+					bits |= byte( static_cast<char>( '0' + static_cast<char>( ue ) ) )
+					        << ( 8U * n );
+					n += 1;
+				}
+				len = n;
+				return bits;
+			}
+
 			template<typename T>
 			static constexpr void reverse( T *first, T *last ) {
 				// Assume preconditions. This helps on CE in codegen but may
@@ -1036,8 +1229,32 @@ namespace daw::json {
 				using to_strings::to_string;
 				using under_type = base_int_type_t<parse_to_t>;
 
-				if constexpr( std::is_enum_v<parse_to_t> or
-				              daw::is_integral_v<parse_to_t> ) {
+				if constexpr( ( std::is_enum_v<parse_to_t> or
+				                daw::is_integral_v<parse_to_t> ) and
+				              sizeof( under_type ) <= sizeof( std::uint64_t ) ) {
+					auto const v = static_cast<under_type>( value );
+					using unsigned_t = std::make_unsigned_t<under_type>;
+					write_number_text( it, [&]( char *p ) {
+						if constexpr( JsonMember::literal_as_string ==
+						              options::LiteralAsStringOpt::Always ) {
+							*p++ = '"';
+						}
+						auto magnitude = static_cast<unsigned_t>( v );
+						if( v < 0 ) {
+							*p++ = '-';
+							// Wraps to the magnitude, also for the minimum value
+							magnitude = static_cast<unsigned_t>( unsigned_t{ 0 } - magnitude );
+						}
+						p = write_unsigned_text( p, magnitude );
+						if constexpr( JsonMember::literal_as_string ==
+						              options::LiteralAsStringOpt::Always ) {
+							*p++ = '"';
+						}
+						return p;
+					} );
+					return it;
+				} else if constexpr( std::is_enum_v<parse_to_t> or
+				                     daw::is_integral_v<parse_to_t> ) {
 					auto v = static_cast<under_type>( value );
 
 					char buff[daw::digits10<under_type> + 10]{ };
@@ -1115,6 +1332,29 @@ namespace daw::json {
 				using std::to_string;
 				using to_strings::to_string;
 				using under_type = base_int_type_t<parse_to_t>;
+				if constexpr( ( std::is_enum_v<parse_to_t> or
+				                daw::is_integral_v<parse_to_t> ) and
+				              not std::is_same_v<under_type, bool> and
+				              sizeof( under_type ) <= sizeof( std::uint64_t ) ) {
+					auto const v = static_cast<under_type>( value );
+					if constexpr( std::is_signed_v<under_type> ) {
+						daw_json_ensure( v >= 0, ErrorReason::NumberOutOfRange );
+					}
+					write_number_text( it, [&]( char *p ) {
+						if constexpr( JsonMember::literal_as_string ==
+						              options::LiteralAsStringOpt::Always ) {
+							*p++ = '"';
+						}
+						p = write_unsigned_text(
+						  p, static_cast<std::make_unsigned_t<under_type>>( v ) );
+						if constexpr( JsonMember::literal_as_string ==
+						              options::LiteralAsStringOpt::Always ) {
+							*p++ = '"';
+						}
+						return p;
+					} );
+					return it;
+				}
 				if constexpr( JsonMember::literal_as_string ==
 				              options::LiteralAsStringOpt::Always ) {
 					it.put( '"' );
@@ -2104,33 +2344,6 @@ namespace daw::json {
 				}
 			}
 
-			/// Write the 8 digits of `value`, leading zeroes included, to
-			/// p[0, 8).  `value` must be below 10^8.  This is jeaiii's method
-			/// (James Edward Anhalt III): one multiply turns `value` into a 32.32
-			/// fixed point number whose integer part is the first digit pair, then
-			/// each multiply of the fraction by 100 brings the next pair into the
-			/// integer part.  The constant was checked against every value below
-			/// 10^8
-			DAW_ATTRIB_INLINE constexpr void write_8_digits( char *p,
-			                                                 std::uint32_t value ) {
-				constexpr std::uint64_t magic =
-				  ( std::uint64_t{ 1 } << 51U ) / 1'000'000U + 2U;
-				std::uint64_t t = ( ( magic * value ) >> 19U ) + 4U;
-				auto const put_pair = [&]( std::size_t pos ) {
-					auto const pair = static_cast<std::size_t>( t >> 32U );
-					// digits100 holds each pair low digit first
-					p[pos] = digits100[pair][1];
-					p[pos + 1] = digits100[pair][0];
-				};
-				put_pair( 0 );
-				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
-				put_pair( 2 );
-				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
-				put_pair( 4 );
-				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
-				put_pair( 6 );
-			}
-
 			/// Write the digits of `value` ending at `last` in blocks of 8, so up
 			/// to 7 leading zeroes land before the first digit.  The caller needs
 			/// that room before the digits
@@ -2163,10 +2376,14 @@ namespace daw::json {
 			/// permute then gathers the digits around the point, with the sign and
 			/// the 17th digit
 			///
-			/// Returns the text in the low neg + digit_values + 1 bytes
+			/// With exponent_len != 0 the exponent text follows, for scientific
+			/// notation with whole == 1.  Returns the text in the low len bytes
+			template<bool HasExponent>
 			DAW_ATTRIB_INLINE __m256i
-			write_fixed_ifma( std::uint64_t significand,
-			                  unsigned digit_values, unsigned whole, bool negative ) {
+			ifma_number_text( std::uint64_t significand, unsigned digit_values,
+			                  unsigned whole, bool negative,
+			                  std::uint64_t exponent_bits, unsigned exponent_len,
+			                  unsigned &len ) {
 				auto const top = significand / 10'000'000'000'000'000ULL;
 				auto const low16 = significand - top * 10'000'000'000'000'000ULL;
 				auto const hi8 = low16 / 100'000'000U;
@@ -2179,14 +2396,26 @@ namespace daw::json {
 				  _mm512_setr_epi64( 0x1A1A400, 0, 0, 0, 0, 0, 0, 0 );
 				__m512i const ten = _mm512_set1_epi64( 10 );
 				// '0' for every digit.  Lane 0 of the high half also carries the
-				// sign, point and 17th digit in bytes 1, 2 and 3 for the permute
+				// sign, point and 17th digit in bytes 1, 2 and 3 for the permute,
+				// lane 1 the exponent text in bytes 1 to 5
 				__m512i const ascii_zero = _mm512_set1_epi64( '0' );
-				__m512i const ascii_h = _mm512_mask_mov_epi64(
-				  ascii_zero, 1,
-				  _mm512_set1_epi64( static_cast<long long>(
-				    std::uint64_t{ '0' } | ( std::uint64_t{ '-' } << 8U ) |
-				    ( std::uint64_t{ '.' } << 16U ) |
-				    ( ( std::uint64_t{ '0' } + top ) << 24U ) ) ) );
+				auto const lane0 = static_cast<long long>(
+				  std::uint64_t{ '0' } | ( std::uint64_t{ '-' } << 8U ) |
+				  ( std::uint64_t{ '.' } << 16U ) |
+				  ( ( std::uint64_t{ '0' } + top ) << 24U ) );
+				__m512i const ascii_h = [&] {
+					if constexpr( HasExponent ) {
+						return _mm512_setr_epi64(
+						  lane0,
+						  static_cast<long long>( std::uint64_t{ '0' } |
+						                          ( exponent_bits << 8U ) ),
+						  '0', '0', '0', '0', '0', '0' );
+					} else {
+						(void)exponent_bits;
+						return _mm512_mask_mov_epi64( ascii_zero, 1,
+						                              _mm512_set1_epi64( lane0 ) );
+					}
+				}( );
 
 				auto const frac_h = _mm512_madd52lo_epu64(
 				  lane0_offset, _mm512_set1_epi64( static_cast<long long>( hi8 ) ),
@@ -2218,10 +2447,102 @@ namespace daw::json {
 				idx = _mm512_mask_mov_epi8(
 				  idx, static_cast<std::uint64_t>( start == 0 ) << neg,
 				  _mm512_set1_epi8( 3 ) );
+				// The exponent text follows the mantissa, which has no point when it
+				// is a single digit
+				auto const mantissa_len =
+				  neg + digit_values + static_cast<unsigned>( whole < digit_values );
+				if constexpr( HasExponent ) {
+					alignas( 64 ) static constexpr std::uint8_t iota[64] = {
+					  0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+					  16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31 };
+					idx = _mm512_mask_add_epi8(
+					  idx, ( ( std::uint64_t{ 1 } << exponent_len ) - 1U ) << mantissa_len,
+					  _mm512_load_si512( iota ),
+					  _mm512_set1_epi8( static_cast<char>( 9U - mantissa_len ) ) );
+					len = mantissa_len + exponent_len;
+				} else {
+					(void)exponent_len;
+					len = mantissa_len;
+				}
 				return _mm512_castsi512_si256(
 				  _mm512_permutex2var_epi8( digits_h, idx, digits_l ) );
 			}
+
+			/// Write the low `len` bytes of `text`.  A char * output gets a masked
+			/// store; copying from a local buffer instead reads the vector store
+			/// back at an offset, which stalls store forwarding
+			template<typename WriteableType>
+			DAW_ATTRIB_INLINE void put_vector_text( WriteableType &out_it, __m256i text,
+			                                        unsigned len ) {
+				if constexpr( is_char_ptr_output_v<WriteableType> ) {
+					char *&ptr = out_it.get( );
+					_mm256_mask_storeu_epi8( ptr, ( std::uint32_t{ 1 } << len ) - 1U, text );
+					ptr += len;
+				} else {
+					alignas( 32 ) char buff[32];
+					_mm256_store_si256( reinterpret_cast<__m256i *>( buff ), text );
+					out_it.copy_buffer( buff, buff + len );
+				}
+			}
 #endif
+
+			/// Write `significand * 10^exponent` in scientific notation without a
+			/// requested precision, as dragonbox does: d[.ddd]e[-]x, with a
+			/// leading '-' when negative is true
+			template<typename UInt, typename WriteableType>
+			constexpr WriteableType write_scientific( WriteableType out_it,
+			                                          UInt significand,
+			                                          std::int32_t exponent,
+			                                          unsigned digit_values,
+			                                          bool negative ) {
+				auto const sci_exponent =
+				  exponent + static_cast<std::int32_t>( digit_values ) - 1;
+#if DAW_JSON_FIXED_IFMA
+				if constexpr( sizeof( UInt ) == sizeof( std::uint64_t ) ) {
+					if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
+						if( digit_values <= 17U ) {
+							unsigned exponent_len = 0;
+							auto const exponent_bits =
+							  exponent_text_bits( sci_exponent, exponent_len );
+							unsigned len = 0;
+							auto const text = ifma_number_text<true>(
+							  static_cast<std::uint64_t>( significand ), digit_values, 1,
+							  negative, exponent_bits, exponent_len, len );
+							put_vector_text( out_it, text, len );
+							return out_it;
+						}
+					}
+				}
+#endif
+				// first[-1] holds the '-'.  The digits are written ending at
+				// first + 1 + digit_values, then the first one moves left of the
+				// point.  The blocks of 8 put leading zeroes before them, which
+				// the room before first takes
+				char buff[64]{ };
+				char *const first = buff + 9;
+				write_significand_digits( first + 1 + digit_values, significand );
+				first[0] = first[1];
+				char *last = first + 1;
+				if( digit_values > 1U ) {
+					first[1] = '.';
+					last = first + 1 + digit_values;
+				}
+				last = write_exponent_text( last, sci_exponent );
+				first[-1] = '-';
+				out_it.copy_buffer( negative ? first - 1 : first, last );
+				return out_it;
+			}
+
+			/// Auto takes the scientific path only for very large or small
+			/// values, so keep it out of line there
+			template<typename UInt, typename WriteableType>
+			DAW_ATTRIB_NOINLINE constexpr WriteableType
+			write_scientific_noinline( WriteableType out_it, UInt significand,
+			                           std::int32_t exponent, unsigned digit_values,
+			                           bool negative ) {
+				return write_scientific( out_it, significand, exponent, digit_values,
+				                         negative );
+			}
 
 			/// Write `significand * 10^exponent` in fixed notation, with a leading
 			/// '-' when negative is true.  The number is assembled in a local
@@ -2246,25 +2567,11 @@ namespace daw::json {
 					if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
 						auto const wd = static_cast<std::int32_t>( digit_values ) + exponent;
 						if( exponent < 0 and wd > 0 and digit_values <= 17U ) {
-							auto const len = negative + digit_values + 1U;
-							auto const text = write_fixed_ifma(
+							unsigned len = 0;
+							auto const text = ifma_number_text<false>(
 							  static_cast<std::uint64_t>( significand ), digit_values,
-							  static_cast<unsigned>( wd ), negative );
-							if constexpr( std::is_same_v<
-							                daw::remove_cvref_t<decltype( out_it.get( ) )>,
-							                char *> ) {
-								// Store straight to the output.  Copying from a local
-								// buffer reads the vector store back at an offset, which
-								// stalls store forwarding
-								char *&ptr = out_it.get( );
-								_mm256_mask_storeu_epi8( ptr, ( std::uint32_t{ 1 } << len ) - 1U,
-								                         text );
-								ptr += len;
-							} else {
-								alignas( 32 ) char buff[32];
-								_mm256_store_si256( reinterpret_cast<__m256i *>( buff ), text );
-								out_it.copy_buffer( buff, buff + len );
-							}
+							  static_cast<unsigned>( wd ), negative, 0, 0, len );
+							put_vector_text( out_it, text, len );
 							if constexpr( Precision != daw::max_value<unsigned> ) {
 								auto const fraction_digits = static_cast<unsigned>( -exponent );
 								if( fraction_digits < decimal_places ) {
@@ -2566,6 +2873,10 @@ namespace daw::json {
 				bool const negative = br.is_negative( );
 				if constexpr( fp_output_format ==
 				              options::FPOutputFormat::Scientific ) {
+					if constexpr( Precision == daw::max_value<unsigned> ) {
+						return write_scientific( out_it, dec.significand, dec.exponent,
+						                         digit_values, negative );
+					}
 					if( negative ) {
 						out_it.put( '-' );
 					}
@@ -2605,13 +2916,8 @@ namespace daw::json {
 					auto const whole_dig =
 					  static_cast<std::int32_t>( digit_values ) + dec.exponent;
 					if( ( whole_dig < -4 ) | ( whole_dig > 6 ) ) {
-						char buff[50]{ };
-						buff[0] = '-';
-						char *ptr = buff + 1;
-						ptr = daw::jkj::dragonbox::to_chars_detail::to_chars(
-						  dec, ptr, digit_values );
-						out_it.copy_buffer( negative ? buff : buff + 1, ptr );
-						return out_it;
+						return write_scientific_noinline( out_it, dec.significand, dec.exponent,
+						                         digit_values, negative );
 					}
 				}
 				if constexpr( fp_output_format == options::FPOutputFormat::Auto ) {
