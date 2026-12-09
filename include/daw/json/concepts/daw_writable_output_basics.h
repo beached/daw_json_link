@@ -107,6 +107,22 @@ namespace daw::json {
 				static constexpr void write( Container &out,
 				                             StringViews const &...svs ) {
 					static_assert( sizeof...( StringViews ) > 0 );
+					if constexpr( std::is_same_v<CharT, char> and
+					              writeable_output_details::has_append_ptr_size_v<
+					                Container> ) {
+						if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
+							DAW_CPP23_STATIC_LOCAL constexpr auto appender =
+							  []( Container &o, auto sv ) DAW_JSON_CPP23_STATIC_CALL_OP {
+								  auto const s = daw::string_view( sv );
+								  if( not s.empty( ) ) {
+									  o.append( s.data( ), s.size( ) );
+								  }
+								  return 0;
+							  };
+							( (void)appender( out, svs ), ... );
+							return;
+						}
+					}
 					auto const start_pos = out.size( );
 					auto const total_size = ( std::size( svs ) + ... );
 					out.resize( start_pos + total_size );

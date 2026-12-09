@@ -51,6 +51,18 @@
 #include <type_traits>
 #include <variant>
 
+#if not defined( DAW_JSON_FIXED_IFMA )
+#if defined( __AVX512IFMA__ ) and defined( __AVX512VBMI__ ) and \
+  defined( __AVX512VL__ ) and defined( __AVX512BW__ )
+#define DAW_JSON_FIXED_IFMA 1
+#else
+#define DAW_JSON_FIXED_IFMA 0
+#endif
+#endif
+#if DAW_JSON_FIXED_IFMA
+#include <immintrin.h>
+#endif
+
 namespace daw::json {
 	inline namespace DAW_JSON_VER {
 		namespace json_details {
@@ -2082,46 +2094,209 @@ namespace daw::json {
 				}
 			}
 
-			/// Write `significand * 10^exponent` in fixed notation.  The
-			/// significand's digits are converted once, filling backwards from
-			/// its known length, then copied out around the decimal point.  This
-			/// needs no division by a runtime power of ten and keeps the leading
-			/// zeroes of the fraction, so they need not be counted.
+			/// Copy a fixed number of bytes.  The fixed size lets the copy compile
+			/// to a few vector moves instead of a call
+			template<std::size_t N>
+			DAW_ATTRIB_INLINE constexpr void copy_fixed( char *dst,
+			                                             char const *src ) {
+				for( std::size_t n = 0; n < N; ++n ) {
+					dst[n] = src[n];
+				}
+			}
+
+			/// Write the 8 digits of `value`, leading zeroes included, to
+			/// p[0, 8).  `value` must be below 10^8.  This is jeaiii's method
+			/// (James Edward Anhalt III): one multiply turns `value` into a 32.32
+			/// fixed point number whose integer part is the first digit pair, then
+			/// each multiply of the fraction by 100 brings the next pair into the
+			/// integer part.  The constant was checked against every value below
+			/// 10^8
+			DAW_ATTRIB_INLINE constexpr void write_8_digits( char *p,
+			                                                 std::uint32_t value ) {
+				constexpr std::uint64_t magic =
+				  ( std::uint64_t{ 1 } << 51U ) / 1'000'000U + 2U;
+				std::uint64_t t = ( ( magic * value ) >> 19U ) + 4U;
+				auto const put_pair = [&]( std::size_t pos ) {
+					auto const pair = static_cast<std::size_t>( t >> 32U );
+					// digits100 holds each pair low digit first
+					p[pos] = digits100[pair][1];
+					p[pos + 1] = digits100[pair][0];
+				};
+				put_pair( 0 );
+				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
+				put_pair( 2 );
+				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
+				put_pair( 4 );
+				t = std::uint64_t{ 100 } * static_cast<std::uint32_t>( t );
+				put_pair( 6 );
+			}
+
+			/// Write the digits of `value` ending at `last` in blocks of 8, so up
+			/// to 7 leading zeroes land before the first digit.  The caller needs
+			/// that room before the digits
+			template<typename UInt>
+			DAW_ATTRIB_INLINE constexpr void
+			write_significand_digits( char *last, UInt value ) {
+				// A float significand can have 9 digits, so 32 bit values can
+				// need a second block too
+				while( value >= 100'000'000U ) {
+					{
+						auto const q = value / 100'000'000U;
+						last -= 8;
+						write_8_digits(
+						  last, static_cast<std::uint32_t>( value - q * 100'000'000U ) );
+						value = q;
+					}
+				}
+				write_8_digits( last - 8, static_cast<std::uint32_t>( value ) );
+			}
+
+#if DAW_JSON_FIXED_IFMA
+			/// Fixed notation for `significand * 10^exponent` when the point falls
+			/// inside the digits, 1 <= whole_dig < digit_values <= 17, with
+			/// AVX-512 IFMA.  Each 8 digit half of the low 16 digits is broadcast
+			/// to the 8 lanes of a register; lane k keeps the low 52 bits of
+			/// value * ceil(2^52 / 10^(8-k)), which is the fraction
+			/// value / 10^(8-k) mod 1, and a high multiply by 10 brings its first
+			/// digit out.  This is Gaëlle Champagne Gareau and Daniel Lemire's
+			/// method; lane 0 uses their floor constant and offset.  A byte
+			/// permute then gathers the digits around the point, with the sign and
+			/// the 17th digit
+			///
+			/// Returns the text in the low neg + digit_values + 1 bytes
+			DAW_ATTRIB_INLINE __m256i
+			write_fixed_ifma( std::uint64_t significand,
+			                  unsigned digit_values, unsigned whole, bool negative ) {
+				auto const top = significand / 10'000'000'000'000'000ULL;
+				auto const low16 = significand - top * 10'000'000'000'000'000ULL;
+				auto const hi8 = low16 / 100'000'000U;
+				auto const lo8 = low16 - hi8 * 100'000'000U;
+
+				__m512i const ifma_const = _mm512_setr_epi64(
+				  0x2af31dc, 0x1ad7f29b, 0x10c6f7a0c, 0xa7c5ac472, 0x68db8bac72,
+				  0x4189374bc6b, 0x28f5c28f5c29, 0x199999999999a );
+				__m512i const lane0_offset =
+				  _mm512_setr_epi64( 0x1A1A400, 0, 0, 0, 0, 0, 0, 0 );
+				__m512i const ten = _mm512_set1_epi64( 10 );
+				// '0' for every digit.  Lane 0 of the high half also carries the
+				// sign, point and 17th digit in bytes 1, 2 and 3 for the permute
+				__m512i const ascii_zero = _mm512_set1_epi64( '0' );
+				__m512i const ascii_h = _mm512_mask_mov_epi64(
+				  ascii_zero, 1,
+				  _mm512_set1_epi64( static_cast<long long>(
+				    std::uint64_t{ '0' } | ( std::uint64_t{ '-' } << 8U ) |
+				    ( std::uint64_t{ '.' } << 16U ) |
+				    ( ( std::uint64_t{ '0' } + top ) << 24U ) ) ) );
+
+				auto const frac_h = _mm512_madd52lo_epu64(
+				  lane0_offset, _mm512_set1_epi64( static_cast<long long>( hi8 ) ),
+				  ifma_const );
+				auto const frac_l = _mm512_madd52lo_epu64(
+				  lane0_offset, _mm512_set1_epi64( static_cast<long long>( lo8 ) ),
+				  ifma_const );
+				auto const digits_h = _mm512_madd52hi_epu64( ascii_h, ten, frac_h );
+				auto const digits_l = _mm512_madd52hi_epu64( ascii_zero, ten, frac_l );
+
+				// Byte 8 * d of digits_h:digits_l is digit d of the 16, byte 1 the
+				// sign, 2 the point and 3 the 17th digit.  Output byte j is digit
+				// j - sign - (17 - digit_values), one less past the point
+				auto const neg = static_cast<unsigned>( negative );
+				auto const point = whole + neg;
+				auto const start = 17U - digit_values;
+				alignas( 64 ) static constexpr std::uint8_t times8[64] = {
+				  0,   8,   16,  24,  32,  40,  48,  56,  64,  72,  80,  88,  96,
+				  104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200,
+				  208, 216, 224, 232, 240, 248 };
+				auto idx = _mm512_add_epi8(
+				  _mm512_load_si512( times8 ),
+				  _mm512_set1_epi8( static_cast<char>( 8U * ( start - 1U - neg ) ) ) );
+				idx = _mm512_mask_sub_epi8( idx, ~( ( std::uint64_t{ 2 } << point ) - 1U ),
+				                            idx, _mm512_set1_epi8( 8 ) );
+				idx = _mm512_mask_mov_epi8( idx, std::uint64_t{ 1 } << point,
+				                            _mm512_set1_epi8( 2 ) );
+				idx = _mm512_mask_mov_epi8( idx, neg, _mm512_set1_epi8( 1 ) );
+				idx = _mm512_mask_mov_epi8(
+				  idx, static_cast<std::uint64_t>( start == 0 ) << neg,
+				  _mm512_set1_epi8( 3 ) );
+				return _mm512_castsi512_si256(
+				  _mm512_permutex2var_epi8( digits_h, idx, digits_l ) );
+			}
+#endif
+
+			/// Write `significand * 10^exponent` in fixed notation, with a leading
+			/// '-' when negative is true.  The number is assembled in a local
+			/// buffer and written with one copy.
 			///
 			///   whole_dig > 0   ddd.ddd      digits split at whole_dig
 			///   whole_dig <= 0  0.000ddd     -whole_dig zeroes after the point
 			///   exponent >= 0   ddd000       exponent zeroes, ".0" in Decimal mode
 			///
-			/// `decimal_places` pads the fraction with zeroes when Precision is set
-			/// in Decimal mode.
+			/// Zero runs longer than the local buffer allows, which only Decimal
+			/// mode can produce, are written separately.  `decimal_places` pads the
+			/// fraction with zeroes when Precision is set in Decimal mode.
 			template<options::FPOutputFormat fp_output_format, unsigned Precision,
 			         typename UInt, typename WriteableType>
 			constexpr WriteableType
 			write_fixed_notation( WriteableType out_it, UInt significand,
 			                      std::int32_t exponent, unsigned digit_values,
-			                      unsigned decimal_places ) {
+			                      unsigned decimal_places, bool negative ) {
 				static_assert( daw::is_unsigned_v<UInt> );
-				// Large enough for the digits of any unsigned 64bit significand
-				char digits[24]{ };
-				char *const digits_last = digits + digit_values;
-				{
-					char *ptr = digits_last;
-					while( significand >= 100U ) {
-						auto const tmp = static_cast<std::size_t>( significand % 100U );
-						significand /= 100U;
-						ptr -= 2;
-						// digits100 holds each pair low digit first
-						ptr[0] = digits100[tmp][1];
-						ptr[1] = digits100[tmp][0];
-					}
-					if( significand >= 10U ) {
-						ptr -= 2;
-						ptr[0] = digits100[static_cast<std::size_t>( significand )][1];
-						ptr[1] = digits100[static_cast<std::size_t>( significand )][0];
-					} else {
-						*--ptr = static_cast<char>( '0' + static_cast<char>( significand ) );
+#if DAW_JSON_FIXED_IFMA
+				if constexpr( sizeof( UInt ) == sizeof( std::uint64_t ) ) {
+					if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
+						auto const wd = static_cast<std::int32_t>( digit_values ) + exponent;
+						if( exponent < 0 and wd > 0 and digit_values <= 17U ) {
+							auto const len = negative + digit_values + 1U;
+							auto const text = write_fixed_ifma(
+							  static_cast<std::uint64_t>( significand ), digit_values,
+							  static_cast<unsigned>( wd ), negative );
+							if constexpr( std::is_same_v<
+							                daw::remove_cvref_t<decltype( out_it.get( ) )>,
+							                char *> ) {
+								// Store straight to the output.  Copying from a local
+								// buffer reads the vector store back at an offset, which
+								// stalls store forwarding
+								char *&ptr = out_it.get( );
+								_mm256_mask_storeu_epi8( ptr, ( std::uint32_t{ 1 } << len ) - 1U,
+								                         text );
+								ptr += len;
+							} else {
+								alignas( 32 ) char buff[32];
+								_mm256_store_si256( reinterpret_cast<__m256i *>( buff ), text );
+								out_it.copy_buffer( buff, buff + len );
+							}
+							if constexpr( Precision != daw::max_value<unsigned> ) {
+								auto const fraction_digits = static_cast<unsigned>( -exponent );
+								if( fraction_digits < decimal_places ) {
+									constexpr char zeros[] = "00000000000000000000000000000000";
+									auto count = decimal_places - fraction_digits;
+									while( count > 32U ) {
+										out_it.copy_buffer( zeros, zeros + 32 );
+										count -= 32U;
+									}
+									out_it.copy_buffer( zeros, zeros + count );
+								}
+							}
+							return out_it;
+						}
 					}
 				}
+#endif
+				// The digits end at digits_last, with room for leading zeroes
+				// before them and for the fixed size copies after
+				constexpr std::size_t digit_copy = 24;
+				constexpr std::size_t zero_copy = 8;
+				char digits[64]{ };
+				char *const digits_last = digits + 32;
+				write_significand_digits( digits_last, significand );
+				char const *const digits_first = digits_last - digit_values;
+
+				// buff[0] holds the '-', the number starts at buff + 1
+				char buff[1 + 2 + zero_copy + digit_copy * 2]{ };
+				buff[0] = '-';
+				char *const first = buff + 1;
+				char const *const out_first = negative ? buff : first;
+
 				auto const put_zeros = [&]( std::size_t count ) {
 					constexpr char zeros[] = "00000000000000000000000000000000";
 					constexpr std::size_t zeros_size = sizeof( zeros ) - 1U;
@@ -2129,7 +2304,9 @@ namespace daw::json {
 						out_it.copy_buffer( zeros, zeros + zeros_size );
 						count -= zeros_size;
 					}
-					out_it.copy_buffer( zeros, zeros + count );
+					if( count != 0 ) {
+						out_it.copy_buffer( zeros, zeros + count );
+					}
 				};
 				auto const pad_fraction = [&] {
 					if constexpr( Precision != daw::max_value<unsigned> ) {
@@ -2139,34 +2316,70 @@ namespace daw::json {
 						}
 					}
 				};
+				auto const fill_zeros = [&]( char *p ) {
+					for( std::size_t n = 0; n < zero_copy; ++n ) {
+						p[n] = '0';
+					}
+				};
 
 				if( exponent >= 0 ) {
-					out_it.copy_buffer( digits, digits_last );
-					put_zeros( static_cast<std::size_t>( exponent ) );
+					copy_fixed<digit_copy>( first, digits_first );
+					// Bytes from pending to last are not written yet
+					char const *pending = out_first;
+					char *last = first + digit_values;
+					auto const zero_count = static_cast<std::size_t>( exponent );
+					if( zero_count <= zero_copy ) {
+						fill_zeros( last );
+						last += zero_count;
+					} else {
+						out_it.copy_buffer( pending, last );
+						put_zeros( zero_count );
+						pending = first;
+						last = first;
+					}
 					if constexpr( fp_output_format == options::FPOutputFormat::Decimal ) {
 						if constexpr( Precision == daw::max_value<unsigned> ) {
-							out_it.write( ".0" );
+							last[0] = '.';
+							last[1] = '0';
+							last += 2;
 						} else {
 							if( decimal_places != 0 ) {
-								out_it.put( '.' );
+								*last++ = '.';
+								out_it.copy_buffer( pending, last );
 								put_zeros( decimal_places );
+								return out_it;
 							}
 						}
 					}
+					if( pending != last ) {
+						out_it.copy_buffer( pending, last );
+					}
 					return out_it;
 				}
-				auto const whole_dig = static_cast<std::int32_t>( digit_values ) + exponent;
+				auto const whole_dig =
+				  static_cast<std::int32_t>( digit_values ) + exponent;
 				if( whole_dig <= 0 ) {
-					out_it.write( "0." );
-					put_zeros( static_cast<std::size_t>( -whole_dig ) );
-					out_it.copy_buffer( digits, digits_last );
+					first[0] = '0';
+					first[1] = '.';
+					auto const zero_count = static_cast<std::size_t>( -whole_dig );
+					if( zero_count <= zero_copy ) {
+						fill_zeros( first + 2 );
+						copy_fixed<digit_copy>( first + 2 + zero_count, digits_first );
+						out_it.copy_buffer( out_first,
+						                    first + 2 + zero_count + digit_values );
+					} else {
+						out_it.copy_buffer( out_first, first + 2 );
+						put_zeros( zero_count );
+						out_it.copy_buffer( digits_first, digits_last );
+					}
 					pad_fraction( );
 					return out_it;
 				}
-				char const *const point = digits + whole_dig;
-				out_it.copy_buffer( digits, point );
-				out_it.put( '.' );
-				out_it.copy_buffer( point, digits_last );
+				auto const whole = static_cast<std::size_t>( whole_dig );
+				copy_fixed<digit_copy>( first, digits_first );
+				first[whole] = '.';
+				copy_fixed<digit_copy>( first + whole + 1, digits_first + whole );
+				out_it.copy_buffer( out_first, first + digit_values + 1 );
 				pad_fraction( );
 				return out_it;
 			}
@@ -2180,9 +2393,10 @@ namespace daw::json {
 			write_fixed_notation_noinline( WriteableType out_it, UInt significand,
 			                               std::int32_t exponent,
 			                               unsigned digit_values,
-			                               unsigned decimal_places ) {
+			                               unsigned decimal_places, bool negative ) {
 				return write_fixed_notation<fp_output_format, Precision>(
-				  out_it, significand, exponent, digit_values, decimal_places );
+				  out_it, significand, exponent, digit_values, decimal_places,
+				  negative );
 			}
 
 			/// Convert a finite floating-point value to JSON number text.
@@ -2349,11 +2563,12 @@ namespace daw::json {
 					}
 					return out_it;
 				}
-				if( br.is_negative( ) ) {
-					out_it.put( '-' );
-				}
+				bool const negative = br.is_negative( );
 				if constexpr( fp_output_format ==
 				              options::FPOutputFormat::Scientific ) {
+					if( negative ) {
+						out_it.put( '-' );
+					}
 					char buff[50]{ };
 					char *ptr = buff;
 					ptr = daw::jkj::dragonbox::to_chars_detail::to_chars(
@@ -2391,21 +2606,22 @@ namespace daw::json {
 					  static_cast<std::int32_t>( digit_values ) + dec.exponent;
 					if( ( whole_dig < -4 ) | ( whole_dig > 6 ) ) {
 						char buff[50]{ };
-						char *ptr = buff;
+						buff[0] = '-';
+						char *ptr = buff + 1;
 						ptr = daw::jkj::dragonbox::to_chars_detail::to_chars(
 						  dec, ptr, digit_values );
-						out_it.copy_buffer( buff, ptr );
+						out_it.copy_buffer( negative ? buff : buff + 1, ptr );
 						return out_it;
 					}
 				}
 				if constexpr( fp_output_format == options::FPOutputFormat::Auto ) {
 					return write_fixed_notation_noinline<fp_output_format, Precision>(
 					  out_it, dec.significand, dec.exponent, digit_values,
-					  decimal_places );
+					  decimal_places, negative );
 				} else {
 					return write_fixed_notation<fp_output_format, Precision>(
 					  out_it, dec.significand, dec.exponent, digit_values,
-					  decimal_places );
+					  decimal_places, negative );
 				}
 			}
 		} // namespace json_details

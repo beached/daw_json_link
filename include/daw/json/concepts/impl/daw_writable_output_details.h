@@ -50,6 +50,16 @@ namespace daw::json {
 			                 decltype( std::declval<T &>( ).reserve(
 			                   std::size_t{ } ) )>> = true;
 
+			/// Containers that can append a pointer and length, like std::string.
+			/// Appending skips the zero fill that resize does before the copy
+			template<typename T, typename = void>
+			inline constexpr bool has_append_ptr_size_v = false;
+
+			template<typename T>
+			inline constexpr bool has_append_ptr_size_v<
+			  T, std::void_t<decltype( std::declval<T &>( ).append(
+			       std::declval<char const *>( ), std::size_t{ } ) )>> = true;
+
 			template<typename T>
 			DAW_CPP20_CONCEPT is_byte_type_v =
 			  std::is_same_v<T, std::byte> or std::is_same_v<T, unsigned char>;
