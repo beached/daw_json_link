@@ -31,15 +31,12 @@ static_assert( DAW_NUM_RUNS > 0 );
 using namespace daw::json::options;
 
 inline namespace {
-	template<ExecModeTypes ExecMode>
 	void test( std::string json_data, bool do_asserts )
 #if defined( DAW_USE_EXCEPTIONS )
 	  try
 #endif
 	{
 		auto const sz = json_data.size( );
-		std::cout << "Using " << to_string( ExecMode )
-		          << " exec model\n*********************************************\n";
 		std::optional<daw::twitter_insitu::twitter_object_t> twitter_result;
 		// ******************************
 		(void)daw::json::benchmark::benchmark(
@@ -49,7 +46,7 @@ inline namespace {
 		  [&twitter_result]( auto f1 ) {
 			  twitter_result =
 			    daw::json::from_json_insitu<daw::twitter_insitu::twitter_object_t>(
-			      f1, parse_flags<ExecMode> );
+			      f1, parse_flags<> );
 			  daw::do_not_optimize( twitter_result );
 		  },
 		  json_data );
@@ -69,7 +66,7 @@ inline namespace {
 		  [&twitter_result]( auto f1 ) {
 			  twitter_result =
 			    daw::json::from_json_insitu<daw::twitter_insitu::twitter_object_t>(
-			      f1, parse_flags<CheckedParseMode::no, ExecMode> );
+			      f1, parse_flags<CheckedParseMode::no> );
 			  daw::do_not_optimize( twitter_result );
 		  },
 		  json_data );
@@ -88,7 +85,7 @@ inline namespace {
 		  [&twitter_result]( auto f1 ) {
 			  twitter_result =
 			    daw::json::from_json_insitu<daw::twitter_insitu::twitter_object_t>(
-			      f1, parse_flags<ExecMode, PolicyCommentTypes::cpp> );
+			      f1, parse_flags<PolicyCommentTypes::cpp> );
 			  daw::do_not_optimize( twitter_result );
 		  },
 		  json_data );
@@ -109,8 +106,7 @@ inline namespace {
 			  twitter_result =
 			    daw::json::from_json_insitu<daw::twitter_insitu::twitter_object_t>(
 			      f1,
-			      parse_flags<ExecMode,
-			                  CheckedParseMode::no,
+			      parse_flags<CheckedParseMode::no,
 			                  PolicyCommentTypes::cpp> );
 			  daw::do_not_optimize( twitter_result );
 		  },
@@ -131,7 +127,7 @@ inline namespace {
 		  [&twitter_result]( auto f1 ) {
 			  twitter_result =
 			    daw::json::from_json_insitu<daw::twitter_insitu::twitter_object_t>(
-			      f1, parse_flags<ExecMode, PolicyCommentTypes::hash> );
+			      f1, parse_flags<PolicyCommentTypes::hash> );
 			  daw::do_not_optimize( twitter_result );
 		  },
 		  json_data );
@@ -152,8 +148,7 @@ inline namespace {
 			  twitter_result =
 			    daw::json::from_json_insitu<daw::twitter_insitu::twitter_object_t>(
 			      f1,
-			      parse_flags<ExecMode,
-			                  CheckedParseMode::no,
+			      parse_flags<CheckedParseMode::no,
 			                  PolicyCommentTypes::hash> );
 			  daw::do_not_optimize( twitter_result );
 		  },
@@ -175,7 +170,7 @@ inline namespace {
 		  [&twitter_result]( auto f1 ) {
 			  twitter_result =
 			    daw::json::from_json_insitu<daw::twitter_insitu::twitter_object_t>(
-			      f1, parse_flags<ExecMode, AllowEscapedNames::yes> );
+			      f1, parse_flags<AllowEscapedNames::yes> );
 			  daw::do_not_optimize( twitter_result );
 		  },
 		  json_data );
@@ -196,7 +191,7 @@ inline namespace {
 			  twitter_result =
 			    daw::json::from_json_insitu<daw::twitter_insitu::twitter_object_t>(
 			      f1,
-			      parse_flags<ExecMode, CheckedParseMode::no, AllowEscapedNames::yes> );
+			      parse_flags<CheckedParseMode::no, AllowEscapedNames::yes> );
 			  daw::do_not_optimize( twitter_result );
 		  },
 		  json_data );
@@ -249,7 +244,7 @@ int main( int argc, char **argv )
 	auto const sz = json_data.size( );
 	std::cout << "Processing: " << daw::json::benchmark::to_min_SI_unit_full( sz )
 	          << "B\n";
-	test<ExecModeTypes::compile_time>( json_data, do_asserts );
+	test( json_data, do_asserts );
 
 	// ******************************
 	// Test serialization

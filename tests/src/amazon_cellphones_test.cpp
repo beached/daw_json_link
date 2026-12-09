@@ -43,11 +43,7 @@ static inline constexpr std::size_t DAW_NUM_RUNS = 2;
 #endif
 static_assert( DAW_NUM_RUNS > 0 );
 
-template<daw::json::options::ExecModeTypes ExecMode>
 void test( daw::string_view json ) {
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
-
 	using namespace daw::json;
 
 	using line_item_t = json_tuple_no_name<
@@ -134,8 +130,7 @@ int main( int argc, char **argv ) {
 		daw::string_view const json_sv = json_doc.value( );
 		assert( json_sv.size( ) > 2 and "Minimum json data size is 2 '{}'" );
 
-		test<options::ExecModeTypes::compile_time>( json_sv );
-		test<options::ExecModeTypes::runtime>( json_sv );
+		test( json_sv );
 	}
 #if defined( DAW_USE_EXCEPTIONS )
 	catch( daw::json::json_exception const &jex ) {

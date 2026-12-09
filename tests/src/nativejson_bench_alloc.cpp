@@ -34,7 +34,6 @@ static_assert( DAW_NUM_RUNS > 0 );
 using AllocType = daw::fixed_allocator<char>;
 using namespace daw::json::options;
 
-template<ExecModeTypes ExecMode>
 void test( char **argv, AllocType &alloc ) {
 	auto const json_data1 = daw::read_file( argv[1] ).value( );
 	daw_json_ensure( not json_data1.empty( ),
@@ -49,8 +48,6 @@ void test( char **argv, AllocType &alloc ) {
 	auto json_sv2 = std::string_view( json_data2.data( ), json_data2.size( ) );
 	auto json_sv3 = std::string_view( json_data3.data( ), json_data3.size( ) );
 
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
 	auto const sz = json_sv1.size( ) + json_sv2.size( ) + json_sv3.size( );
 	std::cout << "Processing: " << daw::utility::to_bytes_per_second( sz )
 	          << '\n';
@@ -71,7 +68,7 @@ void test( char **argv, AllocType &alloc ) {
 			  alloc.release( );
 			  twitter_result =
 			    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-			      f1, alloc, parse_flags<ExecMode> );
+			      f1, alloc, parse_flags<> );
 		  },
 		  json_sv1 );
 		std::cout << "Total Allocations: " << alloc.used( ) << " bytes\n";
@@ -100,7 +97,7 @@ void test( char **argv, AllocType &alloc ) {
 			  alloc.release( );
 			  twitter_result =
 			    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-			      f1, alloc, parse_flags<ExecMode, CheckedParseMode::no> );
+			      f1, alloc, parse_flags<CheckedParseMode::no> );
 		  }
 	  },
 	  json_sv1 );
@@ -122,7 +119,7 @@ void test( char **argv, AllocType &alloc ) {
 		  citm_result.reset( );
 		  alloc.release( );
 		  citm_result = daw::json::from_json_alloc<daw::citm::citm_object_t>(
-		    f2, alloc, parse_flags<ExecMode> );
+		    f2, alloc, parse_flags<> );
 	  },
 	  json_sv2 );
 	std::cout << "Total Allocations: " << alloc.used( ) << " bytes\n";
@@ -143,7 +140,7 @@ void test( char **argv, AllocType &alloc ) {
 		  citm_result.reset( );
 		  alloc.release( );
 		  citm_result = daw::json::from_json_alloc<daw::citm::citm_object_t>(
-		    f2, alloc, parse_flags<ExecMode, CheckedParseMode::no> );
+		    f2, alloc, parse_flags<CheckedParseMode::no> );
 	  },
 	  json_sv2 );
 	std::cout << "Total Allocations: " << alloc.used( ) << " bytes\n";
@@ -164,7 +161,7 @@ void test( char **argv, AllocType &alloc ) {
 		  canada_result.reset( );
 		  alloc.release( );
 		  canada_result = daw::json::from_json_alloc<daw::geojson::Polygon>(
-		    f3, "features[0].geometry", alloc, parse_flags<ExecMode> );
+		    f3, "features[0].geometry", alloc, parse_flags<> );
 	  },
 	  json_sv3 );
 	std::cout << "Total Allocations: " << alloc.used( ) << " bytes\n";
@@ -183,7 +180,7 @@ void test( char **argv, AllocType &alloc ) {
 		    f3,
 		    "features[0].geometry",
 		    alloc,
-		    parse_flags<ExecMode, CheckedParseMode::no> );
+		    parse_flags<CheckedParseMode::no> );
 	  },
 	  json_sv3 );
 	std::cout << "Total Allocations: " << alloc.used( ) << " bytes\n";
@@ -203,11 +200,11 @@ void test( char **argv, AllocType &alloc ) {
 		  alloc.release( );
 		  twitter_result =
 		    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-		      f1, alloc, parse_flags<ExecMode> );
+		      f1, alloc, parse_flags<> );
 		  citm_result = daw::json::from_json_alloc<daw::citm::citm_object_t>(
-		    f2, alloc, parse_flags<ExecMode> );
+		    f2, alloc, parse_flags<> );
 		  canada_result = daw::json::from_json_alloc<daw::geojson::Polygon>(
-		    f3, "features[0].geometry", alloc, parse_flags<ExecMode> );
+		    f3, "features[0].geometry", alloc, parse_flags<> );
 	  },
 	  json_sv1,
 	  json_sv2,
@@ -241,14 +238,14 @@ void test( char **argv, AllocType &alloc ) {
 		  alloc.release( );
 		  twitter_result =
 		    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-		      f1, alloc, parse_flags<ExecMode, CheckedParseMode::no> );
+		      f1, alloc, parse_flags<CheckedParseMode::no> );
 		  citm_result = daw::json::from_json_alloc<daw::citm::citm_object_t>(
-		    f2, alloc, parse_flags<ExecMode, CheckedParseMode::no> );
+		    f2, alloc, parse_flags<CheckedParseMode::no> );
 		  canada_result = daw::json::from_json_alloc<daw::geojson::Polygon>(
 		    f3,
 		    "features[0].geometry",
 		    alloc,
-		    parse_flags<ExecMode, CheckedParseMode::no> );
+		    parse_flags<CheckedParseMode::no> );
 	  },
 	  json_sv1,
 	  json_sv2,
@@ -298,11 +295,7 @@ int main( int argc, char **argv )
 			std::cerr << "twitter citm canada\n";
 			exit( 1 );
 		}
-		test<ExecModeTypes::compile_time>( argv, alloc );
-		test<ExecModeTypes::runtime>( argv, alloc );
-		if constexpr( daw::json::has_simd_exec_mode ) {
-			test<ExecModeTypes::simd>( argv, alloc );
-		}
+		test( argv, alloc );
 #if defined( DAW_USE_EXCEPTIONS )
 	} catch( daw::json::json_exception const &je ) {
 		std::cerr << "Unexpected error while testing: " << je.reason( ) << '\n';

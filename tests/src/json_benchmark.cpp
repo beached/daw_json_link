@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <fstream>
 #include <ios>
+#include <string>
 #include <string_view>
 
 // These come from build system and must be defined
@@ -55,17 +56,10 @@
 #define BUILD_TYPE "unknown"
 #endif
 
-// SIMD when this build has it
-inline constexpr auto BestExecMode = daw::json::has_simd_exec_mode
-                                       ? daw::json::options::ExecModeTypes::simd
-                                       : daw::json::options::ExecModeTypes::runtime;
-
-inline constexpr auto CheckedPolicy =
-  daw::json::options::parse_flags<BestExecMode>;
+inline constexpr auto CheckedPolicy = daw::json::options::parse_flags<>;
 
 inline constexpr auto UncheckedPolicy =
-  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no,
-                                  BestExecMode>;
+  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no>;
 
 #if not defined( DAW_NUM_RUNS )
 #if not defined( DEBUG ) or defined( NDEBUG )
@@ -176,258 +170,120 @@ inline namespace {
 
 	daw::bench::bench_result
 	do_apache_builds_from_json_test( std::string const &json_data ) {
-		auto const tst = [json_data]( auto parse_policy ) {
-			return make_bench_result(
-			  "apache builds from_json(checked)",
-			  json_data.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [parse_policy]( std::string const &jd ) {
-				    return daw::json::from_json<apache_builds::apache_builds>(
-				      jd, parse_policy );
-			    },
-			    json_data ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
+		auto result = make_bench_result(
+		  "apache builds from_json(checked)",
+		  json_data.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &jd ) {
+			    return daw::json::from_json<apache_builds::apache_builds>(
+			      jd, CheckedPolicy );
+		    },
+		    json_data ) );
 		process_results( result );
 		return result;
 	}
 
 	daw::bench::bench_result
 	do_apache_builds_from_json_test_unchecked( std::string const &json_data ) {
-		auto const tst = [json_data]( auto parse_policy ) {
-			return make_bench_result(
-			  "apache builds from_json(unchecked)",
-			  json_data.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [parse_policy]( std::string const &jd ) {
-				    return daw::json::from_json<apache_builds::apache_builds>(
-				      jd, parse_policy );
-			    },
-			    json_data ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
+		auto result = make_bench_result(
+		  "apache builds from_json(unchecked)",
+		  json_data.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &jd ) {
+			    return daw::json::from_json<apache_builds::apache_builds>(
+			      jd, UncheckedPolicy );
+		    },
+		    json_data ) );
 		process_results( result );
 		return result;
 	}
 
 	daw::bench::bench_result
 	do_twitter_from_json_test( std::string const &json_data ) {
-		auto const tst = [json_data]( auto parse_policy ) {
-			return make_bench_result(
-			  "twitter from_json(checked)",
-			  json_data.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [parse_policy]( std::string const &jd ) {
-				    return daw::json::from_json<daw::twitter::twitter_object_t>(
-				      jd, parse_policy );
-			    },
-			    json_data ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
-
+		auto result = make_bench_result(
+		  "twitter from_json(checked)",
+		  json_data.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &jd ) {
+			    return daw::json::from_json<daw::twitter::twitter_object_t>(
+			      jd, CheckedPolicy );
+		    },
+		    json_data ) );
 		process_results( result );
 		return result;
 	}
 
 	daw::bench::bench_result
 	do_twitter_from_json_test_unchecked( std::string const &json_data ) {
-		auto const tst = [json_data]( auto parse_policy ) {
-			return make_bench_result(
-			  "twitter from_json(unchecked)",
-			  json_data.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [parse_policy]( std::string const &jd ) {
-				    return daw::json::from_json<daw::twitter::twitter_object_t>(
-				      jd, parse_policy );
-			    },
-			    json_data ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
-
+		auto result = make_bench_result(
+		  "twitter from_json(unchecked)",
+		  json_data.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &jd ) {
+			    return daw::json::from_json<daw::twitter::twitter_object_t>(
+			      jd, UncheckedPolicy );
+		    },
+		    json_data ) );
 		process_results( result );
 		return result;
 	}
 
 	daw::bench::bench_result
 	do_citm_from_json_test( std::string const &json_data ) {
-		auto const tst = [json_data]( auto parse_policy ) {
-			return make_bench_result(
-			  "citm catalog from_json(checked)",
-			  json_data.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [parse_policy]( std::string const &jd ) {
-				    return daw::json::from_json<daw::citm::citm_object_t>(
-				      jd, parse_policy );
-			    },
-			    json_data ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
-
+		auto result = make_bench_result(
+		  "citm catalog from_json(checked)",
+		  json_data.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &jd ) {
+			    return daw::json::from_json<daw::citm::citm_object_t>(
+			      jd, CheckedPolicy );
+		    },
+		    json_data ) );
 		process_results( result );
 		return result;
 	}
 
 	daw::bench::bench_result
 	do_citm_from_json_test_unchecked( std::string const &json_data ) {
-		auto const tst = [json_data]( auto parse_policy ) {
-			return make_bench_result(
-			  "citm catalog from_json(unchecked)",
-			  json_data.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [parse_policy]( std::string const &jd ) {
-				    return daw::json::from_json<daw::citm::citm_object_t>(
-				      jd, parse_policy );
-			    },
-			    json_data ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
-
+		auto result = make_bench_result(
+		  "citm catalog from_json(unchecked)",
+		  json_data.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &jd ) {
+			    return daw::json::from_json<daw::citm::citm_object_t>(
+			      jd, UncheckedPolicy );
+		    },
+		    json_data ) );
 		process_results( result );
 		return result;
 	}
 
 	daw::bench::bench_result
 	do_canada_from_json_test( std::string const &json_data ) {
-		auto const tst = [json_data]( auto parse_policy ) {
-			return make_bench_result(
-			  "canada from_json(checked)",
-			  json_data.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [parse_policy]( std::string const &jd ) {
-				    return daw::json::from_json<daw::geojson::Polygon>(
-				      jd, "features[0].geometry", parse_policy );
-			    },
-			    json_data ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
-
+		auto result = make_bench_result(
+		  "canada from_json(checked)",
+		  json_data.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &jd ) {
+			    return daw::json::from_json<daw::geojson::Polygon>(
+			      jd, "features[0].geometry", CheckedPolicy );
+		    },
+		    json_data ) );
 		process_results( result );
 		return result;
 	}
 
 	daw::bench::bench_result
 	do_canada_from_json_test_unchecked( std::string const &json_data ) {
-		auto const tst = [json_data]( auto parse_policy ) {
-			return make_bench_result(
-			  "canada from_json(unchecked)",
-			  json_data.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [parse_policy]( std::string const &jd ) {
-				    return daw::json::from_json<daw::geojson::Polygon>(
-				      jd, "features[0].geometry", parse_policy );
-			    },
-			    json_data ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
-
+		auto result = make_bench_result(
+		  "canada from_json(unchecked)",
+		  json_data.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &jd ) {
+			    return daw::json::from_json<daw::geojson::Polygon>(
+			      jd, "features[0].geometry", UncheckedPolicy );
+		    },
+		    json_data ) );
 		process_results( result );
 		return result;
 	}
@@ -436,45 +292,28 @@ inline namespace {
 	do_nativejson_from_json_test( std::string const &json_data_twitter,
 	                              std::string const &json_data_citm,
 	                              std::string const &json_data_canada ) {
-		auto const tst = [json_data_twitter, json_data_citm, json_data_canada](
-		                   auto parse_policy ) {
-			return make_bench_result(
-			  "nativejson benchmark from_json(checked)",
-			  json_data_twitter.size( ) + json_data_citm.size( ) +
-			    json_data_canada.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [&]( std::string const &tw,
-			         std::string const &ci,
-			         std::string const &ca ) {
-				    auto const j1 =
-				      daw::json::from_json<daw::twitter::twitter_object_t>(
-				        tw, parse_policy );
-				    auto const j2 = daw::json::from_json<daw::citm::citm_object_t>(
-				      ci, parse_policy );
-				    auto const j3 = daw::json::from_json<daw::geojson::Polygon>(
-				      ca, "features[0].geometry", parse_policy );
-				    daw::do_not_optimize( j1 );
-				    daw::do_not_optimize( j2 );
-				    daw::do_not_optimize( j3 );
-			    },
-			    json_data_twitter,
-			    json_data_citm,
-			    json_data_canada ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
-
+		auto result = make_bench_result(
+		  "nativejson benchmark from_json(checked)",
+		  json_data_twitter.size( ) + json_data_citm.size( ) +
+		    json_data_canada.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &tw,
+		         std::string const &ci,
+		         std::string const &ca ) {
+			    auto const j1 =
+			      daw::json::from_json<daw::twitter::twitter_object_t>(
+			        tw, CheckedPolicy );
+			    auto const j2 = daw::json::from_json<daw::citm::citm_object_t>(
+			      ci, CheckedPolicy );
+			    auto const j3 = daw::json::from_json<daw::geojson::Polygon>(
+			      ca, "features[0].geometry", CheckedPolicy );
+			    daw::do_not_optimize( j1 );
+			    daw::do_not_optimize( j2 );
+			    daw::do_not_optimize( j3 );
+		    },
+		    json_data_twitter,
+		    json_data_citm,
+		    json_data_canada ) );
 		process_results( result );
 		return result;
 	}
@@ -482,50 +321,42 @@ inline namespace {
 	daw::bench::bench_result do_nativejson_from_json_test_unchecked(
 	  std::string const &json_data_twitter, std::string const &json_data_citm,
 	  std::string const &json_data_canada ) {
-		auto const tst = [json_data_twitter, json_data_citm, json_data_canada](
-		                   auto parse_policy ) {
-			return make_bench_result(
-			  "nativejson benchmark from_json(unchecked)",
-			  json_data_twitter.size( ) + json_data_citm.size( ) +
-			    json_data_canada.size( ),
-			  daw::bench_n_test_json<DAW_NUM_RUNS>(
-			    [&]( std::string const &tw,
-			         std::string const &ci,
-			         std::string const &ca ) {
-				    auto const j1 =
-				      daw::json::from_json<daw::twitter::twitter_object_t>(
-				        tw, parse_policy );
-				    auto const j2 = daw::json::from_json<daw::citm::citm_object_t>(
-				      ci, parse_policy );
-				    auto const j3 = daw::json::from_json<daw::geojson::Polygon>(
-				      ca, "features[0].geometry", parse_policy );
-				    daw::do_not_optimize( j1 );
-				    daw::do_not_optimize( j2 );
-				    daw::do_not_optimize( j3 );
-			    },
-			    json_data_twitter,
-			    json_data_citm,
-			    json_data_canada ) );
-		};
-
-		daw::bench::bench_result res[3] = {
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::compile_time> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       daw::json::options::ExecModeTypes::runtime> ),
-		  tst( daw::json::options::parse_flags<
-		       daw::json::options::CheckedParseMode::no,
-		       BestExecMode> ) };
-
-		auto &result =
-		  *std::min_element( res, res + 3, []( auto const &lhs, auto const &rhs ) {
-			  return lhs.duration_min < rhs.duration_min;
-		  } );
-
+		auto result = make_bench_result(
+		  "nativejson benchmark from_json(unchecked)",
+		  json_data_twitter.size( ) + json_data_citm.size( ) +
+		    json_data_canada.size( ),
+		  daw::bench_n_test_json<DAW_NUM_RUNS>(
+		    []( std::string const &tw,
+		         std::string const &ci,
+		         std::string const &ca ) {
+			    auto const j1 =
+			      daw::json::from_json<daw::twitter::twitter_object_t>(
+			        tw, UncheckedPolicy );
+			    auto const j2 = daw::json::from_json<daw::citm::citm_object_t>(
+			      ci, UncheckedPolicy );
+			    auto const j3 = daw::json::from_json<daw::geojson::Polygon>(
+			      ca, "features[0].geometry", UncheckedPolicy );
+			    daw::do_not_optimize( j1 );
+			    daw::do_not_optimize( j2 );
+			    daw::do_not_optimize( j3 );
+		    },
+		    json_data_twitter,
+		    json_data_citm,
+		    json_data_canada ) );
 		process_results( result );
 		return result;
+	}
+
+	std::string read_test_data( std::string const &test_data_path,
+	                            std::string const &file_name ) {
+		auto const file_path = test_data_path + '/' + file_name;
+		auto json_data = daw::read_file( file_path );
+		// Minimum json data size is 2 '{}'
+		if( not json_data or json_data->size( ) <= 2 ) {
+			std::cerr << "Could not read test data file: " << file_path << '\n';
+			exit( 1 );
+		}
+		return std::move( *json_data );
 	}
 } // namespace
 
@@ -539,20 +370,21 @@ int main( int argc, char **argv )
 #else
 	std::cout << "Debug build\n";
 #endif
-	if( argc < 5 ) {
-		std::cerr << "Must supply a path to apache_builds.json, twitter.json, "
-		             "citm_catalog.json, and canada.json\n";
+	if( argc < 2 ) {
+		std::cerr << "Usage: " << argv[0]
+		          << " <path to test_data> [results file]\n"
+		             "The test_data path must contain apache_builds.json, "
+		             "twitter.json, citm_catalog.json, and canada.json\n";
 		exit( 1 );
 	}
-	auto const json_data_apache = daw::read_file( argv[1] ).value( );
-	assert( json_data_apache.size( ) > 2 and "Minimum json data size is 2 '{}'" );
-	auto const json_data_twitter = daw::read_file( argv[2] ).value( );
-	assert( json_data_twitter.size( ) > 2 and
-	        "Minimum json data size is 2 '{}'" );
-	auto const json_data_citm = daw::read_file( argv[3] ).value( );
-	assert( json_data_citm.size( ) > 2 and "Minimum json data size is 2 '{}'" );
-	auto const json_data_canada = daw::read_file( argv[4] ).value( );
-	assert( json_data_canada.size( ) > 2 and "Minimum json data size is 2 '{}'" );
+	auto const test_data_path = std::string( argv[1] );
+	auto const json_data_apache =
+	  read_test_data( test_data_path, "apache_builds.json" );
+	auto const json_data_twitter =
+	  read_test_data( test_data_path, "twitter.json" );
+	auto const json_data_citm =
+	  read_test_data( test_data_path, "citm_catalog.json" );
+	auto const json_data_canada = read_test_data( test_data_path, "canada.json" );
 
 	auto const results = std::vector<daw::bench::bench_result>{
 	  do_apache_builds_from_json_test( json_data_apache ),
@@ -574,13 +406,13 @@ int main( int argc, char **argv )
 		std::cout << '\n';
 	}
 	// std::cout << daw::json::to_json_array( results ) << '\n';
-	if( argc < 6 ) {
+	if( argc < 3 ) {
 		return EXIT_SUCCESS;
 	}
 	std::string out_data{ };
 	{
 
-		auto const json_data_results_file = daw::read_file( argv[5] ).value( );
+		auto const json_data_results_file = daw::read_file( argv[2] ).value( );
 		auto old_results = [&]( ) -> std::vector<daw::bench::bench_result> {
 			if( json_data_results_file.size( ) < 2U ) {
 				return { };
@@ -592,7 +424,7 @@ int main( int argc, char **argv )
 		out_data = daw::json::to_json_array( old_results );
 	}
 
-	auto out_file = std::ofstream( argv[5], std::ios::out | std::ios::trunc );
+	auto out_file = std::ofstream( argv[2], std::ios::out | std::ios::trunc );
 	assert( out_file );
 	out_file.write( out_data.data( ),
 	                static_cast<std::streamsize>( out_data.size( ) ) );

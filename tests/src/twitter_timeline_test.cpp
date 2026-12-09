@@ -30,20 +30,16 @@ static inline constexpr std::size_t DAW_NUM_RUNS = 2;
 #endif
 static_assert( DAW_NUM_RUNS > 0 );
 
-template<daw::json::options::ExecModeTypes ExecMode>
 void test( std::string_view json_sv1 ) {
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
-
 	auto const sz = json_sv1.size( );
 	auto twitter_result = std::vector<daw::twitter::tweet>( );
 	{
-		using range_t = daw::json::json_array_range<daw::twitter::tweet, ExecMode>;
+		using range_t = daw::json::json_array_range<daw::twitter::tweet>;
 		auto rng = range_t( json_sv1 );
 		twitter_result.insert( twitter_result.end( ), rng.begin( ), rng.end( ) );
 	}
 	{
-		using range_t = daw::json::json_array_range<daw::twitter::tweet, ExecMode>;
+		using range_t = daw::json::json_array_range<daw::twitter::tweet>;
 
 		auto jarng = range_t( json_sv1 );
 		auto res = daw::bench_n_test_mbs<DAW_NUM_RUNS>(
@@ -57,7 +53,7 @@ void test( std::string_view json_sv1 ) {
 		             "Exception while parsing: " + res.get_exception_message( ) );
 	}
 	{
-		using range_t = daw::json::json_array_range<daw::twitter::tweet, ExecMode>;
+		using range_t = daw::json::json_array_range<daw::twitter::tweet>;
 		auto res = daw::bench_n_test_mbs<DAW_NUM_RUNS>(
 		  "twitter timeline bench(checked, nostore)",
 		  sz,
@@ -71,8 +67,7 @@ void test( std::string_view json_sv1 ) {
 	{
 		using range_t =
 		  daw::json::json_array_range<daw::twitter::tweet,
-		                              daw::json::options::CheckedParseMode::no,
-		                              ExecMode>;
+		                              daw::json::options::CheckedParseMode::no>;
 		auto res = daw::bench_n_test_mbs<DAW_NUM_RUNS>(
 		  "twitter timeline bench(unchecked)",
 		  sz,
@@ -86,8 +81,7 @@ void test( std::string_view json_sv1 ) {
 	{
 		using range_t =
 		  daw::json::json_array_range<daw::twitter::tweet,
-		                              daw::json::options::CheckedParseMode::no,
-		                              ExecMode>;
+		                              daw::json::options::CheckedParseMode::no>;
 		auto res = daw::bench_n_test_mbs<DAW_NUM_RUNS>(
 		  "twitter timeline bench(unchecked, nostore)",
 		  sz,
@@ -123,11 +117,7 @@ int main( int argc, char **argv )
 	std::cout << "Processing: " << daw::utility::to_bytes_per_second( sz )
 	          << '\n';
 
-	test<options::ExecModeTypes::compile_time>( json_sv1 );
-	test<options::ExecModeTypes::runtime>( json_sv1 );
-	if constexpr( daw::json::has_simd_exec_mode ) {
-		test<options::ExecModeTypes::simd>( json_sv1 );
-	}
+	test( json_sv1 );
 }
 #if defined( DAW_USE_EXCEPTIONS )
 catch( daw::json::json_exception const &jex ) {

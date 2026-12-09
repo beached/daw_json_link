@@ -51,7 +51,6 @@ using AllocType =
 
 using namespace daw::json::options;
 
-template<ExecModeTypes ExecMode>
 void test( std::string_view json_data,
            boost::container::pmr::monotonic_buffer_resource *alloc )
 #if defined( DAW_USE_EXCEPTIONS )
@@ -59,8 +58,6 @@ void test( std::string_view json_data,
 #endif
 {
 	auto const sz = json_data.size( );
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
 	std::optional<daw::twitter::twitter_object_t> twitter_result;
 	// ******************************
 	(void)daw::bench_n_test_mbs<DAW_NUM_RUNS>(
@@ -74,7 +71,7 @@ void test( std::string_view json_data,
 		      f1,
 		      boost::container::pmr::polymorphic_allocator<
 		        daw::twitter::twitter_object_t>( alloc ),
-		      parse_flags<ExecMode> );
+		      parse_flags<> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -97,7 +94,7 @@ void test( std::string_view json_data,
 		      f1,
 		      boost::container::pmr::polymorphic_allocator<
 		        daw::twitter::twitter_object_t>( alloc ),
-		      parse_flags<ExecMode, CheckedParseMode::no> );
+		      parse_flags<CheckedParseMode::no> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -120,7 +117,7 @@ void test( std::string_view json_data,
 		      f1,
 		      boost::container::pmr::polymorphic_allocator<
 		        daw::twitter::twitter_object_t>( alloc ),
-		      parse_flags<ExecMode, PolicyCommentTypes::cpp> );
+		      parse_flags<PolicyCommentTypes::cpp> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -143,7 +140,7 @@ void test( std::string_view json_data,
 		    f1,
 		    boost::container::pmr::polymorphic_allocator<
 		      daw::twitter::twitter_object_t>( alloc ),
-		    parse_flags<ExecMode, PolicyCommentTypes::cpp, CheckedParseMode::no> );
+		    parse_flags<PolicyCommentTypes::cpp, CheckedParseMode::no> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -166,7 +163,7 @@ void test( std::string_view json_data,
 		      f1,
 		      boost::container::pmr::polymorphic_allocator<
 		        daw::twitter::twitter_object_t>( alloc ),
-		      parse_flags<ExecMode, PolicyCommentTypes::hash> );
+		      parse_flags<PolicyCommentTypes::hash> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -189,7 +186,7 @@ void test( std::string_view json_data,
 		    f1,
 		    boost::container::pmr::polymorphic_allocator<
 		      daw::twitter::twitter_object_t>( alloc ),
-		    parse_flags<ExecMode, PolicyCommentTypes::hash, CheckedParseMode::no> );
+		    parse_flags<PolicyCommentTypes::hash, CheckedParseMode::no> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -213,7 +210,7 @@ void test( std::string_view json_data,
 		      f1,
 		      boost::container::pmr::polymorphic_allocator<
 		        daw::twitter::twitter_object_t>( alloc ),
-		      parse_flags<ExecMode, AllowEscapedNames::yes> );
+		      parse_flags<AllowEscapedNames::yes> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -236,7 +233,7 @@ void test( std::string_view json_data,
 		      f1,
 		      boost::container::pmr::polymorphic_allocator<
 		        daw::twitter::twitter_object_t>( alloc ),
-		      parse_flags<ExecMode, CheckedParseMode::no, AllowEscapedNames::yes> );
+		      parse_flags<CheckedParseMode::no, AllowEscapedNames::yes> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -287,11 +284,7 @@ int main( int argc, char **argv )
 	auto const sz = json_data.size( );
 	std::cout << "Processing: " << daw::utility::to_bytes_per_second( sz )
 	          << '\n';
-	test<ExecModeTypes::compile_time>( json_data, alloc );
-	test<ExecModeTypes::runtime>( json_data, alloc );
-	if constexpr( daw::json::has_simd_exec_mode ) {
-		test<ExecModeTypes::simd>( json_data, alloc );
-	}
+	test( json_data, alloc );
 
 	// ******************************
 	// Test serialization

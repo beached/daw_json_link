@@ -29,9 +29,8 @@ static inline constexpr std::size_t DAW_NUM_RUNS = 2;
 static_assert( DAW_NUM_RUNS > 0 );
 
 using namespace daw::json::options;
-using constexpr_checked_pol = parse_flags_t<ExecModeTypes::compile_time>;
-using constexpr_unchecked_pol =
-  parse_flags_t<ExecModeTypes::compile_time, CheckedParseMode::no>;
+using checked_pol = parse_flags_t<>;
+using unchecked_pol = parse_flags_t<CheckedParseMode::no>;
 
 using PPair = std::pair<std::string_view, std::string_view>;
 
@@ -68,7 +67,6 @@ void bench( std::string_view title, std::string const &twitter_doc,
             std::string const &citm_doc, std::string const &canada_doc ) {
 	using daw::json::benchmark::benchmark;
 
-	// Constexpr Checked
 	auto const twitter_title = std::string( "twitter " ) + std::string( title );
 	(void)benchmark( DAW_NUM_RUNS, twitter_doc.size( ), twitter_title, [&]( ) {
 		do_test<ParsePolicy, daw::twitter::twitter_object_t>( twitter_doc );
@@ -97,11 +95,6 @@ void bench( std::string_view title, std::string const &twitter_doc,
 		                 do_test<ParsePolicy, daw::geojson::Polygon>(
 		                   PPair{ canada_doc, "features[0].geometry" } );
 	                 } );
-	// Constexpr Unchecked
-	// Runtime Checked
-	// Runtime Unchecked
-	// SIMD Checked
-	// SIMD Unchecked
 }
 
 int main( int argc, char **argv ) {
@@ -115,8 +108,8 @@ int main( int argc, char **argv ) {
 	std::string const citm_doc = daw::read_file( argv[2] ).value( );
 	std::string const canada_doc = daw::read_file( argv[3] ).value( );
 
-	bench<constexpr_checked_pol>(
-	  "constexpr checked", twitter_doc, citm_doc, canada_doc );
-	bench<constexpr_unchecked_pol>(
-	  "constexpr unchecked", twitter_doc, citm_doc, canada_doc );
+	bench<checked_pol>(
+	  "checked", twitter_doc, citm_doc, canada_doc );
+	bench<unchecked_pol>(
+	  "unchecked", twitter_doc, citm_doc, canada_doc );
 }

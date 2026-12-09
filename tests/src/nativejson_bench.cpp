@@ -32,18 +32,15 @@ static_assert( DAW_NUM_RUNS > 0 );
 using namespace daw::json;
 
 // GCC-8 bug workaround
-template<options::ExecModeTypes ExecMode, bool expect_long_strings>
+template<bool expect_long_strings>
 inline constexpr auto unchecked_policy_v =
-  options::parse_flags<options::CheckedParseMode::no, ExecMode,
-                       ( expect_long_strings ? options::ExpectLongNames::yes
+  options::parse_flags<options::CheckedParseMode::no, ( expect_long_strings ? options::ExpectLongNames::yes
                                              : options::ExpectLongNames::no )>;
-template<options::ExecModeTypes ExecMode, bool expect_long_strings>
+template<bool expect_long_strings>
 inline constexpr auto checked_policy_v =
-  options::parse_flags<ExecMode,
-                       ( expect_long_strings ? options::ExpectLongNames::yes
+  options::parse_flags<( expect_long_strings ? options::ExpectLongNames::yes
                                              : options::ExpectLongNames::no )>;
 
-template<options::ExecModeTypes ExecMode>
 void test( char **argv, bool do_asserts ) {
 	auto const json_opt1 = daw::read_file( argv[1] );
 	if( not json_opt1 or json_opt1->empty( ) ) {
@@ -64,8 +61,6 @@ void test( char **argv, bool do_asserts ) {
 	}
 	auto const json_sv3 = *json_opt3;
 
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
 	auto const sz =
 	  std::size( json_sv1 ) + std::size( json_sv2 ) + std::size( json_sv3 );
 
@@ -85,7 +80,7 @@ void test( char **argv, bool do_asserts ) {
 		  "twitter bench(checked)",
 		  []( auto const &f1 ) {
 			  return from_json<daw::twitter::twitter_object_t>(
-			    f1, checked_policy_v<ExecMode, true> );
+			    f1, checked_policy_v<true> );
 		  },
 		  json_sv1 );
 		twitter_result = ret.get( );
@@ -117,7 +112,7 @@ void test( char **argv, bool do_asserts ) {
 		  "twitter bench(unchecked)",
 		  []( auto f1 ) {
 			  return from_json<daw::twitter::twitter_object_t>(
-			    f1, checked_policy_v<ExecMode, true> );
+			    f1, checked_policy_v<true> );
 		  },
 		  json_sv1 );
 		twitter_result = ret.get( );
@@ -139,7 +134,7 @@ void test( char **argv, bool do_asserts ) {
 		  "citm bench(checked)",
 		  []( auto const &f2 ) {
 			  return from_json<daw::citm::citm_object_t>(
-			    f2, checked_policy_v<ExecMode, true> );
+			    f2, checked_policy_v<true> );
 		  },
 		  json_sv2 );
 		citm_result = ret.get( );
@@ -163,7 +158,7 @@ void test( char **argv, bool do_asserts ) {
 		  "citm bench(unchecked)",
 		  []( auto const &f2 ) {
 			  return from_json<daw::citm::citm_object_t>(
-			    f2, checked_policy_v<ExecMode, true> );
+			    f2, checked_policy_v<true> );
 		  },
 		  json_sv2 );
 		citm_result = ret.get( );
@@ -186,7 +181,7 @@ void test( char **argv, bool do_asserts ) {
 		  "canada bench(checked)",
 		  []( auto const &f3 ) {
 			  return from_json<daw::geojson::Polygon>(
-			    f3, "features[0].geometry", checked_policy_v<ExecMode, false> );
+			    f3, "features[0].geometry", checked_policy_v<false> );
 		  },
 		  json_sv3 );
 		canada_result = ret.get( );
@@ -205,7 +200,7 @@ void test( char **argv, bool do_asserts ) {
 		  "canada bench(unchecked)",
 		  []( auto const &f3 ) {
 			  return from_json<daw::geojson::Polygon>(
-			    f3, "features[0].geometry", checked_policy_v<ExecMode, false> );
+			    f3, "features[0].geometry", checked_policy_v<false> );
 		  },
 		  json_sv3 );
 		canada_result = ret.get( );
@@ -225,11 +220,11 @@ void test( char **argv, bool do_asserts ) {
 		  []( auto const &f1, auto const &f2, auto const &f3 ) {
 			  return std::tuple{
 			    from_json<daw::twitter::twitter_object_t>(
-			      f1, checked_policy_v<ExecMode, true> ),
+			      f1, checked_policy_v<true> ),
 			    from_json<daw::citm::citm_object_t>(
-			      f2, checked_policy_v<ExecMode, true> ),
+			      f2, checked_policy_v<true> ),
 			    from_json<daw::geojson::Polygon>(
-			      f3, "features[0].geometry", checked_policy_v<ExecMode, false> ) };
+			      f3, "features[0].geometry", checked_policy_v<false> ) };
 		  },
 		  json_sv1,
 		  json_sv2,
@@ -268,11 +263,11 @@ void test( char **argv, bool do_asserts ) {
 		  []( auto const &f1, auto const &f2, auto const &f3 ) {
 			  return std::tuple{
 			    from_json<daw::twitter::twitter_object_t>(
-			      f1, unchecked_policy_v<ExecMode, true> ),
+			      f1, unchecked_policy_v<true> ),
 			    from_json<daw::citm::citm_object_t>(
-			      f2, unchecked_policy_v<ExecMode, true> ),
+			      f2, unchecked_policy_v<true> ),
 			    from_json<daw::geojson::Polygon>(
-			      f3, "features[0].geometry", unchecked_policy_v<ExecMode, false> ) };
+			      f3, "features[0].geometry", unchecked_policy_v<false> ) };
 		  },
 		  json_sv1,
 		  json_sv2,
@@ -323,12 +318,8 @@ int main( int argc, char **argv )
 		}
 		return true;
 	}( );
-	test<options::ExecModeTypes::compile_time>( argv, do_asserts );
+	test( argv, do_asserts );
 
-	test<options::ExecModeTypes::runtime>( argv, do_asserts );
-	if constexpr( daw::json::has_simd_exec_mode ) {
-		test<options::ExecModeTypes::simd>( argv, do_asserts );
-	}
 }
 #if defined( DAW_USE_EXCEPTIONS )
 catch( daw::json::json_exception const &jex ) {

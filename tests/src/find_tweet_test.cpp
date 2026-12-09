@@ -46,14 +46,10 @@ static inline constexpr std::size_t DAW_NUM_RUNS = 2;
 #endif
 static_assert( DAW_NUM_RUNS > 0 );
 
-template<daw::json::options::ExecModeTypes ExecMode>
 void test( std::string_view json_sv1, std::uint64_t id ) {
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
-
 	auto const sz = json_sv1.size( );
 	{
-		using range_t = daw::json::json_array_range<tweet, ExecMode>;
+		using range_t = daw::json::json_array_range<tweet>;
 		auto result = tweet{ };
 		auto res = daw::json::benchmark::benchmark(
 		  DAW_NUM_RUNS,
@@ -75,8 +71,7 @@ void test( std::string_view json_sv1, std::uint64_t id ) {
 	{
 		using range_t =
 		  daw::json::json_array_range<tweet,
-		                              daw::json::options::CheckedParseMode::no,
-		                              ExecMode>;
+		                              daw::json::options::CheckedParseMode::no>;
 		auto result = tweet{ };
 		auto res = daw::json::benchmark::benchmark(
 		  DAW_NUM_RUNS,
@@ -156,8 +151,7 @@ int main( int argc, char **argv )
 	assert( json_sv1.size( ) > 2 and "Minimum json data size is 2 '{}'" );
 
 	constexpr std::uint64_t id = 505874901689851904ULL;
-	test<options::ExecModeTypes::compile_time>( json_sv1, id );
-	test<options::ExecModeTypes::runtime>( json_sv1, id );
+	test( json_sv1, id );
 }
 #if defined( DAW_USE_EXCEPTIONS )
 catch( daw::json::json_exception const &jex ) {
