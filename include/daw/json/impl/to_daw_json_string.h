@@ -2850,12 +2850,14 @@ namespace daw::json {
 						scientific_places = Precision;
 						round_significand( Precision + 1 );
 						// Scientific output requires exactly Precision digits after
-						// the point.  Add insignificant zeroes to the significand.
+						// the point.  Add insignificant zeroes to the significand, up to
+						// the digits decimal_length accepts, max_digits10.  The output
+						// pads the rest with zeroes
 						unsigned const wanted = Precision + 1;
 						unsigned current =
 						  daw::jkj::dragonbox::to_chars_detail::decimal_length(
 						    dec.significand );
-						while( current < wanted and current < 19 ) {
+						while( current < wanted and current < daw::max_digits10<Real> ) {
 							dec.significand *= 10;
 							--dec.exponent;
 							++current;

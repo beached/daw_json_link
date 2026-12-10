@@ -1370,6 +1370,27 @@ add_test( NAME string_escape_paths_test COMMAND string_escape_paths_test )
 add_dependencies( ci_tests string_escape_paths_test )
 add_dependencies( full string_escape_paths_test )
 
+add_executable( float_output_test src/float_output_test.cpp )
+target_link_libraries( float_output_test PRIVATE json_test )
+add_test( NAME float_output_test COMMAND float_output_test )
+add_dependencies( ci_tests float_output_test )
+add_dependencies( full float_output_test )
+
+# The same tests without the AVX-512 IFMA number text, so the portable path is
+# tested on machines that have IFMA too
+add_executable( float_output_no_ifma_test src/float_output_test.cpp )
+target_link_libraries( float_output_no_ifma_test PRIVATE json_test )
+target_compile_definitions( float_output_no_ifma_test PRIVATE DAW_JSON_FIXED_IFMA=0 )
+add_test( NAME float_output_no_ifma_test COMMAND float_output_no_ifma_test )
+add_dependencies( ci_tests float_output_no_ifma_test )
+add_dependencies( full float_output_no_ifma_test )
+
+add_executable( real_decimal_fallback_test src/real_decimal_fallback_test.cpp )
+target_link_libraries( real_decimal_fallback_test PRIVATE json_test )
+add_test( NAME real_decimal_fallback_test COMMAND real_decimal_fallback_test )
+add_dependencies( ci_tests real_decimal_fallback_test )
+add_dependencies( full real_decimal_fallback_test )
+
 add_executable( deduced_string_escaping_test src/deduced_string_escaping_test.cpp )
 target_link_libraries( deduced_string_escaping_test PRIVATE json_test )
 add_test( NAME deduced_string_escaping_test COMMAND deduced_string_escaping_test WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test_data/" )
