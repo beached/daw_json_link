@@ -83,8 +83,8 @@ namespace daw::json {
 				  parse_state );
 			}
 
-			/// Custom members whose converter is given the JSON text of any literal,
-			/// null included: JsonCustomTypes::Literal and Any
+			/// Custom members whose converter is given null: JsonCustomTypes::Literal
+			/// and Any
 			template<typename JsonMember, typename = void>
 			inline constexpr bool is_custom_text_member_v = false;
 
@@ -153,8 +153,9 @@ namespace daw::json {
 						return member_parser.template parse<true>( loc );
 					} else if constexpr( is_custom_text_member_v<
 					                       without_name<JsonMember>> ) {
-						// A null that was skipped has an empty range.  Literal and Any
-						// converters are given its text
+						// A null that was skipped has an empty range.  As when it is
+						// parsed in order, a Literal converter is given its text and an
+						// Any converter is given an empty string
 						using member_t = without_name<JsonMember>;
 						daw_json_ensure(
 						  loc.counter == location_info_t<>::null_value,
@@ -163,7 +164,10 @@ namespace daw::json {
 						  parse_state );
 						return construct_value<json_result_t<member_t>,
 						                       typename member_t::from_converter_t>(
-						  parse_state, std::string_view( "null" ) );
+						  parse_state,
+						  member_t::custom_json_type == options::JsonCustomTypes::Literal
+						    ? std::string_view( "null" )
+						    : std::string_view( ) );
 					} else {
 						daw_json_ensure( not loc.is_null( ),
 						                 missing_member( std::string_view(

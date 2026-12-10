@@ -119,16 +119,16 @@ static void literal_text( ) {
 	auto const reversed = from_json<TwoLiterals>( R"({"b":null,"a":-0})" );
 	daw_ensure( reversed.a.text == "-0" and reversed.b.text == "null" );
 
-	// Any is given null's text too, in order and out of order
+	// Any is given an empty string for null, in order and out of order
 	using raw_any_json =
 	  json_custom_no_name<RawLiteral, RawLiteralFromJson, RawLiteralToJson,
 	                      options::json_custom_opt( options::JsonCustomTypes::Any )>;
-	daw_ensure( from_json<raw_any_json>( "null" ).text == "null" );
 	auto const anys = from_json_array<raw_any_json>( R"([null,{"x":null},"s"])" );
-	daw_ensure( anys.size( ) == 3 and anys[0].text == "null" and
+	daw_ensure( anys.size( ) == 3 and anys[0].text.empty( ) and
 	            anys[1].text == R"({"x":null})" and anys[2].text == R"("s")" );
-	daw_ensure( from_json<TwoAny>( R"({"b":null,"a":[1]})" ).b.text == "null" );
-	daw_ensure( from_json<TwoAny>( R"({"a":null,"b":2})" ).a.text == "null" );
+	auto const any_reversed = from_json<TwoAny>( R"({"b":null,"a":[1]})" );
+	daw_ensure( any_reversed.a.text == "[1]" and any_reversed.b.text.empty( ) );
+	daw_ensure( from_json<TwoAny>( R"({"a":null,"b":2})" ).a.text.empty( ) );
 #if defined( DAW_USE_EXCEPTIONS )
 	auto const error = []( std::string_view json ) {
 		try {
