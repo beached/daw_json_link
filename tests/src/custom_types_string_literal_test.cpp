@@ -72,6 +72,26 @@ namespace daw::json {
 	};
 } // namespace daw::json
 
+struct TwoAny {
+	RawLiteral a;
+	RawLiteral b;
+};
+
+namespace daw::json {
+	template<>
+	struct json_data_contract<TwoAny> {
+		static constexpr char a[] = "a";
+		static constexpr char b[] = "b";
+		using any_opt =
+		  daw::constant<options::json_custom_opt( options::JsonCustomTypes::Any )>;
+		using type = json_member_list<
+		  json_custom<a, RawLiteral, RawLiteralFromJson, RawLiteralToJson,
+		              any_opt::value>,
+		  json_custom<b, RawLiteral, RawLiteralFromJson, RawLiteralToJson,
+		              any_opt::value>>;
+	};
+} // namespace daw::json
+
 static void literal_text( ) {
 	using namespace daw::json;
 	using raw_literal_json =
@@ -95,6 +115,20 @@ static void literal_text( ) {
 
 	auto const two = from_json<TwoLiterals>( R"({"a":null,"b":true})" );
 	daw_ensure( two.a.text == "null" and two.b.text == "true" );
+	// "b" comes first, so it is skipped and parsed after "a"
+	auto const reversed = from_json<TwoLiterals>( R"({"b":null,"a":-0})" );
+	daw_ensure( reversed.a.text == "-0" and reversed.b.text == "null" );
+
+	// Any is given null's text too, in order and out of order
+	using raw_any_json =
+	  json_custom_no_name<RawLiteral, RawLiteralFromJson, RawLiteralToJson,
+	                      options::json_custom_opt( options::JsonCustomTypes::Any )>;
+	daw_ensure( from_json<raw_any_json>( "null" ).text == "null" );
+	auto const anys = from_json_array<raw_any_json>( R"([null,{"x":null},"s"])" );
+	daw_ensure( anys.size( ) == 3 and anys[0].text == "null" and
+	            anys[1].text == R"({"x":null})" and anys[2].text == R"("s")" );
+	daw_ensure( from_json<TwoAny>( R"({"b":null,"a":[1]})" ).b.text == "null" );
+	daw_ensure( from_json<TwoAny>( R"({"a":null,"b":2})" ).a.text == "null" );
 #if defined( DAW_USE_EXCEPTIONS )
 	auto const error = []( std::string_view json ) {
 		try {
@@ -108,6 +142,20 @@ static void literal_text( ) {
 	daw_ensure( error( "[tru]" ) == ErrorReason::InvalidTrue );
 	daw_ensure( error( "[nul]" ) == ErrorReason::InvalidNull );
 	daw_ensure( error( "[-]" ) == ErrorReason::InvalidNumber );
+	// Numbers are spelled as JSON spells them
+	daw_ensure( error( "[+1]" ) == ErrorReason::InvalidNumber );
+	daw_ensure( error( "[01]" ) == ErrorReason::InvalidNumber );
+	daw_ensure( error( "[-01]" ) == ErrorReason::InvalidNumber );
+	daw_ensure( error( "[00]" ) == ErrorReason::InvalidNumber );
+	daw_ensure( error( "[-+1]" ) == ErrorReason::InvalidNumber );
+	// A non-nullable member that is absent is still an error, null is not
+	auto const missing = [] {
+		try {
+			(void)from_json<TwoLiterals>( R"({"b":null})" );
+		} catch( json_exception const &jex ) { return jex.reason_type( ); }
+		return ErrorReason::Unknown;
+	};
+	daw_ensure( missing( ) == ErrorReason::MemberNotFound );
 #endif
 }
 

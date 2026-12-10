@@ -769,6 +769,11 @@ namespace daw::json {
 							if( parse_state.front( ) == '"' ) {
 								return skip_string<true>( parse_state );
 							}
+							if( parse_state.front( ) == 'n' ) {
+								// skip_value gives null an empty range, the converter is
+								// given its text
+								return skip_literal( parse_state );
+							}
 							return skip_value( parse_state );
 						}
 					}

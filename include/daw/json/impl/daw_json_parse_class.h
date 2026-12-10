@@ -83,6 +83,17 @@ namespace daw::json {
 				  parse_state );
 			}
 
+			/// Custom members whose converter is given the JSON text of any literal,
+			/// null included: JsonCustomTypes::Literal and Any
+			template<typename JsonMember, typename = void>
+			inline constexpr bool is_custom_text_member_v = false;
+
+			template<typename JsonMember>
+			inline constexpr bool is_custom_text_member_v<
+			  JsonMember,
+			  std::enable_if_t<JsonMember::expected_type == JsonParseTypes::Custom>> =
+			  JsonMember::custom_json_type != options::JsonCustomTypes::String;
+
 			///
 			///@brief Parse a member from a json_class
 			///@tparam member_position position in json_class member list
@@ -140,6 +151,19 @@ namespace daw::json {
 				if( loc.is_null( ) ) {
 					if constexpr( is_json_nullable_v<JsonMember> ) {
 						return member_parser.template parse<true>( loc );
+					} else if constexpr( is_custom_text_member_v<
+					                       without_name<JsonMember>> ) {
+						// A null that was skipped has an empty range.  Literal and Any
+						// converters are given its text
+						using member_t = without_name<JsonMember>;
+						daw_json_ensure(
+						  loc.counter == location_info_t<>::null_value,
+						  missing_member( std::string_view(
+						    std::data( JsonMember::name ), std::size( JsonMember::name ) ) ),
+						  parse_state );
+						return construct_value<json_result_t<member_t>,
+						                       typename member_t::from_converter_t>(
+						  parse_state, std::string_view( "null" ) );
 					} else {
 						daw_json_ensure( not loc.is_null( ),
 						                 missing_member( std::string_view(
@@ -244,7 +268,7 @@ namespace daw::json {
 					    locations.dependent_first[dependent_pos] == nullptr ) {
 						// The value comes before the member it depends on.  Keep its
 						// position, that member is looked for if the value is not null
-						locations[member_position].set_range( skip_value( parse_state ) );
+						locations[member_position].skip_and_set_range( parse_state );
 						parse_state.move_next_member_or_end_after_value( );
 						fr = find_result<ParseState>{
 						  locations[member_position].template get_range<ParseState>( ),

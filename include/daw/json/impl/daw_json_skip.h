@@ -399,8 +399,26 @@ namespace daw::json {
 				case '6':
 				case '7':
 				case '8':
-				case '9':
-					return skip_number( parse_state );
+				case '9': {
+					// skip_number only finds the end of the number.  A literal is not
+					// parsed as a number afterwards, so check its spelling here: no
+					// leading '+' and no leading zero before another digit
+					auto const number_first = parse_state.first;
+					auto result = skip_number( parse_state );
+					if constexpr( not ParseState::is_unchecked_input ) {
+						char const *digit = number_first;
+						if( *digit == '-' ) {
+							++digit;
+						}
+						daw_json_ensure(
+						  digit < result.last and parse_policy_details::is_number( *digit ) and
+						    not( *digit == '0' and digit + 1 < result.last and
+						         parse_policy_details::is_number( digit[1] ) ),
+						  ErrorReason::InvalidNumber,
+						  at_position( result, digit ) );
+					}
+					return result;
+				}
 				case '\0':
 					daw_json_error( true, ErrorReason::InvalidStartOfValue, parse_state );
 				}

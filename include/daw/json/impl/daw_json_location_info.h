@@ -53,8 +53,23 @@ namespace daw::json {
 				Iterator class_last = nullptr;
 				std::size_t counter = 0;
 
+				/// counter of a member whose skipped value was null.  Its range is
+				/// empty, as for a missing member, so this tells the two apart
+				static constexpr std::size_t null_value = ~std::size_t{ 0 };
+
+				/// Not seen yet.  A skipped null has an empty range but was seen
 				[[nodiscard]] constexpr bool missing( ) const {
-					return first == nullptr;
+					return first == nullptr and counter != null_value;
+				}
+
+				/// Skip the value at parse_state and keep its range.  A null value
+				/// keeps the empty range skip_value gives it, marked with null_value
+				template<typename ParseState>
+				constexpr void skip_and_set_range( ParseState &parse_state ) {
+					set_range( skip_value( parse_state ) );
+					if( first == nullptr ) {
+						counter = null_value;
+					}
 				}
 
 				template<typename ParseState>
@@ -528,7 +543,7 @@ namespace daw::json {
 						// RESULT: storing preparsed is slower, don't try 3 times
 						// it also limits the type of things we can parse potentially
 						// Using locations to switch on BaseType is slower too
-						locations[name_pos].set_range( skip_value( parse_state ) );
+						locations[name_pos].skip_and_set_range( parse_state );
 
 						if constexpr( ParseState::is_unchecked_input ) {
 							if( name_pos + 1 < std::size( locations ) ) {
@@ -577,7 +592,7 @@ namespace daw::json {
 						                      parse_state );
 					}
 					if( name_pos < std::size( locations ) ) {
-						locations[name_pos].set_range( skip_value( parse_state ) );
+						locations[name_pos].skip_and_set_range( parse_state );
 					} else {
 						(void)skip_value( parse_state );
 					}
