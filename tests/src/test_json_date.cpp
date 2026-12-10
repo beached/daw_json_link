@@ -109,6 +109,17 @@ void date_branches( ) {
 	daw_ensure( parse( R"json("2024-06-30T00:00:00Z")json" ) ==
 	            civil_to_time_point( 2024, 6, 30, 0, 0, 0, 0 ) );
 
+	// Output pads single digit fields and not two digit ones
+	auto const write = []( timestamp_t tp ) {
+		return daw::json::to_json<daw::json::json_date_no_name<timestamp_t>>( tp );
+	};
+	auto const two_digits = civil_to_time_point( 2023, 11, 25, 13, 14, 15, 0 );
+	daw_ensure( write( two_digits ) == R"json("2023-11-25T13:14:15Z")json" );
+	daw_ensure( parse( write( two_digits ) ) == two_digits );
+	auto const one_digit = civil_to_time_point( 2023, 1, 2, 3, 4, 5, 0 );
+	daw_ensure( write( one_digit ) == R"json("2023-01-02T03:04:05Z")json" );
+	daw_ensure( parse( write( one_digit ) ) == one_digit );
+
 	for( unsigned m = 1; m <= 12; ++m ) {
 		daw_ensure( daw::json::datetime::parse_short_month(
 		              daw::json::datetime::month_short_name( m ) ) == m );

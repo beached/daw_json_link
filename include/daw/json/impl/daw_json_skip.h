@@ -380,8 +380,14 @@ namespace daw::json {
 					return skip_true( parse_state );
 				case 'f':
 					return skip_false( parse_state );
-				case 'n':
-					return skip_null( parse_state );
+				case 'n': {
+					// skip_null returns an empty range to mean null.  A literal is
+					// passed on as its text, so return the range of "null"
+					auto result = parse_state;
+					(void)skip_null( parse_state );
+					result.last = result.first + 4;
+					return result;
+				}
 				case '-':
 				case '+':
 				case '0':

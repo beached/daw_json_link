@@ -14,6 +14,8 @@
 
 #include <daw/daw_ensure.h>
 
+#include <iterator>
+
 #include <string>
 #include <string_view>
 
@@ -32,6 +34,82 @@ struct IdentifierToJson {
 		return std::to_string( id.value );
 	}
 };
+
+// The converter of a Literal sees each kind of literal as its text
+struct RawLiteral {
+	std::string text;
+};
+
+struct RawLiteralFromJson {
+	RawLiteral operator( )( std::string_view sv ) const {
+		return RawLiteral{ std::string( sv ) };
+	}
+};
+
+struct RawLiteralToJson {
+	std::string operator( )( RawLiteral const &r ) const {
+		return r.text;
+	}
+};
+
+struct TwoLiterals {
+	RawLiteral a;
+	RawLiteral b;
+};
+
+namespace daw::json {
+	template<>
+	struct json_data_contract<TwoLiterals> {
+		static constexpr char a[] = "a";
+		static constexpr char b[] = "b";
+		using literal_opt =
+		  daw::constant<options::json_custom_opt( options::JsonCustomTypes::Literal )>;
+		using type = json_member_list<
+		  json_custom<a, RawLiteral, RawLiteralFromJson, RawLiteralToJson,
+		              literal_opt::value>,
+		  json_custom<b, RawLiteral, RawLiteralFromJson, RawLiteralToJson,
+		              literal_opt::value>>;
+	};
+} // namespace daw::json
+
+static void literal_text( ) {
+	using namespace daw::json;
+	using raw_literal_json =
+	  json_custom_no_name<RawLiteral, RawLiteralFromJson, RawLiteralToJson,
+	                      options::json_custom_opt( options::JsonCustomTypes::Literal )>;
+	constexpr std::string_view literals[] = {
+	  "true", "false", "null", "-1", "0", "1", "2", "3", "4",
+	  "5.5",  "6",     "7",    "8",  "9e2" };
+	std::string array = "[";
+	for( auto lit : literals ) {
+		daw_ensure( from_json<raw_literal_json>( lit ).text == lit );
+		array += std::string( lit ) + ", ";
+	}
+	array += "null ]";
+	auto const values = from_json_array<raw_literal_json>( array );
+	daw_ensure( values.size( ) == std::size( literals ) + 1 );
+	for( std::size_t n = 0; n < std::size( literals ); ++n ) {
+		daw_ensure( values[n].text == literals[n] );
+	}
+	daw_ensure( values.back( ).text == "null" );
+
+	auto const two = from_json<TwoLiterals>( R"({"a":null,"b":true})" );
+	daw_ensure( two.a.text == "null" and two.b.text == "true" );
+#if defined( DAW_USE_EXCEPTIONS )
+	auto const error = []( std::string_view json ) {
+		try {
+			(void)from_json_array<raw_literal_json>( json );
+		} catch( json_exception const &jex ) { return jex.reason_type( ); }
+		return ErrorReason::Unknown;
+	};
+	daw_ensure( error( "[x]" ) == ErrorReason::InvalidStartOfValue );
+	daw_ensure( error( std::string_view( "[\0]", 3 ) ) ==
+	            ErrorReason::InvalidStartOfValue );
+	daw_ensure( error( "[tru]" ) == ErrorReason::InvalidTrue );
+	daw_ensure( error( "[nul]" ) == ErrorReason::InvalidNull );
+	daw_ensure( error( "[-]" ) == ErrorReason::InvalidNumber );
+#endif
+}
 
 int main( ) {
 	using namespace daw::json;
@@ -73,4 +151,5 @@ int main( ) {
 		daw_ensure( id.value == 42 );
 		daw_ensure( to_json<identifier_literal_json>( id ) == "42" );
 	}
+	literal_text( );
 }

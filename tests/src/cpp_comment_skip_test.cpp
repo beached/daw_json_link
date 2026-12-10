@@ -133,6 +133,36 @@ void test_hash( ) {
 	             "hash: comment with brackets and quote in skipped item" );
 }
 
+// Unmapped members, skipped and discarded, holding brackets of the same kind
+// nested inside each other, the other kind nested inside, and strings with
+// escaped quotes and brackets.  C is a comment for the policy, or nothing
+template<auto... PolicyFlags>
+bool parses_nested( std::string const &C ) {
+	auto const json_data =
+	  "{ \"junk\": { " + C + " \"a\": { \"b\": [ { }, [ ], { \"z\": { } } ] }, " +
+	  C + " \"c\": \"x\\\"}]{[\", \"d\": [ [ \"]\\\\\\\"\" ], { \"e\": 1 } ] }, " +
+	  "\"junk2\": [ [ 1, [ 2, " + C + " [ ] ] ], { \"k\": [ ] }, \"\\\"]\", " +
+	  "{ \"m\": { } } ], \"inner\": { \"s\": \"q\", \"skip\": { \"n\": { } }, " +
+	  "\"v\": [ 1, 2 ] }, \"arr\": [ 3, 4 ], \"first\": 7 }";
+	return parses<PolicyFlags...>( json_data );
+}
+
+template<auto... PolicyFlags>
+void test_nested( ) {
+	using options::PolicyCommentTypes;
+	test_assert( ( parses_nested<PolicyCommentTypes::none, PolicyFlags...>( "" ) ),
+	             "none: nested brackets and escapes in skipped items" );
+	test_assert(
+	  ( parses_nested<PolicyCommentTypes::cpp, PolicyFlags...>( "/* } ] */" ) ),
+	  "cpp: nested brackets and escapes in skipped items" );
+	test_assert(
+	  ( parses_nested<PolicyCommentTypes::cpp, PolicyFlags...>( "// { [\n" ) ),
+	  "cpp: line comment with nested brackets in skipped items" );
+	test_assert(
+	  ( parses_nested<PolicyCommentTypes::hash, PolicyFlags...>( "# } ]\n" ) ),
+	  "hash: nested brackets and escapes in skipped items" );
+}
+
 #if defined( DAW_USE_EXCEPTIONS )
 // Parse from a buffer without a trailing zero so that reads past the end are
 // caught by sanitizers
@@ -279,6 +309,10 @@ int main( )
 	test_hash<options::CheckedParseMode::no>( );
 	test_cpp( );
 	test_cpp<options::CheckedParseMode::no>( );
+	test_nested( );
+	test_nested<options::CheckedParseMode::no>( );
+	test_nested<options::ZeroTerminatedString::yes>( );
+	test_nested<options::CheckedParseMode::no, options::ZeroTerminatedString::yes>( );
 #if defined( DAW_USE_EXCEPTIONS )
 	test_end_of_data( );
 	test_null_literal( );

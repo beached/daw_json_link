@@ -1391,6 +1391,12 @@ add_test( NAME real_decimal_fallback_test COMMAND real_decimal_fallback_test )
 add_dependencies( ci_tests real_decimal_fallback_test )
 add_dependencies( full real_decimal_fallback_test )
 
+add_executable( string_output_escape_test src/string_output_escape_test.cpp )
+target_link_libraries( string_output_escape_test PRIVATE json_test )
+add_test( NAME string_output_escape_test COMMAND string_output_escape_test )
+add_dependencies( ci_tests string_output_escape_test )
+add_dependencies( full string_output_escape_test )
+
 add_executable( deduced_string_escaping_test src/deduced_string_escaping_test.cpp )
 target_link_libraries( deduced_string_escaping_test PRIVATE json_test )
 add_test( NAME deduced_string_escaping_test COMMAND deduced_string_escaping_test WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test_data/" )
