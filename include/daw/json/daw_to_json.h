@@ -48,6 +48,29 @@ namespace daw::json {
 					  options::output_flags_t<PolicyFlags...>::value>( it );
 				}
 			}
+
+			/// Moves the string back out of a string_writer when it leaves scope,
+			/// also when serializing throws
+			struct string_writer_restore {
+				string_writer &writer;
+				std::string &str;
+
+				DAW_CPP20_CX_ALLOC ~string_writer_restore( ) {
+					str = std::move( writer ).finish( );
+				}
+			};
+
+			/// Serialize into a std::string through string_writer.  The string's
+			/// own output trait appends on every write; string_writer keeps spare
+			/// room, so numbers can be written in place.  The text already in str
+			/// is kept and the output appended to it
+			template<typename Serialize>
+			DAW_CPP20_CX_ALLOC void write_to_string( std::string &str,
+			                                         Serialize const &serialize ) {
+				auto out = string_writer( std::move( str ) );
+				auto const restore = string_writer_restore{ out, str };
+				serialize( out );
+			}
 		} // namespace json_details
 
 		template<
@@ -59,7 +82,17 @@ namespace daw::json {
 		constexpr daw::rvalue_to_value_t<WritableType> to_json(
 		  Value const &value, WritableType &&it,
 		  options::output_flags_t<PolicyFlags...> flags ) {
-			if constexpr( json_details::is_char_pointer_v<Value> ) {
+			if constexpr( std::is_same_v<daw::remove_cvref_t<WritableType>,
+			                             std::string> ) {
+				json_details::write_to_string( it, [&]( string_writer &out ) {
+					(void)to_json<JsonClass>( value, out, flags );
+				} );
+				if constexpr( std::is_lvalue_reference_v<WritableType> ) {
+					return it;
+				} else {
+					return std::move( it );
+				}
+			} else if constexpr( json_details::is_char_pointer_v<Value> ) {
 				// A nul terminated string, nullptr is null.  An explicit JsonClass
 				// is given the string_view
 				if( value == nullptr ) {
@@ -135,7 +168,17 @@ namespace daw::json {
 		constexpr daw::rvalue_to_value_t<WritableType> to_json_array(
 		  Container const &c, WritableType &&it,
 		  options::output_flags_t<PolicyFlags...> flags ) {
-			if constexpr( json_details::is_char_array_v<Container> ) {
+			if constexpr( std::is_same_v<daw::remove_cvref_t<WritableType>,
+			                             std::string> ) {
+				json_details::write_to_string( it, [&]( string_writer &out ) {
+					(void)to_json_array<JsonElement>( c, out, flags );
+				} );
+				if constexpr( std::is_lvalue_reference_v<WritableType> ) {
+					return it;
+				} else {
+					return std::move( it );
+				}
+			} else if constexpr( json_details::is_char_array_v<Container> ) {
 				// Exclude the trailing nul, same as to_json and json_writer
 				return to_json_array<JsonElement>(
 				  daw::string_view( c, std::extent_v<Container> - 1U ),

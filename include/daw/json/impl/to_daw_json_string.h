@@ -1018,15 +1018,34 @@ namespace daw::json {
 			    daw::remove_cvref_t<decltype( std::declval<WriteableType &>( ).get( ) )>,
 			    char *>>> = true;
 
+			/// True when the output hands out room with reserve( n ) -> char * and
+			/// takes it back with commit( n ), like string_writer
+			template<typename WriteableType, typename = void>
+			inline constexpr bool is_reserve_commit_output_v = false;
+
+			template<typename WriteableType>
+			inline constexpr bool is_reserve_commit_output_v<
+			  WriteableType,
+			  std::enable_if_t<
+			    std::is_same_v<decltype( std::declval<WriteableType &>( ).get( ).reserve(
+			                     std::size_t{ } ) ),
+			                   char *> and
+			    std::is_void_v<decltype( std::declval<WriteableType &>( ).get( ).commit(
+			      std::size_t{ } ) )>>> = true;
+
 			/// Write a short number's text with `writer( char * ) -> char *end`,
-			/// at most 48 bytes.  A char * output gets it directly; anything else
-			/// gets it from a local buffer in one write
+			/// at most 48 bytes.  A char * output, or one with reserve/commit, gets
+			/// it in place; anything else gets it from a local buffer in one write
 			template<typename WriteableType, typename Writer>
 			DAW_ATTRIB_INLINE constexpr void write_number_text( WriteableType &it,
 			                                                    Writer const &writer ) {
 				if constexpr( is_char_ptr_output_v<WriteableType> ) {
 					char *&dst = it.get( );
 					dst = writer( dst );
+				} else if constexpr( is_reserve_commit_output_v<WriteableType> ) {
+					auto &out = it.get( );
+					char *const first = out.reserve( 48 );
+					out.commit( static_cast<std::size_t>( writer( first ) - first ) );
 				} else {
 					char buff[48]{ };
 					it.copy_buffer( buff, writer( buff ) );
@@ -2478,6 +2497,12 @@ namespace daw::json {
 					char *&ptr = out_it.get( );
 					_mm256_mask_storeu_epi8( ptr, ( std::uint32_t{ 1 } << len ) - 1U, text );
 					ptr += len;
+				} else if constexpr( is_reserve_commit_output_v<WriteableType> ) {
+					// The room is reserved, so the whole vector can be stored
+					auto &out = out_it.get( );
+					_mm256_storeu_si256( reinterpret_cast<__m256i *>( out.reserve( 32 ) ),
+					                     text );
+					out.commit( len );
 				} else {
 					alignas( 32 ) char buff[32];
 					_mm256_store_si256( reinterpret_cast<__m256i *>( buff ), text );
