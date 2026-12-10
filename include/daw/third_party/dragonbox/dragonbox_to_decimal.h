@@ -823,6 +823,39 @@ namespace daw::jkj::dragonbox {
 					       small_division_by_pow10_info<N>::shift_amount;
 				}
 
+				// Replace n by floor(n / 10^N)
+				// Returns true if and only if n is divisible by 10^N
+				// Precondition: n <= 10^(N+1)
+				// One multiply and one compare instead of separate 2^N and 5^N
+				// checks; the 2^N branch alone is taken 1 in 4 and mispredicts
+				template<int N>
+				struct check_divisibility_and_divide_by_pow10_info;
+
+				template<>
+				struct check_divisibility_and_divide_by_pow10_info<1> {
+					static constexpr std::uint32_t magic_number = 6554;
+					static constexpr int shift_amount = 16;
+				};
+
+				template<>
+				struct check_divisibility_and_divide_by_pow10_info<2> {
+					static constexpr std::uint32_t magic_number = 656;
+					static constexpr int shift_amount = 16;
+				};
+
+				template<int N>
+				[[nodiscard]] DAW_ATTRIB_INLINE constexpr bool
+				check_divisibility_and_divide_by_pow10( std::uint32_t &n ) noexcept {
+					assert( n <= compute_power<N + 1>( std::uint32_t{ 10 } ) );
+					using info = check_divisibility_and_divide_by_pow10_info<N>;
+					auto const prod = n * info::magic_number;
+					DAW_CPP23_STATIC_LOCAL constexpr std::uint32_t mask =
+					  ( std::uint32_t{ 1 } << info::shift_amount ) - 1;
+					bool const result = ( prod & mask ) < info::magic_number;
+					n = prod >> info::shift_amount;
+					return result;
+				}
+
 				// Compute floor(n / 10^N) for small N
 				// Precondition: n <= 2^a * 5^b (a = max_pow2, b = max_pow5)
 				template<int N, int max_pow2, int max_pow5, class UInt>
@@ -2500,138 +2533,113 @@ namespace daw::jkj::dragonbox {
 					                       kappa + 1>( zi );
 					auto r = std::uint32_t( zi - big_divisor * ret_value.significand );
 
-					auto const small_divisor_case_label = [&] {
-						//////////////////////////////////////////////////////////////////////
-						// Step 3: Find the significand with the smaller divisor
-						//////////////////////////////////////////////////////////////////////
-						TrailingZeroPolicy::no_trailing_zeros( ret_value );
-						ret_value.significand *= 10;
-						ret_value.exponent = minus_k + kappa;
-
-						DAW_CPP23_STATIC_LOCAL constexpr auto mask =
-						  ( std::uint32_t{ 1 } << kappa ) - 1;
-
-						if constexpr( CorrectRoundingPolicy::tag ==
-						              policy_impl::correct_rounding::tag_t::do_not_care ) {
-							// Normally, we want to compute
-							// ret_value.significand += r / small_divisor
-							// and return, but we need to take care of the case that the
-							// resulting value is exactly the right endpoint, while that is
-							// not included in the interval
-							if( not interval_type.include_right_endpoint( ) ) {
-								// Is r divisible by 2^kappa?
-								if( ( r & mask ) == 0 ) {
-									r >>= kappa;
-
-									// Is r divisible by 5^kappa?
-									if( div::check_divisibility_and_divide_by_pow5<kappa>( r ) and
-									    is_product_integer<integer_check_case_id::fc_pm_half>(
-									      two_fr, exponent, minus_k ) ) {
-										// This should be in the interval
-										ret_value.significand += r - 1;
-									} else {
-										ret_value.significand += r;
-									}
+					// A single fall through to step 3 instead of a lambda called from
+					// three places; clang materialized the lambda's by reference
+					// closure on every call
+					do {
+						if( r > deltai ) {
+							break;
+						} else if( r < deltai ) {
+							// Exclude the right endpoint if necessary
+							if( r == 0 and not interval_type.include_right_endpoint( ) and
+							    is_product_integer<integer_check_case_id::fc_pm_half>(
+							      two_fr, exponent, minus_k ) ) {
+								if constexpr( CorrectRoundingPolicy::tag ==
+								              policy_impl::correct_rounding::tag_t::
+								                do_not_care ) {
+									ret_value.significand *= 10;
+									ret_value.exponent = minus_k + kappa;
+									--ret_value.significand;
+									return ret_value;
 								} else {
-									ret_value.significand +=
-									  div::small_division_by_pow10<kappa>( r );
+									--ret_value.significand;
+									r = big_divisor;
+									break;
 								}
-							} else {
-								ret_value.significand +=
-								  div::small_division_by_pow10<kappa>( r );
 							}
 						} else {
-							auto dist = r - ( deltai / 2 ) + ( small_divisor / 2 );
-
-							// Is dist divisible by 2^kappa?
-							if( ( dist & mask ) == 0 ) {
-								bool const approx_y_parity =
-								  ( ( dist ^ ( small_divisor / 2 ) ) & 1 ) != 0;
-								dist >>= kappa;
-
-								// Is dist divisible by 5^kappa?
-								if( div::check_divisibility_and_divide_by_pow5<kappa>(
-								      dist ) ) {
-									ret_value.significand += dist;
-
-									// Check z^(f) >= epsilon^(f)
-									// We have either yi == zi - epsiloni or yi == (zi -
-									// epsiloni)
-									// - 1, where yi == zi - epsiloni if and only if z^(f) >=
-									// epsilon^(f) Since there are only 2 possibilities, we only
-									// need to care about the parity Also, zi and r should have
-									// the same parity since the divisor is an even number
-									if( compute_mul_parity( two_fc, cache, beta_minus_1 ) !=
-									    approx_y_parity ) {
-										--ret_value.significand;
-									} else {
-										// If z^(f) >= epsilon^(f), we might have a tie
-										// when z^(f) == epsilon^(f), or equivalently, when y is
-										// an integer For tie-to-up case, we can just choose the
-										// upper one
-										if constexpr( CorrectRoundingPolicy::tag !=
-										              policy_impl::correct_rounding::tag_t::
-										                away_from_zero ) {
-											if( is_product_integer<integer_check_case_id::fc>(
-											      two_fc, exponent, minus_k ) ) {
-												CorrectRoundingPolicy::break_rounding_tie( ret_value );
-											}
-										}
-									}
-								}
-								// Is dist not divisible by 5^kappa?
-								else {
-									ret_value.significand += dist;
-								}
-							}
-							// Is dist not divisible by 2^kappa?
-							else {
-								// Since we know dist is small, we might be able to optimize
-								// the division better than the compiler; we are computing
-								// dist / small_divisor here
-								ret_value.significand +=
-								  div::small_division_by_pow10<kappa>( dist );
+							// r == deltai; compare fractional parts
+							// Check conditions in the order different from the paper
+							// to take advantage of short-circuiting
+							auto const two_fl = two_fc - 1;
+							if( ( not interval_type.include_left_endpoint( ) or
+							      not is_product_integer<integer_check_case_id::fc_pm_half>(
+							        two_fl, exponent, minus_k ) ) and
+							    not compute_mul_parity( two_fl, cache, beta_minus_1 ) ) {
+								break;
 							}
 						}
-						return ret_value;
-					};
+						ret_value.exponent = minus_k + kappa + 1;
 
-					if( r > deltai ) {
-						return small_divisor_case_label( );
-					} else if( r < deltai ) {
-						// Exclude the right endpoint if necessary
-						if( r == 0 and not interval_type.include_right_endpoint( ) and
-						    is_product_integer<integer_check_case_id::fc_pm_half>(
-						      two_fr, exponent, minus_k ) ) {
-							if constexpr( CorrectRoundingPolicy::tag ==
-							              policy_impl::correct_rounding::tag_t::
-							                do_not_care ) {
-								ret_value.significand *= 10;
-								ret_value.exponent = minus_k + kappa;
-								--ret_value.significand;
-								return ret_value;
+						// We may need to remove trailing zeros
+						TrailingZeroPolicy::on_trailing_zeros( ret_value );
+						return ret_value;
+					} while( false );
+
+					//////////////////////////////////////////////////////////////////////
+					// Step 3: Find the significand with the smaller divisor
+					//////////////////////////////////////////////////////////////////////
+					TrailingZeroPolicy::no_trailing_zeros( ret_value );
+					ret_value.significand *= 10;
+					ret_value.exponent = minus_k + kappa;
+
+					if constexpr( CorrectRoundingPolicy::tag ==
+					              policy_impl::correct_rounding::tag_t::do_not_care ) {
+						// Normally, we want to compute
+						// ret_value.significand += r / small_divisor
+						// and return, but we need to take care of the case that the
+						// resulting value is exactly the right endpoint, while that is
+						// not included in the interval
+						if( not interval_type.include_right_endpoint( ) ) {
+							// Is r divisible by 10^kappa?
+							if( div::check_divisibility_and_divide_by_pow10<kappa>( r ) and
+							    is_product_integer<integer_check_case_id::fc_pm_half>(
+							      two_fr, exponent, minus_k ) ) {
+								// This should be in the interval
+								ret_value.significand += r - 1;
 							} else {
-								--ret_value.significand;
-								r = big_divisor;
-								return small_divisor_case_label( );
+								ret_value.significand += r;
 							}
+						} else {
+							ret_value.significand += div::small_division_by_pow10<kappa>( r );
 						}
 					} else {
-						// r == deltai; compare fractional parts
-						// Check conditions in the order different from the paper
-						// to take advantage of short-circuiting
-						auto const two_fl = two_fc - 1;
-						if( ( not interval_type.include_left_endpoint( ) or
-						      not is_product_integer<integer_check_case_id::fc_pm_half>(
-						        two_fl, exponent, minus_k ) ) and
-						    not compute_mul_parity( two_fl, cache, beta_minus_1 ) ) {
-							return small_divisor_case_label( );
+						auto dist = r - ( deltai / 2 ) + ( small_divisor / 2 );
+						bool const approx_y_parity =
+						  ( ( dist ^ ( small_divisor / 2 ) ) & 1 ) != 0;
+
+						// Is dist divisible by 10^kappa?
+						bool const divisible_by_small_divisor =
+						  div::check_divisibility_and_divide_by_pow10<kappa>( dist );
+
+						// Add dist / 10^kappa to the significand
+						ret_value.significand += dist;
+
+						if( divisible_by_small_divisor ) {
+							// Check z^(f) >= epsilon^(f)
+							// We have either yi == zi - epsiloni or yi == (zi - epsiloni) - 1,
+							// where yi == zi - epsiloni if and only if z^(f) >= epsilon^(f).
+							// Since there are only 2 possibilities, we only need to care
+							// about the parity. Also, zi and r should have the same parity
+							// since the divisor is an even number
+							if( compute_mul_parity( two_fc, cache, beta_minus_1 ) !=
+							    approx_y_parity ) {
+								--ret_value.significand;
+							} else {
+								// If z^(f) >= epsilon^(f), we might have a tie when
+								// z^(f) == epsilon^(f), or equivalently, when y is an integer.
+								// For tie-to-up case, we can just choose the upper one
+								if constexpr( CorrectRoundingPolicy::tag !=
+								              policy_impl::correct_rounding::tag_t::
+								                away_from_zero ) {
+									if( is_product_integer<integer_check_case_id::fc>(
+									      two_fc, exponent, minus_k ) ) {
+										CorrectRoundingPolicy::break_rounding_tie( ret_value );
+									}
+								}
+							}
 						}
 					}
-					ret_value.exponent = minus_k + kappa + 1;
-
-					// We may need to remove trailing zeros
-					TrailingZeroPolicy::on_trailing_zeros( ret_value );
 					return ret_value;
 				}
 
@@ -2891,28 +2899,28 @@ namespace daw::jkj::dragonbox {
 				// Remove trailing zeros from n and return the number of zeros removed
 				[[nodiscard]] DAW_ATTRIB_INLINE static constexpr int
 				remove_trailing_zeros( carrier_uint &n ) noexcept {
-					DAW_CPP23_STATIC_LOCAL constexpr auto max_power =
-					  [] DAW_CPP23_STATIC_CALL_OP {
-						  auto max_possible_significand =
-						    daw::max_value<carrier_uint> /
-						    compute_power<kappa + 1>( std::uint32_t{ 10 } );
-
-						  int k = 0;
-						  carrier_uint p = 1;
-						  while( p < max_possible_significand / 10 ) {
-							  p *= 10;
-							  ++k;
-						  }
-						  return k;
-					  }( );
-
-					auto t = static_cast<int>(
-					  daw::cxmath::count_trailing_zeros( n ) ); // bits::countr_zero( n );
-					if( t > max_power ) {
-						t = max_power;
-					}
-
 					if constexpr( format == ieee754_format::binary32 ) {
+						DAW_CPP23_STATIC_LOCAL constexpr auto max_power =
+						  [] DAW_CPP23_STATIC_CALL_OP {
+							  auto max_possible_significand =
+							    daw::max_value<carrier_uint> /
+							    compute_power<kappa + 1>( std::uint32_t{ 10 } );
+
+							  int k = 0;
+							  carrier_uint p = 1;
+							  while( p < max_possible_significand / 10 ) {
+								  p *= 10;
+								  ++k;
+							  }
+							  return k;
+						  }( );
+
+						auto t = static_cast<int>(
+						  daw::cxmath::count_trailing_zeros( n ) ); // bits::countr_zero( n );
+						if( t > max_power ) {
+							t = max_power;
+						}
+
 						DAW_CPP23_STATIC_LOCAL constexpr auto const &divtable =
 						  div::table_holder<carrier_uint, 5, decimal_digits>::table;
 
@@ -2932,95 +2940,33 @@ namespace daw::jkj::dragonbox {
 						return s;
 					} else {
 						static_assert( format == ieee754_format::binary64 );
-						static_assert( kappa >= 2 );
+						// Branchless binary search over 10^8, 10^4, 10^2, 10^1 with
+						// Granlund-Montgomery divisibility tests; the rotation folds the
+						// power of 2 check into the compare. From upstream Dragonbox, see
+						// https://github.com/jk-jeon/rtz_benchmark
+						auto const rotr = []( std::uint64_t x, unsigned r ) {
+							return ( x >> r ) | ( x << ( 64U - r ) );
+						};
+						auto q = rotr( n * 28999941890838049ULL, 8 );
+						bool b = q < 184467440738ULL;
+						int s = int( b );
+						n = b ? q : n;
 
-						// Divide by 10^8 and reduce to 32-bits
-						// Since ret_value.significand <= (2^64 - 1) / 1000 < 10^17,
-						// both of the quotient and the r should fit in 32-bits
+						q = rotr( n * 182622766329724561ULL, 4 );
+						b = q < 1844674407370956ULL;
+						s = s * 2 + int( b );
+						n = b ? q : n;
 
-						DAW_CPP23_STATIC_LOCAL constexpr auto const &divtable =
-						  div::table_holder<carrier_uint, 5, decimal_digits>::table;
+						q = rotr( n * 10330176681277348905ULL, 2 );
+						b = q < 184467440737095517ULL;
+						s = s * 2 + int( b );
+						n = b ? q : n;
 
-						// If the number is divisible by 1'0000'0000, work with the
-						// quotient
-						if( t >= 8 ) {
-							auto quotient_candidate = n * divtable.mod_inv[8];
-
-							if( quotient_candidate <= divtable.max_quotients[8] ) {
-								auto quotient = std::uint32_t( quotient_candidate >> 8 );
-
-								DAW_CPP23_STATIC_LOCAL constexpr auto mod_inverse =
-								  std::uint32_t( divtable.mod_inv[1] );
-								DAW_CPP23_STATIC_LOCAL constexpr auto max_quotient =
-								  daw::max_value<std::uint32_t> / 5;
-
-								int s = 8;
-								for( ; s < t; ++s ) {
-									if( quotient * mod_inverse > max_quotient ) {
-										break;
-									}
-									quotient *= mod_inverse;
-								}
-								quotient >>= ( s - 8 );
-								n = quotient;
-								return s;
-							}
-						}
-
-						// Otherwise, work with the remainder
-						auto quotient =
-						  static_cast<std::uint32_t>( div::divide_by_pow10<8, 54, 0>( n ) );
-						auto remainder = static_cast<std::uint32_t>(
-						  static_cast<unsigned>( n ) - 1'0000'0000 * quotient );
-
-						DAW_CPP23_STATIC_LOCAL constexpr auto mod_inverse =
-						  std::uint32_t( divtable.mod_inv[1] );
-						DAW_CPP23_STATIC_LOCAL constexpr auto max_quotient =
-						  daw::max_value<std::uint32_t> / 5;
-
-						if( t == 0 or remainder * mod_inverse > max_quotient ) {
-							return 0;
-						}
-						remainder *= mod_inverse;
-
-						if( t == 1 or remainder * mod_inverse > max_quotient ) {
-							n = ( remainder >> 1 ) + quotient * carrier_uint( 1000'0000 );
-							return 1;
-						}
-						remainder *= mod_inverse;
-
-						if( t == 2 or remainder * mod_inverse > max_quotient ) {
-							n = ( remainder >> 2 ) + quotient * carrier_uint( 100'0000 );
-							return 2;
-						}
-						remainder *= mod_inverse;
-
-						if( t == 3 or remainder * mod_inverse > max_quotient ) {
-							n = ( remainder >> 3 ) + quotient * carrier_uint( 10'0000 );
-							return 3;
-						}
-						remainder *= mod_inverse;
-
-						if( t == 4 or remainder * mod_inverse > max_quotient ) {
-							n = ( remainder >> 4 ) + quotient * carrier_uint( 1'0000 );
-							return 4;
-						}
-						remainder *= mod_inverse;
-
-						if( t == 5 or remainder * mod_inverse > max_quotient ) {
-							n = ( remainder >> 5 ) + quotient * carrier_uint( 1000 );
-							return 5;
-						}
-						remainder *= mod_inverse;
-
-						if( t == 6 or remainder * mod_inverse > max_quotient ) {
-							n = ( remainder >> 6 ) + quotient * carrier_uint( 100 );
-							return 6;
-						}
-						remainder *= mod_inverse;
-
-						n = ( remainder >> 7 ) + quotient * carrier_uint( 10 );
-						return 7;
+						q = rotr( n * 14757395258967641293ULL, 1 );
+						b = q < 1844674407370955162ULL;
+						s = s * 2 + int( b );
+						n = b ? q : n;
+						return s;
 					}
 				}
 
