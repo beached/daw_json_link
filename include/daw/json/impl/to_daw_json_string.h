@@ -1373,49 +1373,50 @@ namespace daw::json {
 						return p;
 					} );
 					return it;
-				}
-				if constexpr( JsonMember::literal_as_string ==
-				              options::LiteralAsStringOpt::Always ) {
-					it.put( '"' );
-				}
-				if constexpr( std::is_same_v<under_type, bool> ) {
-					if( static_cast<bool>( value ) ) {
-						it.put( '1' );
-					} else {
-						it.put( '0' );
-					}
-				} else if constexpr( std::is_enum_v<parse_to_t> or
-				                     daw::is_integral_v<parse_to_t> ) {
-					auto v = static_cast<under_type>( value );
-
-					if( DAW_UNLIKELY( v == 0 ) ) {
-						it.put( '0' );
-					} else {
-						daw_json_ensure( v > 0, ErrorReason::NumberOutOfRange );
-						char buff[daw::digits10<under_type> + 10U]{ };
-						char *ptr = buff;
-						while( v >= 10 ) {
-							auto const tmp = static_cast<std::size_t>( v % 100U );
-							v /= 100U;
-							ptr[0] = digits100[tmp][0];
-							ptr[1] = digits100[tmp][1];
-							ptr += 2;
-						}
-						if( v > 0 ) {
-							*ptr++ = static_cast<char>( '0' + static_cast<char>( v ) );
-						}
-						reverse( buff, ptr );
-						it.copy_buffer( buff, ptr );
-					}
 				} else {
-					// Fallback to ADL
-					it = utils::copy_to_iterator( it, to_string( value ) );
+					if constexpr( JsonMember::literal_as_string ==
+					              options::LiteralAsStringOpt::Always ) {
+						it.put( '"' );
+					}
+					if constexpr( std::is_same_v<under_type, bool> ) {
+						if( static_cast<bool>( value ) ) {
+							it.put( '1' );
+						} else {
+							it.put( '0' );
+						}
+					} else if constexpr( std::is_enum_v<parse_to_t> or
+					                     daw::is_integral_v<parse_to_t> ) {
+						auto v = static_cast<under_type>( value );
+
+						if( DAW_UNLIKELY( v == 0 ) ) {
+							it.put( '0' );
+						} else {
+							daw_json_ensure( v > 0, ErrorReason::NumberOutOfRange );
+							char buff[daw::digits10<under_type> + 10U]{ };
+							char *ptr = buff;
+							while( v >= 10 ) {
+								auto const tmp = static_cast<std::size_t>( v % 100U );
+								v /= 100U;
+								ptr[0] = digits100[tmp][0];
+								ptr[1] = digits100[tmp][1];
+								ptr += 2;
+							}
+							if( v > 0 ) {
+								*ptr++ = static_cast<char>( '0' + static_cast<char>( v ) );
+							}
+							reverse( buff, ptr );
+							it.copy_buffer( buff, ptr );
+						}
+					} else {
+						// Fallback to ADL
+						it = utils::copy_to_iterator( it, to_string( value ) );
+					}
+					if constexpr( JsonMember::literal_as_string ==
+					              options::LiteralAsStringOpt::Always ) {
+						it.put( '"' );
+					}
+					return it;
 				}
-				if constexpr( JsonMember::literal_as_string ==
-				              options::LiteralAsStringOpt::Always ) {
-					it.put( '"' );
-				}
-				return it;
 			}
 		} // namespace json_details
 
