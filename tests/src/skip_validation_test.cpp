@@ -64,11 +64,21 @@ namespace {
 		std::optional<ErrorReason> error{ };
 		std::ptrdiff_t end = 0;
 		std::size_t counter = 0;
+		// Where the error was reported, -1 for none
+		std::ptrdiff_t error_at = -1;
 	};
 
 	bool operator==( skip_outcome const &lhs, skip_outcome const &rhs ) {
 		return lhs.error == rhs.error and lhs.end == rhs.end and
-		       lhs.counter == rhs.counter;
+		       lhs.counter == rhs.counter and lhs.error_at == rhs.error_at;
+	}
+
+	skip_outcome error_outcome( json_exception const &e,
+	                            std::string_view json ) {
+		return { e.reason_type( ),
+		         0,
+		         0,
+		         e.parse_location( ) ? e.parse_location( ) - json.data( ) : -1 };
 	}
 
 	template<SkipBracketedType Type, typename policy_t>
@@ -77,7 +87,7 @@ namespace {
 		try {
 			auto const r = state.template skip_bracketed_item_checked<Type>( );
 			return { std::nullopt, state.first - json.data( ), r.counter };
-		} catch( json_exception const &e ) { return { e.reason_type( ) }; }
+		} catch( json_exception const &e ) { return error_outcome( e, json ); }
 	}
 
 	template<SkipBracketedType Type, typename policy_t>
@@ -88,7 +98,7 @@ namespace {
 			auto const r =
 			  json_details::skip_bracketed_item_simd_validated<Type>( state );
 			return { std::nullopt, state.first - json.data( ), r.counter };
-		} catch( json_exception const &e ) { return { e.reason_type( ) }; }
+		} catch( json_exception const &e ) { return error_outcome( e, json ); }
 #else
 		return scalar_skip<Type, policy_t>( json );
 #endif
@@ -102,10 +112,12 @@ namespace {
 		             "scalar and SIMD skips differ on \"" + std::string( json ) +
 		               "\" scalar " +
 		               ( scalar.error
-		                   ? std::string( reason_message( *scalar.error ) )
+		                   ? std::string( reason_message( *scalar.error ) ) +
+		                       " at " + std::to_string( scalar.error_at )
 		                   : "end " + std::to_string( scalar.end ) ) +
 		               " SIMD " +
-		               ( simd.error ? std::string( reason_message( *simd.error ) )
+		               ( simd.error ? std::string( reason_message( *simd.error ) ) +
+		                                " at " + std::to_string( simd.error_at )
 		                            : "end " + std::to_string( simd.end ) ) );
 	}
 
@@ -137,9 +149,35 @@ namespace {
 		                                       : "expected an error: " ) +
 		               std::string( json ) );
 	}
+
+	/// Both skips report the error at offset, the character found to be wrong
+	void check_error_at( std::string_view json, std::ptrdiff_t offset ) {
+		auto const scalar =
+		  scalar_skip<SkipBracketedType::Class, default_policy_t>( json );
+		auto const simd =
+		  simd_skip<SkipBracketedType::Class, default_policy_t>( json );
+		test_assert( scalar.error and scalar.error_at == offset,
+		             "scalar skip error location on \"" + std::string( json ) +
+		               "\" is " + std::to_string( scalar.error_at ) +
+		               ", expected " + std::to_string( offset ) );
+		test_assert( simd.error and simd.error_at == offset,
+		             "SIMD skip error location on \"" + std::string( json ) +
+		               "\" is " + std::to_string( simd.error_at ) + ", expected " +
+		               std::to_string( offset ) );
+	}
 } // namespace
 
 int main( ) {
+	// Errors are reported where they are, not at the start of the skipped item
+	check_error_at( R"({"b":[1,2,x]})", 10 );      // not a value
+	check_error_at( R"({"b":[1,2,3x]})", 11 );     // after a number
+	check_error_at( R"({"b":[1 2]})", 8 );         // missing comma
+	check_error_at( R"({"b" 1})", 5 );             // missing colon
+	check_error_at( R"({"b":tru})", 5 );           // bad literal, at its start
+	check_error_at( R"({"b":1.})", 7 );            // no fraction digits
+	check_error_at( R"({"b":[1,2}})", 9 );         // wrong bracket
+	check_error_at( R"({"b":{"c":1,"d":"abc)", 16 ); // unterminated string
+
 	// Members that are not mapped, before and after the mapped one
 	check_parse( R"({"b":[{]},"a":1})", false );
 	check_parse( R"({"b":{[}],"a":1})", false );

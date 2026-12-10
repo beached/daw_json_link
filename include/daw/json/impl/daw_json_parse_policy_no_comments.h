@@ -101,33 +101,35 @@ namespace daw::json {
 					                           ( state == value_or_end ) |
 					                           ( ( state == resume ) & not at_class );
 					switch( c ) {
-					case '"':
+					case '"': {
 						if( ( state == name_or_end ) |
 						    ( ( state == resume ) & at_class ) ) {
 							state = colon;
 						} else {
 							daw_json_ensure( value_allowed,
 							                 ErrorReason::ExpectedTokenNotFound,
-							                 parse_state );
+							                 json_details::at_position( parse_state, ptr_first ) );
 							state = comma_or_end;
 						}
+						char const *const string_first = ptr_first;
 						++ptr_first;
 						ptr_first = json_details::mem_skip_until_end_of_string<
 						  ParseState::is_unchecked_input,
 						  typename ParseState::exec_tag_t>( ptr_first, ptr_last );
 						daw_json_ensure( ptr_first < ptr_last and *ptr_first == '"',
 						                 ErrorReason::UnexpectedEndOfData,
-						                 parse_state );
+						                 json_details::at_position( parse_state, string_first ) );
 						break;
+					}
 					case ':':
 						daw_json_ensure(
-						  state == colon, ErrorReason::ExpectedTokenNotFound, parse_state );
+						  state == colon, ErrorReason::ExpectedTokenNotFound, json_details::at_position( parse_state, ptr_first ) );
 						state = value;
 						break;
 					case ',':
 						daw_json_ensure( ( state == comma_or_end ) | ( state == resume ),
 						                 ErrorReason::InvalidStartOfValue,
-						                 parse_state );
+						                 json_details::at_position( parse_state, ptr_first ) );
 						if( depth == 1 ) {
 							++cnt;
 						}
@@ -138,10 +140,10 @@ namespace daw::json {
 						daw_json_ensure( value_allowed,
 						                 state == colon ? ErrorReason::ExpectedTokenNotFound
 						                                : ErrorReason::MissingMemberName,
-						                 parse_state );
+						                 json_details::at_position( parse_state, ptr_first ) );
 						daw_json_ensure( depth < bracket_kinds::max_depth,
 						                   ErrorReason::MaxDepthExceeded,
-						                   parse_state );
+						                   json_details::at_position( parse_state, ptr_first ) );
 						if( c == '{' ) {
 							kinds.set( depth, true );
 							state = name_or_end;
@@ -155,13 +157,13 @@ namespace daw::json {
 					case ']':
 						daw_json_ensure( at_class == ( c == '}' ),
 						                 ErrorReason::InvalidBracketing,
-						                 parse_state );
+						                 json_details::at_position( parse_state, ptr_first ) );
 						daw_json_ensure(
 						  ( state == comma_or_end ) | ( state == resume ) |
 						    ( state == ( at_class ? name_or_end : value_or_end ) ),
 						  state == colon ? ErrorReason::ExpectedTokenNotFound
 						                 : ErrorReason::InvalidStartOfValue,
-						  parse_state );
+						  json_details::at_position( parse_state, ptr_first ) );
 						--depth;
 						if( depth == 0 ) {
 							++ptr_first;
@@ -192,7 +194,7 @@ namespace daw::json {
 						                 state == name_or_end
 						                   ? ErrorReason::MissingMemberName
 						                   : ErrorReason::ExpectedTokenNotFound,
-						                 parse_state );
+						                 json_details::at_position( parse_state, ptr_first ) );
 						state = comma_or_end;
 						ptr_first = parse_policy_details::skip_scalar_token_checked<
 						  CommentSkipper::comment_start>(

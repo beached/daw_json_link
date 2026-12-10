@@ -334,6 +334,15 @@ int main( )
 	daw_ensure( decode_to_string( R"(\ud83d\ude00\u0061)" ) ==
 	            "\xf0\x9f\x98\x80"
 	            "a" );
+	// The static_asserts above, again at runtime
+	daw_ensure( decode_to_string( R"(a\/b)" ) == "a/b" );
+	daw_ensure( decode_to_string( R"(\b\f\n\r\t)" ) == "\b\f\n\r\t" );
+	daw_ensure( decode_to_string( R"(aé€😀)" ) ==
+	            "a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80" );
+	daw_ensure( decodes_to<5>( R"(\b\f\n\r\t)", "\b\f\n\r\t" ) );
+	daw_ensure( decodes_to<3>( R"(€)", "\xe2\x82\xac" ) );
+	daw_ensure( does_not_fit<2>( R"(€)" ) );
+	daw_ensure( does_not_fit<3>( R"(😀)" ) );
 
 	// Unchecked input stops at a truncated escape instead of reading past the
 	// name.  Constant evaluation always checks, so these are at runtime

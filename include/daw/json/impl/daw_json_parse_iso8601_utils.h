@@ -316,11 +316,7 @@ namespace daw::json {
 					daw_json_error( true, ErrorReason::InvalidTimestamp );
 				}
 				ts.remove_prefix( );
-				auto hr_offset_str = ts.pop_front( 2 );
-				auto mn_offset_str = daw::string_view{ };
-				if( hr_offset_str.size( ) == 4 ) {
-					mn_offset_str = hr_offset_str.pop_back( 2 );
-				}
+				auto const hr_offset_str = ts.pop_front( 2 );
 				daw_json_ensure( hr_offset_str.size( ) == 2 and
 				                   parse_utils::is_number( hr_offset_str[0] ) and
 				                   parse_utils::is_number( hr_offset_str[1] ),
@@ -333,9 +329,7 @@ namespace daw::json {
 				if( not ts.empty( ) and ts.front( ) == ':' ) {
 					ts.remove_prefix( );
 				}
-				if( mn_offset_str.empty( ) ) {
-					mn_offset_str = ts.pop_front( 2 );
-				}
+				auto const mn_offset_str = ts.pop_front( 2 );
 				daw_json_ensure( mn_offset_str.size( ) == 2 and ts.empty( ) and
 				                   parse_utils::is_number( mn_offset_str[0] ) and
 				                   parse_utils::is_number( mn_offset_str[1] ),

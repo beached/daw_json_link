@@ -361,6 +361,11 @@ namespace daw::json {
 			// "container exhausted" check and the matching end event fire
 			// correctly, same as reaching the end normally would.
 			auto const move_to_last = [&]( ) {
+				// The root value has no class/array around it, so there is nothing
+				// left to skip
+				if( parent_stack.empty( ) ) {
+					return;
+				}
 				auto &top = parent_stack.back( );
 				while( top.value.first ) {
 					++top.value.first;
@@ -387,15 +392,9 @@ namespace daw::json {
 				case JsonBaseParseTypes::Array: {
 					++array_depth;
 					auto result = json_details::handle_on_array_start( handler, jv );
-					switch( result.value ) {
-					case json_parse_handler_result::Complete:
+					if( result.value == json_parse_handler_result::Complete ) {
 						complete_now( );
 						return;
-					case json_parse_handler_result::SkipClassArray:
-						move_to_last( );
-						return;
-					case json_parse_handler_result::Continue:
-						break;
 					}
 					daw_json_ensure(
 					  static_cast<std::size_t>( class_depth + array_depth ) <=
@@ -404,19 +403,17 @@ namespace daw::json {
 					parent_stack.push_back(
 					  { StackParseStateType::Array,
 					    std::pair<iterator, iterator>( jv.begin( ), jv.end( ) ) } );
+					if( result.value == json_parse_handler_result::SkipClassArray ) {
+						// Skip only the array that just opened, its end event still fires
+						move_to_last( );
+					}
 				} break;
 				case JsonBaseParseTypes::Class: {
 					++class_depth;
 					auto result = json_details::handle_on_class_start( handler, jv );
-					switch( result.value ) {
-					case json_parse_handler_result::Complete:
+					if( result.value == json_parse_handler_result::Complete ) {
 						complete_now( );
 						return;
-					case json_parse_handler_result::SkipClassArray:
-						move_to_last( );
-						return;
-					case json_parse_handler_result::Continue:
-						break;
 					}
 					daw_json_ensure(
 					  static_cast<std::size_t>( class_depth + array_depth ) <=
@@ -425,6 +422,10 @@ namespace daw::json {
 					parent_stack.push_back(
 					  { StackParseStateType::Class,
 					    std::pair<iterator, iterator>( jv.begin( ), jv.end( ) ) } );
+					if( result.value == json_parse_handler_result::SkipClassArray ) {
+						// Skip only the class that just opened, its end event still fires
+						move_to_last( );
+					}
 				} break;
 				case JsonBaseParseTypes::Number: {
 					auto result = json_details::handle_on_number( handler, jv );
@@ -495,12 +496,42 @@ namespace daw::json {
 				}
 			};
 
+			// Move the parent's iterator past a child class/array that has just
+			// been walked, whose closing bracket is at child_end.  Skipping the
+			// child again with operator++ would read it twice, and would find an
+			// error in it before any of its events fired
+			auto const move_parent_past_child = [&]( iterator const &child_end ) {
+				if( parent_stack.empty( ) ) {
+					return;
+				}
+				auto &parent = parent_stack.back( ).value.first;
+				auto state = parent.get_raw_state( );
+				state.first = child_end.get_raw_state( ).first + 1;
+				state.move_next_member_or_end_after_value( );
+				parent = iterator( state );
+			};
+
+			// Values are processed in document order before the parent moves past
+			// them, so events fire, and errors are found, where they are in the
+			// document
 			auto const process_range = [&]( stack_value_t v ) {
 				if( v.value.first != v.value.second ) {
 					auto jv = *v.value.first;
-					++v.value.first;
+					// From the first character, type( ) can report an error before the
+					// value's events fire
+					auto const &raw = jv.value.get_raw_state( );
+					bool const is_class_or_array =
+					  raw.has_more( ) and ( raw.front( ) == '{' or raw.front( ) == '[' );
 					parent_stack.push_back( std::move( v ) );
 					process_value( std::move( jv ) );
+					if( user_completed ) {
+						return;
+					}
+					if( not is_class_or_array ) {
+						// A class or array moves its parent past itself when it ends.
+						// If the value was skipped the parent is already at its end
+						++parent_stack.back( ).value.first;
+					}
 				} else {
 					switch( v.type ) {
 					case StackParseStateType::Class: {
@@ -519,6 +550,7 @@ namespace daw::json {
 						case json_parse_handler_result::Continue:
 							break;
 						}
+						move_parent_past_child( v.value.first );
 					} break;
 					case StackParseStateType::Array: {
 						daw_json_assert_weak(
@@ -536,6 +568,7 @@ namespace daw::json {
 						case json_parse_handler_result::Continue:
 							break;
 						}
+						move_parent_past_child( v.value.first );
 					} break;
 					}
 				}

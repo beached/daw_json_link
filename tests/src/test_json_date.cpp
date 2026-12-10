@@ -11,6 +11,7 @@
 #include <daw/daw_ensure.h>
 
 #include <chrono>
+#include <cstdint>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -90,7 +91,72 @@ void test_wide_attosecond_duration( ) {
 }
 #endif
 
+/// Offsets, the leap year rule, and the month and weekday names
+void date_branches( ) {
+	using daw::json::datetime::civil_to_time_point;
+	auto const parse = []( std::string_view ts ) {
+		return daw::json::from_json<daw::json::json_date_no_name<timestamp_t>>(
+		  ts );
+	};
+	auto const no_offset = civil_to_time_point( 2024, 9, 2, 1, 14, 54, 0 );
+	daw_ensure( parse( R"json("2024-09-02T01:14:54+00:00")json" ) ==
+	            no_offset );
+	daw_ensure( parse( R"json("2024-09-02T01:14:54-0000")json" ) == no_offset );
+	daw_ensure( parse( R"json("2024-09-02T01:14:54Z")json" ) == no_offset );
+	// Leap days: every 4 years, not every 100, but every 400
+	daw_ensure( parse( R"json("2000-02-29T00:00:00Z")json" ) ==
+	            civil_to_time_point( 2000, 2, 29, 0, 0, 0, 0 ) );
+	daw_ensure( parse( R"json("2024-06-30T00:00:00Z")json" ) ==
+	            civil_to_time_point( 2024, 6, 30, 0, 0, 0, 0 ) );
+
+	for( unsigned m = 1; m <= 12; ++m ) {
+		daw_ensure( daw::json::datetime::parse_short_month(
+		              daw::json::datetime::month_short_name( m ) ) == m );
+	}
+	// 1970-01-04 was a Sunday, and so was 1969-12-28, before the epoch
+	constexpr std::string_view days[] = { "Sun", "Mon", "Tue", "Wed",
+	                                      "Thu", "Fri", "Sat" };
+	for( std::uint32_t d = 0; d < 7; ++d ) {
+		auto const after = civil_to_time_point( 1970, 1, 4U + d, 0, 0, 0, 0 );
+		daw_ensure( daw::json::datetime::short_day_of_week( after ) == days[d] );
+		auto const before = civil_to_time_point( 1969, 12, 28U + d, 0, 0, 0, 0 );
+		daw_ensure( daw::json::datetime::short_day_of_week( before ) == days[d] );
+	}
+
+#if defined( DAW_USE_EXCEPTIONS )
+	auto const rejects = [&]( std::string_view ts ) {
+		try {
+			(void)parse( ts );
+		} catch( daw::json::json_exception const & ) { return true; }
+		return false;
+	};
+	daw_ensure( rejects( R"json("1900-02-29T00:00:00Z")json" ) );
+	daw_ensure( rejects( R"json("2024-06-31T00:00:00Z")json" ) );
+	daw_ensure( rejects( R"json("2024-09-31T00:00:00Z")json" ) );
+	daw_ensure( rejects( R"json("2024-11-31T00:00:00Z")json" ) );
+	// Missing the T separator
+	daw_ensure( rejects( R"json("2024-09-02 01:14:54Z")json" ) );
+	// Offsets need minutes, a sign, and at most 24 hours
+	daw_ensure( rejects( R"json("2024-09-02T01:14:54+05")json" ) );
+	daw_ensure( rejects( R"json("2024-09-02T01:14:54*05:00")json" ) );
+	daw_ensure( rejects( R"json("2024-09-02T01:14:54+25:00")json" ) );
+	daw_ensure( rejects( R"json("2024-09-02T01:14:54+0a:00")json" ) );
+	bool bad_month = false;
+	try {
+		(void)daw::json::datetime::month_short_name( 13 );
+	} catch( daw::json::json_exception const & ) { bad_month = true; }
+	daw_ensure( bad_month );
+	bool bad_month_name = false;
+	try {
+		(void)daw::json::datetime::parse_short_month( "Jun" );
+		(void)daw::json::datetime::parse_short_month( "Foo" );
+	} catch( daw::json::json_exception const & ) { bad_month_name = true; }
+	daw_ensure( bad_month_name );
+#endif
+}
+
 int main( ) {
+	date_branches( );
 #if defined( DAW_HAS_INT128 )
 	test_wide_attosecond_duration<daw::int128_t>( );
 #endif

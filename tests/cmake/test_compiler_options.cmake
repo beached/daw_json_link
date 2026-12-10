@@ -202,7 +202,8 @@ elseif( ${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang" OR ${CMAKE_CXX_COMPILER_ID} ST
 	endif()
 elseif( ${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" )
 	if( DAW_JSON_COVERAGE )
-		add_compile_options( -fprofile-instr-generate -fcoverage-mapping )
+		add_compile_options( --coverage )
+		add_link_options( --coverage )
 	endif()
 	message( STATUS "g++ ${CMAKE_CXX_COMPILER_VERSION} detected" )
 	add_compile_options( --param max-gcse-memory=260000000

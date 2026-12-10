@@ -31,6 +31,16 @@ namespace daw::json {
 				}
 			}
 
+			// A copy of parse_state at position, so that an error found there is
+			// reported where it is instead of where the parse_state starts
+			template<typename ParseState>
+			[[nodiscard]] constexpr ParseState
+			at_position( ParseState const &parse_state, char const *position ) {
+				auto result = parse_state;
+				result.first = input_pointer( parse_state.first, position );
+				return result;
+			}
+
 			enum class SkipBracketedType { Array, Class };
 		} // namespace json_details
 
@@ -176,7 +186,7 @@ namespace daw::json {
 					  for( std::ptrdiff_t n = 1; matches and n < size; ++n ) {
 						  matches = first[n] == word[n];
 					  }
-					  daw_json_ensure( matches, reason, parse_state );
+					  daw_json_ensure( matches, reason, json_details::at_position( parse_state, first ) );
 					  first += size;
 				  };
 				auto const digits = [&] {
@@ -201,16 +211,16 @@ namespace daw::json {
 					daw_json_ensure( *first == '-' or *first == '+' or
 					                   is_number( *first ),
 					                 ErrorReason::InvalidStartOfValue,
-					                 parse_state );
+					                 json_details::at_position( parse_state, first ) );
 					if( *first == '-' or *first == '+' ) {
 						++first;
 					}
 					daw_json_ensure(
-					  digits( ), ErrorReason::InvalidNumberStart, parse_state );
+					  digits( ), ErrorReason::InvalidNumberStart, json_details::at_position( parse_state, first ) );
 					if( first < last and *first == '.' ) {
 						++first;
 						daw_json_ensure(
-						  digits( ), ErrorReason::InvalidNumber, parse_state );
+						  digits( ), ErrorReason::InvalidNumber, json_details::at_position( parse_state, first ) );
 					}
 					if( first < last and ( *first == 'e' or *first == 'E' ) ) {
 						++first;
@@ -218,7 +228,7 @@ namespace daw::json {
 							++first;
 						}
 						daw_json_ensure(
-						  digits( ), ErrorReason::InvalidNumber, parse_state );
+						  digits( ), ErrorReason::InvalidNumber, json_details::at_position( parse_state, first ) );
 					}
 					break;
 				}
@@ -242,7 +252,7 @@ namespace daw::json {
 						  ( static_cast<unsigned>( static_cast<unsigned char>( *first ) ) -
 						    1U ) <= 0x1FU,
 						  ErrorReason::InvalidEndOfValue,
-						  parse_state );
+						  json_details::at_position( parse_state, first ) );
 					}
 				}
 				return first;
