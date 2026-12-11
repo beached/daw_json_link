@@ -74,16 +74,16 @@ namespace {
 	};
 
 	struct MemberSwitcher {
-		constexpr std::size_t operator( )( int tag ) const {
+		[[maybe_unused]] constexpr std::size_t operator( )( int tag ) const {
 			return static_cast<std::size_t>( tag );
 		}
-		int operator( )( TagIsMember const &v ) const {
+		[[maybe_unused]] int operator( )( TagIsMember const &v ) const {
 			return static_cast<int>( v.v.index( ) );
 		}
 	};
 
-	using timepoint_t =
-	  std::chrono::time_point<std::chrono::system_clock, std::chrono::milliseconds>;
+	using timepoint_t = std::chrono::time_point<std::chrono::system_clock,
+	                                            std::chrono::milliseconds>;
 } // namespace
 
 namespace daw::json {
@@ -123,7 +123,7 @@ namespace daw::json {
 		using type = json_member_list<
 		  json_number<type_name, int>,
 		  json_tagged_variant<v, value_t, json_number<type_name, int>,
-		                      MemberSwitcher>>;
+			                    MemberSwitcher>>;
 	};
 } // namespace daw::json
 
@@ -187,17 +187,19 @@ namespace {
 
 	void null_json_value( ) {
 		expect( to_json( json_value( "null" ) ), "null", "null json_value" );
-		expect( to_json( json_value( "[1,null]" ) ), "[1,null]",
+		expect( to_json( json_value( "[1,null]" ) ),
+		        "[1,null]",
 		        "array with null json_value" );
 	}
 
 	void short_years( ) {
 		using date_t = json_date_no_name<timepoint_t>;
 		// Years under 1000 are written with 4 digits and read back the same
-		for( std::string const date :
-		     { "0000-01-01T00:00:00Z", "0001-02-03T04:05:06Z",
-		       "0099-06-01T00:00:00Z", "0999-12-31T23:59:59Z",
-		       "1000-01-01T00:00:00Z" } ) {
+		for( std::string const date : { "0000-01-01T00:00:00Z",
+		                                "0001-02-03T04:05:06Z",
+		                                "0099-06-01T00:00:00Z",
+		                                "0999-12-31T23:59:59Z",
+		                                "1000-01-01T00:00:00Z" } ) {
 			auto const json = '"' + date + '"';
 			auto const value = from_json<date_t>( json );
 			expect( to_json<date_t>( value ), json, "short year" );
@@ -211,23 +213,30 @@ namespace {
 		auto const written = []( std::string const &date ) {
 			return to_json<date_t>( from_json<date_t>( '"' + date + '"' ) );
 		};
-		expect( written( "+2023-01-01T00:00:00Z" ), R"("2023-01-01T00:00:00Z")",
+		expect( written( "+2023-01-01T00:00:00Z" ),
+		        R"("2023-01-01T00:00:00Z")",
 		        "+2023" );
-		expect( written( "-0001-01-01T00:00:00Z" ), R"("-0001-01-01T00:00:00Z")",
+		expect( written( "-0001-01-01T00:00:00Z" ),
+		        R"("-0001-01-01T00:00:00Z")",
 		        "-0001" );
 		expect( written( "+12023-01-01T00:00:00Z" ),
-		        R"("+12023-01-01T00:00:00Z")", "+12023" );
+		        R"("+12023-01-01T00:00:00Z")",
+		        "+12023" );
 		expect( written( "-12023-01-01T00:00:00Z" ),
-		        R"("-12023-01-01T00:00:00Z")", "-12023" );
-		expect( written( "+120230101T000000Z" ), R"("+12023-01-01T00:00:00Z")",
+		        R"("-12023-01-01T00:00:00Z")",
+		        "-12023" );
+		expect( written( "+120230101T000000Z" ),
+		        R"("+12023-01-01T00:00:00Z")",
 		        "+12023 basic format" );
 		auto const back = from_json<date_t>( written( "+12023-01-01T00:00:00Z" ) );
 		daw_ensure( back == from_json<date_t>( R"("+12023-01-01T00:00:00Z")" ) );
 #if defined( DAW_USE_EXCEPTIONS )
-		for( std::string const date :
-		     { "-1-01-01T00:00:00Z", "12023-01-01T00:00:00Z",
-		       "99-06-01T00:00:00Z", "023-01-01T00:00:00Z",
-		       "+023-01-01T00:00:00Z", "-01-01T00:00:00Z" } ) {
+		for( std::string const date : { "-1-01-01T00:00:00Z",
+		                                "12023-01-01T00:00:00Z",
+		                                "99-06-01T00:00:00Z",
+		                                "023-01-01T00:00:00Z",
+		                                "+023-01-01T00:00:00Z",
+		                                "-01-01T00:00:00Z" } ) {
 			bool rejected = false;
 			try {
 				(void)from_json<date_t>( '"' + date + '"' );
@@ -257,20 +266,22 @@ namespace {
 	}
 
 	void type_names( ) {
-		expect( std::string( to_string( JsonBaseParseTypes::Number ) ), "Number",
+		expect( std::string( to_string( JsonBaseParseTypes::Number ) ),
+		        "Number",
 		        "Number" );
-		expect( std::string( to_string( JsonBaseParseTypes::Bool ) ), "Bool",
-		        "Bool" );
-		expect( std::string( to_string( JsonBaseParseTypes::String ) ), "String",
+		expect(
+		  std::string( to_string( JsonBaseParseTypes::Bool ) ), "Bool", "Bool" );
+		expect( std::string( to_string( JsonBaseParseTypes::String ) ),
+		        "String",
 		        "String" );
-		expect( std::string( to_string( JsonBaseParseTypes::Class ) ), "Class",
-		        "Class" );
-		expect( std::string( to_string( JsonBaseParseTypes::Array ) ), "Array",
-		        "Array" );
-		expect( std::string( to_string( JsonBaseParseTypes::Null ) ), "Null",
-		        "Null" );
-		expect( std::string( to_string( JsonBaseParseTypes::None ) ), "None",
-		        "None" );
+		expect(
+		  std::string( to_string( JsonBaseParseTypes::Class ) ), "Class", "Class" );
+		expect(
+		  std::string( to_string( JsonBaseParseTypes::Array ) ), "Array", "Array" );
+		expect(
+		  std::string( to_string( JsonBaseParseTypes::Null ) ), "Null", "Null" );
+		expect(
+		  std::string( to_string( JsonBaseParseTypes::None ) ), "None", "None" );
 	}
 
 	void scientific_precision( ) {
