@@ -348,6 +348,18 @@ int main( )
 	daw_ensure( does_not_fit<1>( R"(\u00e9)" ) );
 	daw_ensure( does_not_fit<2>( R"(\u20ac)" ) );
 	daw_ensure( does_not_fit<3>( R"(\ud83d\ude00)" ) );
+	// The buffer fills at each byte of a multi-byte character, and at plain
+	// and escaped chars
+	daw_ensure( does_not_fit<2>( R"(aa\u00e9)" ) );
+	daw_ensure( does_not_fit<2>( R"(a\u00e9)" ) );
+	daw_ensure( does_not_fit<2>( R"(aa\u20ac)" ) );
+	daw_ensure( does_not_fit<2>( R"(a\u20ac)" ) );
+	daw_ensure( does_not_fit<3>( R"(aaa\ud83d\ude00)" ) );
+	daw_ensure( does_not_fit<3>( R"(aa\ud83d\ude00)" ) );
+	daw_ensure( does_not_fit<3>( R"(a\ud83d\ude00)" ) );
+	daw_ensure( does_not_fit<2>( "abc" ) );
+	daw_ensure( does_not_fit<2>( R"(ab\n)" ) );
+	daw_ensure( decodes_to<4>( R"(a\u00e9b)", "a\xc3\xa9" "b" ) );
 	// Characters that are not escaped are copied as they are
 	daw_ensure( decode_to_string( "a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80" ) ==
 	            "a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80" );

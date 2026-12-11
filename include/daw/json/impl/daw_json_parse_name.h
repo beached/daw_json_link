@@ -518,6 +518,10 @@ namespace daw::json {
 							}
 							parse_state.move_next_member_or_end( );
 						}
+						// An index at or past the end of the array, [0] of [] included
+						if( parse_state.empty( ) or parse_state.front( ) == ']' ) {
+							return false;
+						}
 					} else {
 						daw_json_assert_weak( parse_state.is_opening_brace_checked( ),
 						                      ErrorReason::InvalidJSONPath,

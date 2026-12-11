@@ -113,6 +113,20 @@ namespace {
 			daw_ensure( rejects( '"' + prefix + "\\x41\"", flags ) );
 		}
 	}
+
+	/// A string that ends before its closing quote is an error, with the end
+	/// on each byte of a scanning step, after plain text, after an escaped
+	/// quote, and after a lone backslash
+	template<typename Flags>
+	void unterminated_rejects( Flags flags ) {
+		for( std::size_t n = 0; n <= 20; ++n ) {
+			auto const prefix = std::string( n, 'a' );
+			daw_ensure( rejects( '"' + prefix, flags ) );
+			daw_ensure( rejects( '"' + prefix + "\\\"", flags ) );
+			daw_ensure( rejects( '"' + prefix + "\\", flags ) );
+			daw_ensure( rejects( '"' + prefix + "\\\\", flags ) );
+		}
+	}
 #endif
 
 	template<options::ExecModeTypes Mode, options::ZeroTerminatedString Zero>
@@ -126,6 +140,9 @@ namespace {
 		  options::parse_flags<Mode, Zero, options::ExcludeSpecialEscapes::yes> );
 #if defined( DAW_USE_EXCEPTIONS )
 		strict_rejects(
+		  options::parse_flags<Mode, Zero, options::ExcludeSpecialEscapes::yes> );
+		unterminated_rejects( options::parse_flags<Mode, Zero> );
+		unterminated_rejects(
 		  options::parse_flags<Mode, Zero, options::ExcludeSpecialEscapes::yes> );
 #endif
 	}

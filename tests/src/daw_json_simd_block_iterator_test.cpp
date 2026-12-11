@@ -49,6 +49,11 @@ struct simd_iterator_container_value {
 	std::optional<std::string> note;
 };
 
+struct simd_iterator_nested_value {
+	std::vector<std::vector<int>> grid;
+	int after;
+};
+
 struct simd_iterator_real_value {
 	double value;
 };
@@ -90,6 +95,15 @@ namespace daw::json {
 		using type =
 		  json_member_list<json_array<values, int, std::vector<int>>,
 		                   json_string_null<note, std::optional<std::string>>>;
+	};
+
+	template<>
+	struct json_data_contract<simd_iterator_nested_value> {
+		static constexpr char const grid[] = "grid";
+		static constexpr char const after[] = "after";
+		using type = json_member_list<
+		  json_array<grid, std::vector<int>, std::vector<std::vector<int>>>,
+		  json_number<after, int>>;
 	};
 
 	template<>
@@ -160,6 +174,14 @@ namespace {
 	using container_class_iterator =
 	  daw::json::experimental::json_simd_block_iterator<
 	    daw::json::json_class_no_name<simd_iterator_container_value>>;
+	using nested_class_iterator =
+	  daw::json::experimental::json_simd_block_iterator<
+	    daw::json::json_class_no_name<simd_iterator_nested_value>>;
+	using unchecked_nested_class_iterator =
+	  daw::json::experimental::json_simd_block_iterator<
+	    daw::json::json_class_no_name<simd_iterator_nested_value>, char,
+	    daw::json::options::CheckedParseMode::no,
+	    daw::json::options::ExecModeTypes::compile_time>;
 	using real_class_iterator = daw::json::experimental::json_simd_block_iterator<
 	  daw::json::json_class_no_name<simd_iterator_real_value>>;
 	using point_iterator = daw::json::experimental::json_simd_block_iterator<
@@ -1234,6 +1256,26 @@ namespace {
 		++real_values;
 		daw_ensure( real_values == real_values.end( ) );
 
+		// Mapped members holding nested containers, whose end is found by depth
+		auto const nested_sum = []( auto values ) {
+			int sum = 0;
+			for( auto const &v : values ) {
+				for( auto const &row : v.grid ) {
+					for( int i : row ) {
+						sum += i;
+					}
+				}
+				sum += 100 * v.after;
+			}
+			return sum;
+		};
+		daw_ensure( nested_sum( nested_class_iterator(
+		              R"json([{"grid":[[1,2],[],[3]],"after":1},{"after":2,"grid":[[4],[5,6]]}])json" ) ) ==
+		            321 );
+		daw_ensure( nested_sum( unchecked_nested_class_iterator(
+		              R"json([{"grid":[[1,2],[],[3]],"after":1},{"after":2,"grid":[[4],[5,6]]}])json" ) ) ==
+		            321 );
+
 		auto empty = class_iterator( "[]" );
 		daw_ensure( empty == empty.end( ) );
 
@@ -1357,6 +1399,14 @@ namespace {
 		  R"json([{"x":1,"y":2,"z":3},,{"x":1,"y":2,"z":3}])json",
 		  R"json([{"x":1,"y":2,"z":3}{"x":1,"y":2,"z":3}])json",
 		  R"json([{"x":1,"y":2,"z":3,"o":"unterminated}])json",
+		  // ':' and ']' where a skipped value should start
+		  R"json([{"x":1,"y":2,"z":3,"o":[1,:]}])json",
+		  R"json([{"x":1,"y":2,"z":3,"o":[:1]}])json",
+		  R"json([{"x":1,"y":2,"z":3,"o":{"a":]}}])json",
+		  R"json([{"x":1,"y":2,"z":3,"o":{"a"::1}}])json",
+		  // A mapped member that appears twice keeps its first value
+		  R"json([{"x":1,"x":5,"y":2,"z":3}])json",
+		  R"json([{"x":1,"y":2,"z":3,"y":[7]}])json",
 		};
 		for( auto const document : documents ) {
 			auto const scalar = summarize_points<scalar_point_iterator>( document );

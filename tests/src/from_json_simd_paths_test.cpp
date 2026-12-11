@@ -273,7 +273,17 @@ namespace {
 		for( std::string const doc :
 		     { R"({"m":{"x":1 "y":2},"t":[4,true,"s"],"pairs":[]})",
 		       R"({"m":{},"t":[4,true],"pairs":[]})",
-		       R"({"m":{},"t":[4 true,"s"],"pairs":[]})" } ) {
+		       R"({"m":{},"t":[4 true,"s"],"pairs":[]})",
+		       // Documents that end inside a map or tuple
+		       R"({"m":{)",
+		       R"({"m":{"x":1)",
+		       R"({"m":{"x":1,)",
+		       R"({"m":{},"t":[)",
+		       R"({"m":{},"t":[4)",
+		       R"({"m":{},"t":[4,true,"s")",
+		       R"({"m":{},"t":[4,true,"s",)",
+		       R"({"m":{},"t":[4,true,"s"],"pairs":[[1)",
+		       R"({"m":{},"t":[4,true,"s"],"pairs":[[1,2],)" } ) {
 			bool threw = false;
 			try {
 				(void)experimental::from_json_simd<Containers>( doc );
@@ -281,6 +291,11 @@ namespace {
 			if( not threw ) {
 				std::cerr << "from_json_simd accepted " << doc << '\n';
 			}
+			daw_ensure( threw );
+			threw = false;
+			try {
+				(void)from_json<Containers>( doc );
+			} catch( json_exception const & ) { threw = true; }
 			daw_ensure( threw );
 		}
 	}

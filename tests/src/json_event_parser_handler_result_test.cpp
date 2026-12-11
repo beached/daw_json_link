@@ -11,6 +11,10 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
+
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -188,6 +192,43 @@ namespace {
 		}
 	};
 
+	// Records the on_error event for values that are not valid JSON, and
+	// returns Result from it
+	template<daw::json::json_parse_handler_result Result>
+	struct ErrorHandler {
+		std::string log{ };
+		daw::json::json_parse_handler_result
+		handle_on_error( daw::json::json_value ) {
+			log += 'e';
+			return Result;
+		}
+		daw::json::json_parse_handler_result
+		handle_on_number( daw::json::json_value ) {
+			log += '#';
+			return daw::json::json_parse_handler_result::Continue;
+		}
+		daw::json::json_parse_handler_result handle_on_array_end( ) {
+			log += ']';
+			return daw::json::json_parse_handler_result::Continue;
+		}
+	};
+
+	// Returns the events logged before parsing stopped, and whether it stopped
+	// with an error
+	template<daw::json::json_parse_handler_result Result>
+	std::pair<std::string, bool> record_error( std::string_view doc ) {
+		auto h = ErrorHandler<Result>{ };
+		bool errored = false;
+#if defined( DAW_USE_EXCEPTIONS )
+		try {
+#endif
+			daw::json::json_event_parser( doc, h );
+#if defined( DAW_USE_EXCEPTIONS )
+		} catch( daw::json::json_exception const & ) { errored = true; }
+#endif
+		return { h.log, errored };
+	}
+
 	constexpr std::string_view recorded_doc =
 	  R"({"x":1,"t":{"y":[true,"s",null,2],"z":false},"u":[null],"w":"q"})";
 
@@ -284,6 +325,7 @@ int main( ) {
 		            "v{v#v{v[vbvs]vb}v[vn]vs}" );
 		daw_ensure( record<event_kind::null, skip>( ) ==
 		            "v{v#v{v[vbvsvn]vb}v[vn]vs}" );
+		daw_ensure( record<event_kind::number, skip>( ) == "v{v#}" );
 		// Skipping from a start event skips only the class or array that just
 		// opened, whose end event still fires
 		daw_ensure( record<event_kind::array_start, skip>( ) ==
@@ -305,5 +347,26 @@ int main( ) {
 		daw_ensure( record<event_kind::boolean, complete>( ) == "v{v#v{v[vb" );
 		daw_ensure( record<event_kind::string, complete>( ) == "v{v#v{v[vbvs" );
 		daw_ensure( record<event_kind::null, complete>( ) == "v{v#v{v[vbvsvn" );
+		daw_ensure( record<event_kind::number, complete>( ) == "v{v#" );
 	}
+
+#if defined( DAW_USE_EXCEPTIONS )
+	{
+		// A misspelt literal is not a value of any kind, so on_error fires for
+		// it.  Complete stops cleanly there; Continue and SkipClassArray still
+		// have to move past it, which reports the error
+		using daw::json::json_parse_handler_result;
+		for( std::string_view doc : { "[1,tru,2]", "[[1,fals,2],3]" } ) {
+			auto const cont =
+			  record_error<json_parse_handler_result::Continue>( doc );
+			daw_ensure( cont.first == "#e" and cont.second );
+			auto const skip =
+			  record_error<json_parse_handler_result::SkipClassArray>( doc );
+			daw_ensure( skip.first == "#e" and skip.second );
+			auto const done =
+			  record_error<json_parse_handler_result::Complete>( doc );
+			daw_ensure( done.first == "#e" and not done.second );
+		}
+	}
+#endif
 }

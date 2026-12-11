@@ -13,6 +13,7 @@
 
 #include "defines.h"
 
+#include <daw/json/daw_json_iterator.h>
 #include <daw/json/daw_json_link.h>
 #include <daw/json/daw_json_value_state.h>
 
@@ -22,6 +23,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -158,6 +160,46 @@ namespace {
 			return ErrorReason::Unknown;
 		};
 		daw_ensure( reason( doc, "arr[3]" ) == ErrorReason::JSONPathNotFound );
+
+		// json_array_range finds its array with its own path walk
+		auto const range_sum = []( std::string_view json, std::string_view path ) {
+			int sum = 0;
+			for( int v : json_array_range<int>( json, path ) ) {
+				sum += v;
+			}
+			return sum;
+		};
+		auto const range_reason = []( std::string_view json,
+		                              std::string_view path ) {
+			try {
+				for( int v : json_array_range<int>( json, path ) ) {
+					(void)v;
+				}
+			} catch( json_exception const &jex ) {
+				return jex.reason_type( );
+			}
+			return ErrorReason::Unknown;
+		};
+		daw_ensure( range_sum( R"({".x":[1,2]})", R"(\.x)" ) == 3 );
+		daw_ensure( range_sum( R"({"a.b":[2],"ab":[3]})", R"(a\.b)" ) == 2 );
+		daw_ensure( range_sum( R"({"a.b":[2],"ab":[3]})", "ab" ) == 3 );
+		daw_ensure( range_sum( R"({"a[b":[4]})", R"(a\[b)" ) == 4 );
+		daw_ensure( range_sum( R"({"abc":[9],"ab":[5]})", "ab" ) == 5 );
+		daw_ensure( range_sum( R"({"a":[[1],[2,3]]})", "a[1]" ) == 5 );
+		daw_ensure( range_sum( "[7,8]", "" ) == 15 );
+		// An index at or past the end of the array is not found
+		for( auto const &[json, path] :
+		     { std::pair<std::string_view, std::string_view>{ R"({"a":[[1],[2]]})",
+		                                                      "a[2]" },
+		       { R"({"a":[[1],[2]]})", "a[5]" },
+		       { R"({"a":[[1],[2],]})", "a[2]" },
+		       { R"({"a":[]})", "a[0]" },
+		       { R"({"a":[[1]]})", "a[99999999999999999999999]" },
+		       { R"({"a":{}})", "a.b" },
+		       { R"({"a":{"c":[1]}})", "a.b" } } ) {
+			daw_ensure( range_reason( json, path ) ==
+			            ErrorReason::JSONPathNotFound );
+		}
 		daw_ensure( reason( doc, "arr[9]" ) == ErrorReason::JSONPathNotFound );
 		daw_ensure( reason( doc, "e[0]" ) == ErrorReason::JSONPathNotFound );
 		daw_ensure( reason( doc, "arr.x" ) == ErrorReason::JSONPathNotFound );
