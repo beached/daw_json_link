@@ -49,11 +49,9 @@ DAW_CONSTEXPR bool operator==( T const &lhs, T const &rhs ) {
 	return true;
 }
 
-template<daw::json::options::ExecModeTypes ExecMode =
-           daw::json::options::ExecModeTypes::compile_time>
 auto get_canada_check( std::string_view f1 ) {
 	return daw::json::from_json<daw::geojson::FeatureCollection>(
-	  f1, daw::json::options::parse_flags<ExecMode> );
+	  f1, daw::json::options::parse_flags<> );
 }
 
 int main( int argc, char **argv )

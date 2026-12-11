@@ -211,6 +211,11 @@ namespace daw::json {
 									}
 
 									if( daw::nsc_and( *first != 0, *first == '\\' ) ) {
+										// The escaped char must not be the terminator, stepping
+										// over it would leave the string
+										daw_json_ensure( last - first > 1,
+										                 ErrorReason::InvalidString,
+										                 parse_state );
 										if( need_slow_path < 0 ) {
 											need_slow_path = first - parse_state.first;
 										}

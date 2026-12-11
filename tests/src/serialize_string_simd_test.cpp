@@ -124,10 +124,10 @@ namespace {
 			             expected.c_str( ), actual.c_str( ) );
 		}
 		auto const expected7 = reference_escape( value, true );
-		auto const actual7 =
-		  to_json( std::string( value ),
-		           options::output_flags<
-		             options::RestrictedStringOutput::OnlyAllow7bitStrings> );
+		using string_7bit_t = json_string_no_name<
+		  std::string,
+		  options::string_opt( options::EightBitModes::DisallowHigh )>;
+		auto const actual7 = to_json<string_7bit_t>( std::string( value ) );
 		if( actual7 != expected7 ) {
 			++failures;
 			std::printf( "FAIL 7bit %.*s\n  expected: %s\n  actual:   %s\n",

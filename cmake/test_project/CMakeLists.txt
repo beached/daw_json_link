@@ -20,12 +20,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package( daw-header-libraries REQUIRED )
-find_package( daw-utf-range REQUIRED )
 find_package( daw-json-link REQUIRED )
 
 enable_testing()
 
 add_executable( ${PROJECT_NAME} test.cpp )
 target_compile_options( ${PROJECT_NAME} INTERFACE $<$<CXX_COMPILER_ID:MSVC>:/permissive->)
-target_link_libraries( ${PROJECT_NAME} PRIVATE daw::daw-header-libraries daw::daw-utf-range daw::daw-json-link )
+target_link_libraries( ${PROJECT_NAME} PRIVATE daw::daw-header-libraries daw::daw-json-link )
 add_test( ${PROJECT_NAME}_test ${PROJECT_NAME} )

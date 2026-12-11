@@ -48,15 +48,12 @@ DAW_CONSTEXPR bool operator==( T const &lhs, T const &rhs ) {
 using AllocType = daw::fixed_allocator<daw::twitter::twitter_object_t>;
 using namespace daw::json::options;
 
-template<ExecModeTypes ExecMode>
 void test( std::string_view json_data, AllocType &alloc )
 #if defined( DAW_USE_EXCEPTIONS )
   try
 #endif
 {
 	auto const sz = json_data.size( );
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
 	std::optional<daw::twitter::twitter_object_t> twitter_result;
 	// ******************************
 	(void)daw::bench_n_test_mbs<DAW_NUM_RUNS>(
@@ -67,7 +64,7 @@ void test( std::string_view json_data, AllocType &alloc )
 		  alloc.release( );
 		  twitter_result =
 		    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-		      f1, alloc, parse_flags<ExecMode> );
+		      f1, alloc, parse_flags<> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -87,7 +84,7 @@ void test( std::string_view json_data, AllocType &alloc )
 		  alloc.release( );
 		  twitter_result =
 		    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-		      f1, alloc, parse_flags<ExecMode, CheckedParseMode::no> );
+		      f1, alloc, parse_flags<CheckedParseMode::no> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -107,7 +104,7 @@ void test( std::string_view json_data, AllocType &alloc )
 		  alloc.release( );
 		  twitter_result =
 		    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-		      f1, alloc, parse_flags<ExecMode, PolicyCommentTypes::cpp> );
+		      f1, alloc, parse_flags<PolicyCommentTypes::cpp> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -129,7 +126,7 @@ void test( std::string_view json_data, AllocType &alloc )
 		    daw::twitter::twitter_object_t>(
 		    f1,
 		    alloc,
-		    parse_flags<ExecMode, PolicyCommentTypes::cpp, CheckedParseMode::no> );
+		    parse_flags<PolicyCommentTypes::cpp, CheckedParseMode::no> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -149,7 +146,7 @@ void test( std::string_view json_data, AllocType &alloc )
 		  alloc.release( );
 		  twitter_result =
 		    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-		      f1, alloc, parse_flags<ExecMode, PolicyCommentTypes::hash> );
+		      f1, alloc, parse_flags<PolicyCommentTypes::hash> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -171,7 +168,7 @@ void test( std::string_view json_data, AllocType &alloc )
 		    daw::twitter::twitter_object_t>(
 		    f1,
 		    alloc,
-		    parse_flags<ExecMode, PolicyCommentTypes::hash, CheckedParseMode::no> );
+		    parse_flags<PolicyCommentTypes::hash, CheckedParseMode::no> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -192,7 +189,7 @@ void test( std::string_view json_data, AllocType &alloc )
 		  alloc.release( );
 		  twitter_result =
 		    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
-		      f1, alloc, parse_flags<ExecMode, AllowEscapedNames::yes> );
+		      f1, alloc, parse_flags<AllowEscapedNames::yes> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -214,7 +211,7 @@ void test( std::string_view json_data, AllocType &alloc )
 		    daw::json::from_json_alloc<daw::twitter::twitter_object_t>(
 		      f1,
 		      alloc,
-		      parse_flags<ExecMode, AllowEscapedNames::yes, CheckedParseMode::no> );
+		      parse_flags<AllowEscapedNames::yes, CheckedParseMode::no> );
 		  daw::do_not_optimize( twitter_result );
 	  },
 	  json_data );
@@ -260,11 +257,7 @@ int main( int argc, char **argv )
 	auto const sz = json_data.size( );
 	std::cout << "Processing: " << daw::utility::to_bytes_per_second( sz )
 	          << '\n';
-	test<ExecModeTypes::compile_time>( json_data, alloc );
-	test<ExecModeTypes::runtime>( json_data, alloc );
-	if constexpr( not std::is_same_v<runtime_exec_tag, simd_exec_tag> ) {
-		test<ExecModeTypes::simd>( json_data, alloc );
-	}
+	test( json_data, alloc );
 
 	// ******************************
 	// Test serialization

@@ -14,6 +14,8 @@
 #include "impl/daw_json_parse_policy.h"
 #include "impl/daw_json_traits.h"
 
+#include <daw/daw_string_view.h>
+
 #include <string_view>
 
 namespace daw::json {
@@ -221,9 +223,9 @@ namespace daw::json {
 		         typename Container =
 		           std::vector<json_details::from_json_result_t<JsonElement>>,
 		         typename Constructor = use_default, bool KnownBounds = false,
-		         typename String, auto... PolicyFlags>
+		         auto... PolicyFlags>
 		[[nodiscard]] constexpr Container
-		from_json_array( String &&json_data, std::string_view member_path,
+		from_json_array( daw::string_view json_data, std::string_view member_path,
 		                 options::parse_flags_t<PolicyFlags...> );
 
 		/// @brief Parse JSON data where the root item is an array
@@ -242,10 +244,9 @@ namespace daw::json {
 		template<typename JsonElement,
 		         typename Container =
 		           std::vector<json_details::from_json_result_t<JsonElement>>,
-		         typename Constructor = use_default, bool KnownBounds = false,
-		         typename String>
+		         typename Constructor = use_default, bool KnownBounds = false>
 		[[nodiscard]] constexpr Container
-		from_json_array( String &&json_data, std::string_view member_path );
+		from_json_array( daw::string_view json_data, std::string_view member_path );
 
 		/// @brief Parse JSON data where the root item is an array
 		/// @tparam JsonElement The type of each element in array.  Must be one of
@@ -261,9 +262,9 @@ namespace daw::json {
 		         typename Container =
 		           std::vector<json_details::from_json_result_t<JsonElement>>,
 		         typename Constructor = use_default, bool KnownBounds = false,
-		         typename String, auto... PolicyFlags>
+		         auto... PolicyFlags>
 		[[nodiscard]] constexpr Container
-		from_json_array( String &&json_data,
+		from_json_array( daw::string_view json_data,
 		                 options::parse_flags_t<PolicyFlags...> );
 
 		/// @brief Parse JSON data where the root item is an array
@@ -280,8 +281,8 @@ namespace daw::json {
 		template<typename JsonElement,
 		         typename Container =
 		           std::vector<json_details::from_json_result_t<JsonElement>>,
-		         typename Constructor = use_default, bool KnownBounds = false,
-		         typename String>
-		[[nodiscard]] constexpr Container from_json_array( String &&json_data );
+		         typename Constructor = use_default, bool KnownBounds = false>
+		[[nodiscard]] constexpr Container
+		from_json_array( daw::string_view json_data );
 	} // namespace DAW_JSON_VER
 } // namespace daw::json

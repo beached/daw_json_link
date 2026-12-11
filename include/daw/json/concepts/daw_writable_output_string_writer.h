@@ -52,10 +52,10 @@ namespace daw::json {
 			/// inline into every put and write.  Starting from the string's own
 			/// capacity means small outputs stay in the SSO buffer
 			DAW_ATTRIB_NOINLINE DAW_CPP20_CX_ALLOC2 void grow( std::size_t needed ) {
-				auto const n = ( std::max )(
-				  { m_str.size( ) * 2, m_str.capacity( ), needed } );
 #if defined( DAW_JSON_STRING_WRITER_SKIPS_ZERO_FILL )
 				if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
+					auto const n = ( std::max )(
+					  { m_str.size( ) * 2, m_str.capacity( ), needed } );
 					m_str.resize_and_overwrite(
 					  n, []( char *, std::size_t sz ) DAW_JSON_CPP23_STATIC_CALL_OP {
 						  return sz;
@@ -63,7 +63,12 @@ namespace daw::json {
 					return;
 				}
 #endif
-				m_str.resize( n );
+				// resize( ) zero fills what it adds.  Adding a step at a time keeps
+				// that fill in cache just ahead of the writes, where filling all of
+				// a large capacity at once costs a pass over memory.  The string
+				// still grows its capacity geometrically
+				constexpr std::size_t step = 32U * 1024U;
+				m_str.resize( ( std::max )( needed, m_str.size( ) + step ) );
 			}
 
 		public:
@@ -73,6 +78,12 @@ namespace daw::json {
 			explicit DAW_CPP20_CX_ALLOC string_writer( std::size_t initial ) {
 				grow( initial );
 			}
+
+			/// @brief Continue writing after the text already in str.  finish( )
+			/// returns it with the new text appended
+			explicit DAW_CPP20_CX_ALLOC string_writer( std::string &&str )
+			  : m_str( std::move( str ) )
+			  , m_size( m_str.size( ) ) {}
 
 			/// @brief Room for n more bytes; commit( ) them once written
 			[[nodiscard]] DAW_ATTRIB_INLINE DAW_CPP20_CX_ALLOC2 char *

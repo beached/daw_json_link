@@ -29,7 +29,7 @@
 namespace daw::json {
 	inline namespace DAW_JSON_VER {
 		namespace json_details {
-			template<json_options_t PolicyFlags = default_policy_flag,
+			template<json_options_t PolicyFlags = json_value_policy_flag,
 			         typename Allocator = NoAllocator>
 			class basic_stateful_json_value_state {
 				using ParseState =
@@ -63,7 +63,7 @@ namespace daw::json {
 		 * costs once
 		 * @tparam ParseState see IteratorRange
 		 */
-		template<json_options_t PolicyFlags = json_details::default_policy_flag,
+		template<json_options_t PolicyFlags = json_details::json_value_policy_flag,
 		         typename Allocator = json_details::NoAllocator>
 		class basic_stateful_json_value {
 			using ParseState =
@@ -268,7 +268,7 @@ namespace daw::json {
 			 * @return true if the member/element is present
 			 */
 			[[nodiscard]] constexpr bool contains( std::size_t index ) {
-				return move_to( index ) < size( m_locs );
+				return move_to( index ) < std::size( m_locs );
 			}
 
 			/***
@@ -286,18 +286,18 @@ namespace daw::json {
 					if( index < 0 ) {
 						index = -index;
 						auto sz = size( );
-						if( static_cast<std::size_t>( index ) >= sz ) {
+						if( static_cast<std::size_t>( index ) > sz ) {
 							return { };
 						}
 						sz -= static_cast<std::size_t>( index );
-						return std::string_view( std::data( m_locs[sz].name( ) ),
-						                         std::size( m_locs[sz].name( ) ) );
+						return std::string_view( std::data( m_locs[sz].name ),
+						                         std::size( m_locs[sz].name ) );
 					}
 				}
 				std::size_t pos = move_to( static_cast<std::size_t>( index ) );
 				if( pos < std::size( m_locs ) ) {
-					return std::string_view( std::data( m_locs[pos].name( ) ),
-					                         std::size( m_locs[pos].name( ) ) );
+					return std::string_view( std::data( m_locs[pos].name ),
+					                         std::size( m_locs[pos].name ) );
 				}
 				return { };
 			}
@@ -318,7 +318,7 @@ namespace daw::json {
 					if( index < 0 ) {
 						index = -index;
 						auto sz = size( );
-						daw_json_assert_weak( ( static_cast<std::size_t>( index ) < sz ),
+						daw_json_assert_weak( ( static_cast<std::size_t>( index ) <= sz ),
 						                      ErrorReason::UnknownMember );
 						sz -= static_cast<std::size_t>( index );
 						return m_locs[sz].location->value;
@@ -345,16 +345,16 @@ namespace daw::json {
 					if( index < 0 ) {
 						index = -index;
 						auto sz = size( );
-						if( static_cast<std::size_t>( index ) >= sz ) {
+						if( static_cast<std::size_t>( index ) > sz ) {
 							return { };
 						}
 						sz -= static_cast<std::size_t>( index );
-						return m_locs[sz].location->value( );
+						return m_locs[sz].location->value;
 					}
 				}
 				std::size_t pos = move_to( static_cast<std::size_t>( index ) );
 				if( pos < std::size( m_locs ) ) {
-					return m_locs[pos].location->value( );
+					return m_locs[pos].location->value;
 				}
 				return { };
 			}

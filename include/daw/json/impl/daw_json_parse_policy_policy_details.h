@@ -13,6 +13,8 @@
 #include "daw_json_assert.h"
 
 #include <daw/daw_attributes.h>
+
+#include <cstddef>
 #include <type_traits>
 
 namespace daw::json {
@@ -27,6 +29,16 @@ namespace daw::json {
 				} else {
 					return position ? origin + ( position - origin ) : nullptr;
 				}
+			}
+
+			// A copy of parse_state at position, so that an error found there is
+			// reported where it is instead of where the parse_state starts
+			template<typename ParseState>
+			[[nodiscard]] constexpr ParseState
+			at_position( ParseState const &parse_state, char const *position ) {
+				auto result = parse_state;
+				result.first = input_pointer( parse_state.first, position );
+				return result;
 			}
 
 			enum class SkipBracketedType { Array, Class };
@@ -73,7 +85,7 @@ namespace daw::json {
 						return;
 					case '0':
 						if( parse_state.size( ) > 1 ) {
-							daw_json_ensure( is_number( *( parse_state.first + 1 ) ),
+							daw_json_ensure( not is_number( *( parse_state.first + 1 ) ),
 							                 ErrorReason::InvalidNumberStart,
 							                 parse_state );
 						}
@@ -154,6 +166,96 @@ namespace daw::json {
 					return true;
 				}
 				return false;
+			}
+
+			/// Check the literal or number that starts at first and return its
+			/// end.  The bracket skips use this for the scalars they pass over.
+			/// Numbers follow the JSON grammar, except that a leading '+' and
+			/// leading zeros are allowed.  Skipped values may never be parsed, the
+			/// number parsers check the spelling of the numbers they parse.
+			/// A token has to end at the end of the data, whitespace, a structural
+			/// character, a quote or, when CommentStart is not '\0', the start of a
+			/// comment
+			template<char CommentStart = '\0', typename ParseState>
+			[[nodiscard]] constexpr char const *
+			skip_scalar_token_checked( char const *first, char const *const last,
+			                           ParseState const &parse_state ) {
+				auto const literal =
+				  [&]( char const *word, std::ptrdiff_t size, ErrorReason reason ) {
+					  bool matches = last - first >= size;
+					  for( std::ptrdiff_t n = 1; matches and n < size; ++n ) {
+						  matches = first[n] == word[n];
+					  }
+					  daw_json_ensure( matches, reason, json_details::at_position( parse_state, first ) );
+					  first += size;
+				  };
+				auto const digits = [&] {
+					auto const start = first;
+					while( first < last and is_number( *first ) ) {
+						++first;
+					}
+					return first != start;
+				};
+
+				switch( *first ) {
+				case 't':
+					literal( "true", 4, ErrorReason::InvalidTrue );
+					break;
+				case 'f':
+					literal( "false", 5, ErrorReason::InvalidFalse );
+					break;
+				case 'n':
+					literal( "null", 4, ErrorReason::InvalidNull );
+					break;
+				default:
+					daw_json_ensure( *first == '-' or *first == '+' or
+					                   is_number( *first ),
+					                 ErrorReason::InvalidStartOfValue,
+					                 json_details::at_position( parse_state, first ) );
+					if( *first == '-' or *first == '+' ) {
+						++first;
+					}
+					daw_json_ensure(
+					  digits( ), ErrorReason::InvalidNumberStart, json_details::at_position( parse_state, first ) );
+					if( first < last and *first == '.' ) {
+						++first;
+						daw_json_ensure(
+						  digits( ), ErrorReason::InvalidNumber, json_details::at_position( parse_state, first ) );
+					}
+					if( first < last and ( *first == 'e' or *first == 'E' ) ) {
+						++first;
+						if( first < last and ( *first == '+' or *first == '-' ) ) {
+							++first;
+						}
+						daw_json_ensure(
+						  digits( ), ErrorReason::InvalidNumber, json_details::at_position( parse_state, first ) );
+					}
+					break;
+				}
+				if( first < last ) {
+					switch( *first ) {
+					case '{':
+					case '}':
+					case '[':
+					case ']':
+					case ',':
+					case ':':
+					case '"':
+						break;
+					default:
+						if constexpr( CommentStart != '\0' ) {
+							if( *first == CommentStart ) {
+								break;
+							}
+						}
+						daw_json_ensure(
+						  ( static_cast<unsigned>( static_cast<unsigned char>( *first ) ) -
+						    1U ) <= 0x1FU,
+						  ErrorReason::InvalidEndOfValue,
+						  json_details::at_position( parse_state, first ) );
+					}
+				}
+				return first;
 			}
 		} // namespace parse_policy_details
 	} // namespace DAW_JSON_VER

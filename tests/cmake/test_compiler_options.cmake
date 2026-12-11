@@ -202,7 +202,8 @@ elseif( ${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang" OR ${CMAKE_CXX_COMPILER_ID} ST
 	endif()
 elseif( ${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" )
 	if( DAW_JSON_COVERAGE )
-		add_compile_options( -fprofile-instr-generate -fcoverage-mapping )
+		add_compile_options( --coverage )
+		add_link_options( --coverage )
 	endif()
 	message( STATUS "g++ ${CMAKE_CXX_COMPILER_VERSION} detected" )
 	add_compile_options( --param max-gcse-memory=260000000
@@ -278,6 +279,9 @@ elseif( MSVC )
 	add_compile_options( "/bigobj" )
 	add_compile_options( "/wd4146" )
 	add_compile_options( "/w14296" )
+	add_compile_options( "/w14296" )
+	add_compile_options("/wd5240")
+	add_compile_options( "/Zc:preprocessor" )
 	# Ensure that string pooling is enabled. Otherwise it breaks constexpr string literals.
 	# This affects debug modes by default, but optionally Release
 	# https://developercommunity.visualstudio.com/t/codegen:-constexpr-pointer-to-trailing-z/900648

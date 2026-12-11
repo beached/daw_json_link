@@ -33,10 +33,7 @@ static_assert( DAW_NUM_RUNS > 0 );
 
 using namespace daw::json::options;
 
-template<ExecModeTypes ExecMode>
 void test( std::string_view json_sv1, bool do_asserts ) {
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
 	auto const sz = json_sv1.size( );
 	{
 		auto citm_result2 = daw::bench_n_test_mbs<DAW_NUM_RUNS>(
@@ -44,7 +41,7 @@ void test( std::string_view json_sv1, bool do_asserts ) {
 		  sz,
 		  []( auto f1 ) {
 			  return daw::json::from_json<daw::citm::citm_object_t>(
-			    f1, parse_flags<ExecMode> );
+			    f1, parse_flags<> );
 		  },
 		  json_sv1 );
 		daw::do_not_optimize( citm_result2 );
@@ -63,7 +60,7 @@ void test( std::string_view json_sv1, bool do_asserts ) {
 		  sz,
 		  []( auto f1 ) {
 			  return daw::json::from_json<daw::citm::citm_object_t>(
-			    f1, parse_flags<CheckedParseMode::no, ExecMode> );
+			    f1, parse_flags<CheckedParseMode::no> );
 		  },
 		  json_sv1 );
 		daw::do_not_optimize( citm_result2 );
@@ -103,12 +100,7 @@ int main( int argc, char **argv )
 	auto const sz = json_sv1.size( );
 	std::cout << "Processing: " << daw::utility::to_bytes_per_second( sz )
 	          << '\n';
-	test<ExecModeTypes::compile_time>( json_sv1, do_asserts );
-	test<ExecModeTypes::runtime>( json_sv1, do_asserts );
-	if constexpr( not std::is_same_v<daw::json::simd_exec_tag,
-	                                 daw::json::runtime_exec_tag> ) {
-		test<ExecModeTypes::simd>( json_sv1, do_asserts );
-	}
+	test( json_sv1, do_asserts );
 
 	std::cout
 	  << "to_json testing\n*********************************************\n";

@@ -241,7 +241,7 @@ int main( int argc, char **argv )
 	auto const sz = json_data.size( );
 	std::cout << "Processing: " << daw::json::benchmark::to_min_SI_unit_full( sz )
 	          << "B\n";
-	test<ExecModeTypes::compile_time>( json_data, do_asserts );
+	test<ExecModeTypes::default_mode>( json_data, do_asserts );
 
 	// ******************************
 	// Test serialization

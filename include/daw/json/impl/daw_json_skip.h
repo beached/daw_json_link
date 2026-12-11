@@ -130,9 +130,8 @@ namespace daw::json {
 					                 parse_state );
 					parse_state.remove_prefix( 3 );
 				}
-				daw_json_assert_weak( parse_state.has_more( ),
-				                      ErrorReason::UnexpectedEndOfData,
-				                      parse_state );
+				// The data may end after a null, e.g. a root value or one bounded
+				// to its own bytes
 				parse_state.trim_left( );
 				daw_json_assert_weak( not parse_state.has_more( ) or
 				                        parse_state.is_at_token_after_value( ),
@@ -163,7 +162,8 @@ namespace daw::json {
 			}
 			/***
 			 * Skip a number and store the position of it's components in the returned
-			 * ParseState
+			 * ParseState.  This only finds the extent of the number; rules such as
+			 * no leading '+' or zeros are checked by the number parsers
 			 */
 			template<typename ParseState>
 			[[nodiscard]] static constexpr ParseState
@@ -173,34 +173,28 @@ namespace daw::json {
 				                      parse_state );
 
 				auto result = parse_state;
-				daw::not_null<char const *> first = parse_state.first;
-				daw::not_null<char const *> const last = parse_state.last;
-				if constexpr( ParseState::allow_leading_zero_plus ) {
-					if( *first == '-' ) {
-						++first;
-					}
-				} else {
-					switch( *first ) {
-					case '-':
-						++first;
-						break;
-					case '+':
-						daw_json_error(
-						  true, ErrorReason::InvalidNumberStart, parse_state );
-					case '0':
-						if( last - first > 1 ) {
-							daw_json_ensure(
-							  not parse_policy_details::is_number( *std::next( first ) ),
-							  ErrorReason::InvalidNumberStart,
-							  parse_state );
-						}
-						break;
-					}
+				daw_json_dbg_ensure( parse_state.first != nullptr,
+				                     ErrorReason::UnexpectedEndOfData );
+				auto first =
+				  daw::not_null<char const *>( daw::never_null, parse_state.first );
+				daw_json_dbg_ensure( parse_state.last != nullptr,
+				                     ErrorReason::UnexpectedEndOfData );
+				auto const last =
+				  daw::not_null<char const *>( daw::never_null, parse_state.last );
+				if( daw::nsc_or( *first == '-', *first == '+' ) ) {
+					++first;
 				}
 
+				// A number has digits after its sign
+				daw_json_assert_weak( first < last and
+				                        parse_policy_details::is_number( *first ),
+				                      ErrorReason::InvalidNumber,
+				                      parse_state );
 				if( DAW_LIKELY( first < last ) ) {
 					DAW_LIKELY_BRANCH
-					first = skip_digits<ParseState::is_unchecked_input>( first, last );
+					first =
+					  skip_digits<( ParseState::is_zero_terminated_string or
+					                ParseState::is_unchecked_input )>( first, last );
 				}
 
 				char const *decimal = nullptr;
@@ -210,6 +204,11 @@ namespace daw::json {
 				    ( *first == '.' ) ) {
 					decimal = first;
 					++first;
+					// and after its decimal point
+					daw_json_assert_weak( first < last and
+					                        parse_policy_details::is_number( *first ),
+					                      ErrorReason::InvalidNumber,
+					                      parse_state );
 					if( DAW_LIKELY( first < last ) ) {
 						DAW_LIKELY_BRANCH
 						first =
@@ -242,7 +241,13 @@ namespace daw::json {
 						++first;
 					}
 					daw_json_assert_weak( first < last and parse_digit( *first ) < 10U,
-					                      ErrorReason::InvalidNumber );
+					                      ErrorReason::InvalidNumber,
+					                      [&] {
+						                      auto r = parse_state;
+						                      r.first =
+						                        input_pointer( r.first, first.get( ) );
+						                      return r;
+					                      }( ) );
 
 					if( DAW_LIKELY( first < last ) ) {
 						DAW_LIKELY_BRANCH
@@ -288,6 +293,7 @@ namespace daw::json {
 				case 'n':
 					return skip_null( parse_state );
 				case '-':
+				case '+':
 				case '0':
 				case '1':
 				case '2':
@@ -374,9 +380,16 @@ namespace daw::json {
 					return skip_true( parse_state );
 				case 'f':
 					return skip_false( parse_state );
-				case 'n':
-					return skip_null( parse_state );
+				case 'n': {
+					// skip_null returns an empty range to mean null.  A literal is
+					// passed on as its text, so return the range of "null"
+					auto result = parse_state;
+					(void)skip_null( parse_state );
+					result.last = result.first + 4;
+					return result;
+				}
 				case '-':
+				case '+':
 				case '0':
 				case '1':
 				case '2':
@@ -386,8 +399,26 @@ namespace daw::json {
 				case '6':
 				case '7':
 				case '8':
-				case '9':
-					return skip_number( parse_state );
+				case '9': {
+					// skip_number only finds the end of the number.  A literal is not
+					// parsed as a number afterwards, so check its spelling here: no
+					// leading '+' and no leading zero before another digit
+					auto const number_first = parse_state.first;
+					auto result = skip_number( parse_state );
+					if constexpr( not ParseState::is_unchecked_input ) {
+						char const *digit = number_first;
+						if( *digit == '-' ) {
+							++digit;
+						}
+						daw_json_ensure(
+						  digit < result.last and parse_policy_details::is_number( *digit ) and
+						    not( *digit == '0' and digit + 1 < result.last and
+						         parse_policy_details::is_number( digit[1] ) ),
+						  ErrorReason::InvalidNumber,
+						  at_position( result, digit ) );
+					}
+					return result;
+				}
 				case '\0':
 					daw_json_error( true, ErrorReason::InvalidStartOfValue, parse_state );
 				}

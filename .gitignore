@@ -137,3 +137,4 @@ _ReSharper*/
 _TeamCity*
 _UpgradeReport_Files/
 ~$*
+*.profraw

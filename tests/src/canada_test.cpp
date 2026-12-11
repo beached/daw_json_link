@@ -49,32 +49,24 @@ DAW_CONSTEXPR bool operator==( T const &lhs, T const &rhs ) {
 	return true;
 }
 
-template<daw::json::options::ExecModeTypes ExecMode =
-           daw::json::options::ExecModeTypes::compile_time>
 auto get_canada_check( std::string_view f1 ) {
 	/*return daw::json::from_json<daw::geojson::Polygon>(
-	  f1, "features[0].geometry", daw::json::options::parse_flags<ExecMode> );
+	  f1, "features[0].geometry", daw::json::options::parse_flags<> );
 	  */
 	return daw::json::from_json<daw::geojson::FeatureCollection>(
-	  f1, daw::json::options::parse_flags<ExecMode> );
+	  f1, daw::json::options::parse_flags<> );
 }
 
-template<daw::json::options::ExecModeTypes ExecMode>
 auto get_canada_nocheck( std::string_view f1 ) {
 	/*return daw::json::from_json<daw::geojson::Polygon>(
 	  f1, "features[0].geometry",
-	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no,
-	  ExecMode> );
+	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no> );
 	  */
 	return daw::json::from_json<daw::geojson::FeatureCollection>(
 	  f1,
-	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no,
-	                                  ExecMode> );
+	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no> );
 }
-template<daw::json::options::ExecModeTypes ExecMode>
 void test( std::string_view json_sv1, bool do_asserts ) {
-	std::cout << "Using " << to_string( ExecMode )
-	          << " exec model\n*********************************************\n";
 	auto const sz = json_sv1.size( );
 	//**************************
 
@@ -84,7 +76,7 @@ void test( std::string_view json_sv1, bool do_asserts ) {
 	  "canada bench(checked)",
 	  sz,
 	  [&]( auto f1 ) {
-		  canada_result = get_canada_check<ExecMode>( f1 );
+		  canada_result = get_canada_check( f1 );
 		  daw::do_not_optimize( canada_result );
 	  },
 	  json_sv1 );
@@ -99,7 +91,7 @@ void test( std::string_view json_sv1, bool do_asserts ) {
 	  "canada bench(unchecked)",
 	  sz,
 	  [&]( auto f1 ) {
-		  canada_result = get_canada_nocheck<ExecMode>( f1 );
+		  canada_result = get_canada_nocheck( f1 );
 		  daw::do_not_optimize( canada_result );
 	  },
 	  json_sv1 );
@@ -135,13 +127,7 @@ int main( int argc, char **argv )
 	std::cout << "Processing: " << daw::utility::to_bytes_per_second( sz )
 	          << '\n';
 
-	test<daw::json::options::ExecModeTypes::compile_time>( json_data1,
-	                                                       do_asserts );
-	test<daw::json::options::ExecModeTypes::runtime>( json_data1, do_asserts );
-	if constexpr( not std::is_same_v<daw::json::simd_exec_tag,
-	                                 daw::json::runtime_exec_tag> ) {
-		test<daw::json::options::ExecModeTypes::simd>( json_data1, do_asserts );
-	}
+	test( json_data1, do_asserts );
 
 	std::cout
 	  << "to_json testing\n*********************************************\n";

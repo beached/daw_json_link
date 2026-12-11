@@ -117,7 +117,7 @@ namespace daw::json {
 				static constexpr json_options_t default_option_flag =
 				  ( set_bits_for<JsonOptions>(
 				      default_json_option_value<JsonOptions> ) |
-				    ... | 0 );
+					  ... | 0 );
 				/***
 				 * Create the parser options flag for BasicParseOption
 				 * @tparam Options Option types that satisfy the `is_option_flag`
@@ -194,9 +194,9 @@ namespace daw::json {
 				               "Only registered option types are allowed" );
 				using mask =
 				  daw::constant<( 1U << (JsonOptionList<OptionList...>::
-				                           template option_bits_start<Option> +
-				                         json_option_bits_width<Option>)) -
-				                1U>;
+					                         template option_bits_start<Option> +
+					                       json_option_bits_width<Option>)) -
+					              1U>;
 				value &= mask::value;
 				value >>=
 				  JsonOptionList<OptionList...>::template option_bits_start<Option>;
@@ -217,7 +217,7 @@ namespace daw::json {
 				static constexpr json_options_t value =
 				  ( OptionList<Options...>::template set_bits_for<Options>(
 				      default_json_option_value<Options> ) |
-				    ... );
+					  ... );
 			};
 
 			/***

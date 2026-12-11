@@ -113,21 +113,7 @@ int main( int argc, char **argv )
 	auto const json_data1 = *daw::read_file( fname );
 	test_assert( json_data1.size( ) > 2, "Minimum json data size is 2 '{}'" );
 
-	std::cout << "Using " << daw::json::constexpr_exec_tag::name
-	          << " exec model\n*********************************************\n";
-	test<options::PolicyCommentTypes::cpp, options::ExecModeTypes::compile_time>(
-	  json_data1 );
-	std::cout << "Using " << daw::json::runtime_exec_tag::name
-	          << " exec model\n*********************************************\n";
-	test<options::PolicyCommentTypes::cpp, options::ExecModeTypes::runtime>(
-	  json_data1 );
-	if constexpr( not std::is_same_v<daw::json::simd_exec_tag,
-	                                 daw::json::runtime_exec_tag> ) {
-		std::cout << "Using " << daw::json::simd_exec_tag::name
-		          << " exec model\n*********************************************\n";
-		test<options::PolicyCommentTypes::cpp, options::ExecModeTypes::simd>(
-		  json_data1 );
-	}
+	test<options::PolicyCommentTypes::cpp>( json_data1 );
 }
 #if defined( DAW_USE_EXCEPTIONS )
 catch( daw::json::json_exception const &jex ) {

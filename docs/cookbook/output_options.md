@@ -91,7 +91,7 @@ Allow for a JSON document that is ASCII only and each byte has a value <= 0x7F
 ### Values
 
 * `None` - Do not restrict to 7bit ASCII
-* `OnlyAllow7bitStrings` - Restrict all string member values and all member names to 7bits, escaping all values >= 0x7F.
+* `OnlyAllow7bitStrings` - Restrict all string values to 7bits. It is an error to serialize a string that has a byte > 0x7F. To escape them instead, use the `EightBitModes::DisallowHigh` option on the `json_string` mapping.
 * `ErrorInvalidUTF8` - Throw an error when invalid UTF8 is encountered
 
 ### Default
