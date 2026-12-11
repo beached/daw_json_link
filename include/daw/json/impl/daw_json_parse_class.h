@@ -568,7 +568,7 @@ namespace daw::json {
 						parse_state.remove_prefix( );
 						parse_state.trim_left( );
 					} else {
-						(void)parse_state.skip_array( );
+						skip_rest_of_array<true>( parse_state );
 					}
 					parse_state.set_class_position( old_class_pos );
 					return result;

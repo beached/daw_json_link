@@ -18,7 +18,9 @@
 #include <daw/daw_ensure.h>
 
 #include <iostream>
+#include <map>
 #include <string>
+#include <tuple>
 #include <variant>
 #include <vector>
 
@@ -31,6 +33,12 @@ namespace {
 		value_t v;
 		std::vector<int> list;
 	};
+
+	struct Containers {
+		std::map<std::string, int> m;
+		std::tuple<int, bool, std::string> t;
+		std::vector<std::tuple<int, int>> pairs;
+	};
 } // namespace
 
 namespace daw::json {
@@ -41,6 +49,17 @@ namespace daw::json {
 		static constexpr char list[] = "list";
 		using type = json_member_list<json_number<ab, int>, json_variant<v, value_t>,
 		                              json_array<list, int>>;
+	};
+
+	template<>
+	struct json_data_contract<Containers> {
+		static constexpr char m[] = "m";
+		static constexpr char t[] = "t";
+		static constexpr char pairs[] = "pairs";
+		using type = json_member_list<
+		  json_key_value<m, std::map<std::string, int>, int>,
+		  json_tuple<t, std::tuple<int, bool, std::string>>,
+		  json_array<pairs, std::tuple<int, int>>>;
 	};
 } // namespace daw::json
 
@@ -211,6 +230,60 @@ namespace {
 		} catch( json_exception const & ) { threw = true; }
 		daw_ensure( threw );
 	}
+
+	std::string containers_text( Containers const &c ) {
+		std::string result = "{";
+		for( auto const &[k, v] : c.m ) {
+			result += k + ':' + std::to_string( v ) + ',';
+		}
+		result += "} [" + std::to_string( std::get<0>( c.t ) ) + ',' +
+		          ( std::get<1>( c.t ) ? "true" : "false" ) + ',' +
+		          std::get<2>( c.t ) + "] [";
+		for( auto const &p : c.pairs ) {
+			result += std::to_string( std::get<0>( p ) ) + '/' +
+			          std::to_string( std::get<1>( p ) ) + ',';
+		}
+		return result + ']';
+	}
+
+	/// Maps and tuples with several entries, empty, and with trailing commas,
+	/// as from_json gives
+	void maps_and_tuples( ) {
+		for( std::string const doc :
+		     { R"({"m":{"x":1,"y":2,"z":3},"t":[4,true,"s"],"pairs":[[1,2],[3,4]]})",
+		       R"({"m":{"x":1,"y":2,},"t":[4,false,"s",],"pairs":[[1,2,],]})",
+		       R"({"m":{},"t":[4,true,""],"pairs":[]})",
+		       R"({"pairs":[[5,6]],"t":[ 4 , true , "s" ],"m":{ "x" : 1 }})",
+		       // Extra tuple elements are ignored, as unmapped members are
+		       R"({"m":{},"t":[4,true,"s",[1,{}]],"pairs":[[1,2,[3]],[5,6]]})" } ) {
+			auto const expected = containers_text( from_json<Containers>( doc ) );
+			auto const simd =
+			  containers_text( experimental::from_json_simd<Containers>( doc ) );
+			if( simd != expected ) {
+				std::cerr << "from_json_simd differs for " << doc
+				          << "\n  from_json:      " << expected
+				          << "\n  from_json_simd: " << simd << '\n';
+			}
+			daw_ensure( simd == expected );
+		}
+		daw_ensure(
+		  containers_text( experimental::from_json_simd<Containers>(
+		    std::string( R"({"m":{"x":1,"y":2},"t":[4,true,"s"],"pairs":[[1,2]]})" ) ) ) ==
+		  "{x:1,y:2,} [4,true,s] [1/2,]" );
+		for( std::string const doc :
+		     { R"({"m":{"x":1 "y":2},"t":[4,true,"s"],"pairs":[]})",
+		       R"({"m":{},"t":[4,true],"pairs":[]})",
+		       R"({"m":{},"t":[4 true,"s"],"pairs":[]})" } ) {
+			bool threw = false;
+			try {
+				(void)experimental::from_json_simd<Containers>( doc );
+			} catch( json_exception const & ) { threw = true; }
+			if( not threw ) {
+				std::cerr << "from_json_simd accepted " << doc << '\n';
+			}
+			daw_ensure( threw );
+		}
+	}
 } // namespace
 
 int main( ) try {
@@ -219,6 +292,7 @@ int main( ) try {
 	unmapped_and_empty( );
 	malformed( );
 	skipped_structure( );
+	maps_and_tuples( );
 	end_of_data( );
 } catch( daw::json::json_exception const &jex ) {
 	std::cerr << "Exception thrown by parser: " << jex.reason( ) << '\n';

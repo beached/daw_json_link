@@ -20,6 +20,8 @@
 #include <daw/daw_ensure.h>
 
 #include <chrono>
+#include <tuple>
+#include <vector>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -82,6 +84,12 @@ namespace {
 		}
 	};
 
+	/// Mapped from the elements of a JSON array
+	struct Ordered {
+		int a;
+		int b;
+	};
+
 	using timepoint_t = std::chrono::time_point<std::chrono::system_clock,
 	                                            std::chrono::milliseconds>;
 } // namespace
@@ -124,6 +132,11 @@ namespace daw::json {
 		  json_number<type_name, int>,
 		  json_tagged_variant<v, value_t, json_number<type_name, int>,
 			                    MemberSwitcher>>;
+	};
+
+	template<>
+	struct json_data_contract<Ordered> {
+		using type = json_tuple_member_list<int, int>;
 	};
 } // namespace daw::json
 
@@ -293,6 +306,41 @@ namespace {
 		expect( to_json<sci3>( 1.5e-7 ), "1.500e-7", "1.5e-7" );
 	}
 
+	/// Elements past the mapped ones are skipped one at a time, so one that
+	/// is an array does not take the next value with it
+	void extra_array_elements( ) {
+		using pair_t = std::tuple<int, int>;
+		for( std::string const extra :
+		     { "", ",3", ",[3,{}]", R"(,{"x":[1]},[[]])", ",", ",[3]," } ) {
+			auto const doc = "[[1,2" + extra + "],[7,8]]";
+			auto const tuples = from_json<std::vector<pair_t>>( doc );
+			daw_ensure( tuples.size( ) == 2 and std::get<1>( tuples[1] ) == 8 );
+			auto const unchecked = from_json<std::vector<pair_t>>(
+			  doc, options::parse_flags<options::CheckedParseMode::no> );
+			daw_ensure( unchecked.size( ) == 2 and
+			            std::get<1>( unchecked[1] ) == 8 );
+			auto const ordered = from_json<std::vector<Ordered>>( doc );
+			daw_ensure( ordered.size( ) == 2 and ordered[1].b == 8 );
+		}
+#if defined( DAW_USE_EXCEPTIONS )
+		for( std::string const doc :
+		     { "[[1,2,[3]", "[[1,2,,]]", "[[1,2,,3]]", "[[1,2 3]]" } ) {
+			auto const rejects = [&]( auto parse ) {
+				try {
+					parse( );
+				} catch( json_exception const & ) { return true; }
+				return false;
+			};
+			daw_ensure( rejects( [&] {
+				(void)from_json<std::vector<pair_t>>( doc );
+			} ) );
+			daw_ensure( rejects( [&] {
+				(void)from_json<std::vector<Ordered>>( doc );
+			} ) );
+		}
+#endif
+	}
+
 	void schema_tag_member( ) {
 		// The tag is a member too, so it is listed once
 		auto const schema = to_json_schema<TagIsMember>( "id", "t" );
@@ -320,6 +368,7 @@ int main( )
 	type_names( );
 	scientific_precision( );
 	schema_tag_member( );
+	extra_array_elements( );
 }
 #if defined( DAW_USE_EXCEPTIONS )
 catch( daw::json::json_exception const &jex ) {

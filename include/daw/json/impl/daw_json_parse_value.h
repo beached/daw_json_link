@@ -1234,8 +1234,33 @@ namespace daw::json {
 				  index, parse_state );
 			}
 
+			/// Skip the elements left in an array whose leading elements were
+			/// read, and its closing ]. Each is skipped as a value: skip_array
+			/// would take an array as the first of them for the opening bracket.
+			/// AtSeparator is true when parse_state is at the comma or ] after the
+			/// last element read, and false when it is past that comma
+			template<bool AtSeparator, typename ParseState>
+			constexpr void skip_rest_of_array( ParseState &parse_state ) {
+				parse_state.trim_left_checked( );
+				if constexpr( AtSeparator ) {
+					if( parse_state.has_more( ) and parse_state.front( ) == ',' ) {
+						parse_state.remove_prefix( );
+						parse_state.trim_left_checked( );
+					}
+				}
+				while( parse_state.has_more( ) and parse_state.front( ) != ']' ) {
+					(void)skip_value( parse_state );
+					parse_state.move_next_member_or_end( );
+				}
+				daw_json_assert_weak( parse_state.has_more( ),
+				                      ErrorReason::UnexpectedEndOfData,
+				                      parse_state );
+				parse_state.remove_prefix( );
+				parse_state.trim_left_checked( );
+			}
+
 			template<bool AllMembersMustExist, typename ParseState,
-			         typename OldClassPos>
+			         typename OldClassPos, bool AtSeparator = true>
 			DAW_ATTRIB_INLINE constexpr void ordered_class_cleanup(
 			  ParseState &parse_state,
 			  OldClassPos const
@@ -1248,7 +1273,7 @@ namespace daw::json {
 					parse_state.remove_prefix( );
 					parse_state.trim_left_checked( );
 				} else {
-					(void)parse_state.skip_array( );
+					skip_rest_of_array<AtSeparator>( parse_state );
 				}
 				parse_state.set_class_position( old_class_pos );
 			}
@@ -1470,10 +1495,11 @@ namespace daw::json {
 				std::size_t class_idx = 0;
 				if constexpr( is_pinned_type_v<json_result_t<JsonMember>> ) {
 					auto const run_after_parse = daw::on_exit_success( [&] {
+						// Each element moves past its comma
 						ordered_class_cleanup<
 						  all_json_members_must_exist_v<JsonMember, ParseState>,
 						  ParseState,
-						  decltype( old_class_pos )>( parse_state, old_class_pos );
+						  decltype( old_class_pos ), false>( parse_state, old_class_pos );
 					} );
 					(void)run_after_parse;
 					if constexpr( should_construct_explicitly_v<Constructor,
@@ -1509,7 +1535,8 @@ namespace daw::json {
 						parse_state.remove_prefix( );
 						parse_state.trim_left( );
 					} else {
-						(void)parse_state.skip_array( );
+						// Each element moved past its comma
+						skip_rest_of_array<false>( parse_state );
 					}
 					parse_state.set_class_position( old_class_pos );
 					return result;

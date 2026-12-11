@@ -26,15 +26,15 @@
 
 namespace {
 	using namespace daw::json;
-	using T = JsonBaseParseTypes;
+	using base_t = JsonBaseParseTypes;
 
 	// Numbers start with each digit and '-', so each is a separate case
 	constexpr std::string_view array_doc =
 	  R"([-1,0,1,2,3,4,5,6,7,8,9,true,false,null,"s",[],{}])";
-	constexpr T array_types[] = {
-	  T::Number, T::Number, T::Number, T::Number, T::Number, T::Number,
-	  T::Number, T::Number, T::Number, T::Number, T::Number, T::Bool,
-	  T::Bool,   T::Null,   T::String, T::Array,  T::Class };
+	constexpr base_t array_types[] = {
+	  base_t::Number, base_t::Number, base_t::Number, base_t::Number, base_t::Number, base_t::Number,
+	  base_t::Number, base_t::Number, base_t::Number, base_t::Number, base_t::Number, base_t::Bool,
+	  base_t::Bool,   base_t::Null,   base_t::String, base_t::Array,  base_t::Class };
 
 	constexpr std::string_view class_doc =
 	  R"({"n":-1,"z":0,"seven":7,"eight":8,"nine":9,"t":true,"f":false,)"
@@ -43,7 +43,7 @@ namespace {
 
 	void types_and_iteration( ) {
 		auto const arr = json_value( array_doc );
-		daw_ensure( arr.type( ) == T::Array );
+		daw_ensure( arr.type( ) == base_t::Array );
 		std::size_t n = 0;
 		for( auto it = arr.begin( ); it != arr.end( ); ++it, ++n ) {
 			daw_ensure( n < std::size( array_types ) );
@@ -63,7 +63,7 @@ namespace {
 		daw_ensure( arr.end( ) == arr.end( ) );
 
 		auto const cls = json_value( class_doc );
-		daw_ensure( cls.type( ) == T::Class );
+		daw_ensure( cls.type( ) == base_t::Class );
 		std::vector<std::string> names;
 		for( auto const member : cls ) {
 			daw_ensure( member.name );
@@ -71,21 +71,21 @@ namespace {
 		}
 		daw_ensure( names.size( ) == 13 and names.front( ) == "n" and
 		            names.back( ) == "plain" );
-		auto const expect_type = [&]( std::string_view name, T type ) {
+		auto const expect_type = [&]( std::string_view name, base_t type ) {
 			daw_ensure( cls.find_class_member( name ).type( ) == type );
 		};
-		expect_type( "n", T::Number );
-		expect_type( "seven", T::Number );
-		expect_type( "eight", T::Number );
-		expect_type( "nine", T::Number );
-		expect_type( "f", T::Bool );
-		expect_type( "nl", T::Null );
-		expect_type( "o", T::Class );
+		expect_type( "n", base_t::Number );
+		expect_type( "seven", base_t::Number );
+		expect_type( "eight", base_t::Number );
+		expect_type( "nine", base_t::Number );
+		expect_type( "f", base_t::Bool );
+		expect_type( "nl", base_t::Null );
+		expect_type( "o", base_t::Class );
 		// Not found, and not a class to look in
-		daw_ensure( cls.find_class_member( "missing" ).type( ) == T::None );
-		daw_ensure( arr.find_class_member( "n" ).type( ) == T::None );
+		daw_ensure( cls.find_class_member( "missing" ).type( ) == base_t::None );
+		daw_ensure( arr.find_class_member( "n" ).type( ) == base_t::None );
 		daw_ensure( cls.find_class_member( "s" ).find_class_member( "x" ).type( ) ==
-		            T::None );
+		            base_t::None );
 	}
 
 	void member_paths( ) {
@@ -211,7 +211,7 @@ namespace {
 		auto arr = json_value_state( array_doc );
 		daw_ensure( arr.size( ) == std::size( array_types ) );
 		daw_ensure( arr.name_of( 0 ) == std::optional<std::string_view>( "" ) );
-		daw_ensure( arr[14].type( ) == T::String );
+		daw_ensure( arr[14].type( ) == base_t::String );
 
 		// After reset to a value that is neither, there is nothing to count
 		for( auto doc : { "1", "true", "\"s\"", "null" } ) {

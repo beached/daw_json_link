@@ -313,6 +313,15 @@ int main( )
 	test_nested<options::CheckedParseMode::no>( );
 	test_nested<options::ZeroTerminatedString::yes>( );
 	test_nested<options::CheckedParseMode::no, options::ZeroTerminatedString::yes>( );
+	// The scalar skips, which the SIMD skips replace at runtime by default
+	test_nested<options::ExecModeTypes::compile_time>( );
+	test_nested<options::ExecModeTypes::compile_time,
+	            options::CheckedParseMode::no>( );
+	test_nested<options::ExecModeTypes::compile_time,
+	            options::ZeroTerminatedString::yes>( );
+	test_nested<options::ExecModeTypes::compile_time,
+	            options::CheckedParseMode::no,
+	            options::ZeroTerminatedString::yes>( );
 #if defined( DAW_USE_EXCEPTIONS )
 	test_end_of_data( );
 	test_null_literal( );
