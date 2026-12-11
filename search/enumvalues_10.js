@@ -1,7 +1,7 @@
 var searchData=
 [
-  ['validate_0',['Validate',['../namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__type__options_8h_03_1_1options.html#abc1fc0e947d924353843968fe33705d8aad3d06d03d94223fa652babc913de686',1,'daw::json::anonymous_namespace{daw_json_type_options.h}::options']]],
-  ['variant_1',['Variant',['../namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__enums_8h_03.html#a7450e9320c653f81c31714a390d56674a492f18b60811bf85ce118c0c6a1a5c4a',1,'daw::json::anonymous_namespace{daw_json_enums.h}']]],
-  ['variantintrusive_2',['VariantIntrusive',['../namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__enums_8h_03.html#a7450e9320c653f81c31714a390d56674a504d4f72b22fad7a24ee08cfdf1db9f2',1,'daw::json::anonymous_namespace{daw_json_enums.h}']]],
-  ['varianttagged_3',['VariantTagged',['../namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__enums_8h_03.html#a7450e9320c653f81c31714a390d56674af8ec5b3ca7f383932bb2c0ef894a9734',1,'daw::json::anonymous_namespace{daw_json_enums.h}']]]
+  ['tab_0',['Tab',['../namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__serialize__options_8h_03_1_1options_1_1serialize__options.html#a6524859eba3fea6a480f2d27a850c752a5c6ba25104401c9ee0650230fc6ba413',1,'daw::json::anonymous_namespace{daw_json_serialize_options.h}::options::serialize_options']]],
+  ['tagmembernotfound_1',['TagMemberNotFound',['../namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__exception_8h_03.html#a99bc5c945713ff4e93fc5d90c51004c8a516518b3891ec0e2a7549b22b4d9e2c0',1,'daw::json::anonymous_namespace{daw_json_exception.h}']]],
+  ['trailingcomma_2',['TrailingComma',['../namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__exception_8h_03.html#a99bc5c945713ff4e93fc5d90c51004c8a7fd992abc08b612d0a726c6738e4ea4e',1,'daw::json::anonymous_namespace{daw_json_exception.h}']]],
+  ['tuple_3',['Tuple',['../namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__enums_8h_03.html#a7450e9320c653f81c31714a390d56674aafcbeb58fca053cad573bd9efda1dc5b',1,'daw::json::anonymous_namespace{daw_json_enums.h}']]]
 ];

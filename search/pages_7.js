@@ -1,12 +1,8 @@
 var searchData=
 [
-  ['json_0',['Inserting and Extracting Raw JSON',['../md_docs_2cookbook_2inserting__extracting__raw__json.html',1,'']]],
-  ['json_20lines_20support_1',['JSON Lines Support',['../md_docs_2cookbook_2json__lines.html',1,'']]],
-  ['json_20link_2',['DAW JSON Link',['../index.html',1,'']]],
-  ['json_20schema_3',['Exporting JSON Schema',['../md_docs_2cookbook_2json__schema.html',1,'']]],
-  ['json_20value_4',['Json Value',['../md_docs_2cookbook_2json__value.html',1,'']]],
-  ['json_20writer_5',['Incremental JSON Writer',['../md_docs_2cookbook_2json__writer.html',1,'']]],
-  ['json_5fapply_20tt_6',['&lt;tt&gt;json_apply&lt;/tt&gt;',['../md_docs_2cookbook_2json__apply.html',1,'']]],
-  ['json_5fnullable_20types_7',['json_nullable types',['../md_docs_2cookbook_2json__nullable.html',1,'']]],
-  ['json_5ftype_5falias_8',['json_type_alias',['../md_docs_2cookbook_2aliases.html',1,'']]]
+  ['_5fno_5fname_0',['Unnamed mappings end in &lt;span class=&quot;tt&quot;&gt;_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md106',1,'']]],
+  ['_5fno_5fname_20variants_1',['Understanding _null and _no_name Variants',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md104',1,'']]],
+  ['_5fnull_2',['Nullable mappings end in &lt;span class=&quot;tt&quot;&gt;_null&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md105',1,'']]],
+  ['_5fnull_20and_20_5fno_5fname_20variants_3',['Understanding _null and _no_name Variants',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md104',1,'']]],
+  ['_5fnull_5fno_5fname_4',['Unnamed nullable mappings &lt;span class=&quot;tt&quot;&gt;_null_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md107',1,'']]]
 ];

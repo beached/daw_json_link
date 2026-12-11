@@ -1,5 +1,5 @@
 var searchData=
 [
-  ['generation_0',['Automated Code Generation',['../md_docs_2cookbook_2automated__code__generation.html',1,'']]],
-  ['graphs_1',['Graphs',['../md_docs_2cookbook_2graphs.html',1,'']]]
+  ['70ghz_0',['Linux 5.3.0-29 32GB Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md225',1,'']]],
+  ['7500u_20cpu_202_2070ghz_1',['Linux 5.3.0-29 32GB Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md225',1,'']]]
 ];

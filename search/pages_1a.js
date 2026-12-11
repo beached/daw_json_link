@@ -1,0 +1,26 @@
+var searchData=
+[
+  ['tag_20for_20tagged_5fvariant_0',['Submember as tag for tagged_variant',['../md_docs_2cookbook_2variant.html#autotoc_md223',1,'']]],
+  ['tagged_20variants_1',['Tagged Variants',['../md_docs_2cookbook_2variant.html#autotoc_md222',1,'']]],
+  ['tagged_5fvariant_2',['Submember as tag for tagged_variant',['../md_docs_2cookbook_2variant.html#autotoc_md223',1,'']]],
+  ['template_20parameters_3',['Mapping Template Parameters',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md102',1,'']]],
+  ['tests_4',['Custom null tests',['../md_docs_2cookbook_2json__nullable.html#autotoc_md60',1,'']]],
+  ['text_5',['Storing raw JSON text',['../md_docs_2cookbook_2inserting__extracting__raw__json.html#autotoc_md43',1,'']]],
+  ['the_20classes_20default_6',['Specifying the classes default',['../md_docs_2cookbook_2class.html#autotoc_md21',1,'']]],
+  ['this_20is_20currently_20out_20of_20date_7',['This is currently out of date',['../md_docs_2cookbook_2automated__code__generation.html#autotoc_md12',1,'']]],
+  ['time_20encoding_8',['Unix time encoding',['../md_docs_2cookbook_2dates.html#autotoc_md34',1,'']]],
+  ['times_9',['Dates and Times',['../md_docs_2cookbook_2dates.html',1,'']]],
+  ['timestamps_10',['ISO 8601 Timestamps',['../md_docs_2cookbook_2dates.html#autotoc_md32',1,'']]],
+  ['tm_20i5_205350u_20cpu_201_2080ghz_11',['2017 Macbook Air. 8GB Ram Intel(R) Core(TM) i5-5350U CPU @ 1.80GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md224',1,'']]],
+  ['tm_20i7_207500u_20cpu_202_2070ghz_12',['Linux 5.3.0-29 32GB Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md225',1,'']]],
+  ['to_20json_20lines_13',['Serializing to JSON Lines',['../md_docs_2cookbook_2json__lines.html#autotoc_md58',1,'']]],
+  ['to_5fjson_5farray_14',['Serializing C arrays and strings with to_json_array',['../md_docs_2cookbook_2array.html#autotoc_md10',1,'']]],
+  ['trusted_20already_20escaped_20strings_15',['Trusted, already-escaped strings',['../md_docs_2cookbook_2strings.html#autotoc_md207',1,'']]],
+  ['type_16',['Writing Values with an Explicit JSON Type',['../md_docs_2cookbook_2json__writer.html#autotoc_md68',1,'']]],
+  ['type_20parsing_17',['Specific numeric type parsing',['../md_docs_2cookbook_2numbers.html#autotoc_md149',1,'']]],
+  ['types_18',['Types',['../md_docs_2cookbook_2mapping__overview.html',1,'Mapping Types'],['../md_docs_2cookbook_2variant.html',1,'Variant Types']]],
+  ['types_19',['types',['../md_docs_2cookbook_2json__nullable.html',1,'json_nullable types'],['../md_docs_2cookbook_2json__apply.html#autotoc_md50',1,'Parameter types']]],
+  ['types_20and_20delayed_20parsing_20',['Unknown Types and Delayed Parsing',['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html',1,'']]],
+  ['types_20and_20output_21',['Custom Types and Output',['../md_docs_2cookbook_2custom__types.html',1,'']]],
+  ['typical_20uses_22',['Typical uses',['../md_docs_2cookbook_2json__apply.html#autotoc_md55',1,'']]]
+];

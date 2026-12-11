@@ -1,6 +1,7 @@
 var searchData=
 [
-  ['raw_20json_0',['Inserting and Extracting Raw JSON',['../md_docs_2cookbook_2inserting__extracting__raw__json.html',1,'']]],
-  ['readable_20values_1',['Readable Values',['../md_docs_2cookbook_2nullable__value__concept.html',1,'']]],
-  ['reflection_20and_20reflection_20like_20mappings_2',['Reflection and reflection-like mappings',['../md_docs_2cookbook_2reflection.html',1,'']]]
+  ['generation_0',['Automated Code Generation',['../md_docs_2cookbook_2automated__code__generation.html',1,'']]],
+  ['global_20parser_20option_1',['Global parser option',['../md_docs_2cookbook_2exact__class__mappings.html#autotoc_md39',1,'']]],
+  ['graphs_2',['Graphs',['../md_docs_2cookbook_2graphs.html',1,'']]],
+  ['guarantees_3',['Requirements and guarantees',['../md_docs_2cookbook_2inserting__extracting__raw__json.html#autotoc_md45',1,'']]]
 ];

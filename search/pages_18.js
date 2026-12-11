@@ -1,0 +1,27 @@
+var searchData=
+[
+  ['r_20core_20tm_20i5_205350u_20cpu_201_2080ghz_0',['2017 Macbook Air. 8GB Ram Intel(R) Core(TM) i5-5350U CPU @ 1.80GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md224',1,'']]],
+  ['r_20core_20tm_20i7_207500u_20cpu_202_2070ghz_1',['Linux 5.3.0-29 32GB Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md225',1,'']]],
+  ['ram_20intel_20r_20core_20tm_20i5_205350u_20cpu_201_2080ghz_2',['2017 Macbook Air. 8GB Ram Intel(R) Core(TM) i5-5350U CPU @ 1.80GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md224',1,'']]],
+  ['rationals_3',['Big Numbers, Rationals, ...',['../md_docs_2cookbook_2numbers.html#autotoc_md150',1,'']]],
+  ['raw_20json_4',['RAW JSON',['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html#autotoc_md218',1,'']]],
+  ['raw_20json_5',['Inserting and Extracting Raw JSON',['../md_docs_2cookbook_2inserting__extracting__raw__json.html',1,'']]],
+  ['raw_20json_20text_6',['Storing raw JSON text',['../md_docs_2cookbook_2inserting__extracting__raw__json.html#autotoc_md43',1,'']]],
+  ['raw_20strings_7',['Raw strings',['../md_docs_2cookbook_2strings.html#autotoc_md208',1,'']]],
+  ['readable_20values_8',['Readable Values',['../md_docs_2cookbook_2nullable__value__concept.html',1,'']]],
+  ['real_20numbers_9',['Default, full parsing of JSON numbers (eg real numbers).',['../md_docs_2cookbook_2numbers.html#autotoc_md148',1,'']]],
+  ['recursive_20arrays_10',['Recursive arrays',['../md_docs_2cookbook_2array.html#autotoc_md8',1,'']]],
+  ['recursive_20classes_11',['Recursive classes',['../md_docs_2cookbook_2class.html#autotoc_md17',1,'']]],
+  ['recursive_20variants_12',['Recursive variants',['../md_docs_2cookbook_2variant.html#autotoc_md221',1,'']]],
+  ['reflection_13',['reflection',['../md_docs_2cookbook_2reflection.html#autotoc_md194',1,'C++26 static reflection'],['../md_docs_2cookbook_2reflection.html#autotoc_md197',1,'Explicitly enabling reflection']]],
+  ['reflection_20and_20reflection_20like_20mappings_14',['Reflection and reflection-like mappings',['../md_docs_2cookbook_2reflection.html',1,'']]],
+  ['reflection_20like_20mappings_15',['Reflection and reflection-like mappings',['../md_docs_2cookbook_2reflection.html',1,'']]],
+  ['renaming_20a_20member_16',['Renaming a member',['../md_docs_2cookbook_2reflection.html#autotoc_md198',1,'']]],
+  ['requirements_17',['Requirements',['../md_docs_2cookbook_2reflection.html#autotoc_md195',1,'']]],
+  ['requirements_20and_20guarantees_18',['Requirements and guarantees',['../md_docs_2cookbook_2inserting__extracting__raw__json.html#autotoc_md45',1,'']]],
+  ['restrictedstringoutput_19',['&lt;span class=&quot;tt&quot;&gt;RestrictedStringOutput&lt;/span&gt;',['../md_docs_2cookbook_2output__options.html#autotoc_md160',1,'']]],
+  ['reusable_20mapping_20aliases_20',['Creating reusable mapping aliases',['../md_docs_2cookbook_2custom__types.html#autotoc_md26',1,'']]],
+  ['reusing_20a_20writer_21',['Reusing a Writer',['../md_docs_2cookbook_2json__writer.html#autotoc_md72',1,'']]],
+  ['root_20value_22',['Writing a Single Root Value',['../md_docs_2cookbook_2json__writer.html#autotoc_md67',1,'']]],
+  ['rules_23',['Operation Rules',['../md_docs_2cookbook_2json__writer.html#autotoc_md73',1,'']]]
+];
