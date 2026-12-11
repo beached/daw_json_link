@@ -908,7 +908,7 @@ namespace daw::json {
 				                      ErrorReason::InvalidArrayStart,
 				                      parse_state );
 				parse_state.remove_prefix( );
-				parse_state.trim_left_unchecked( );
+				parse_state.trim_left( );
 				// TODO: add parse option to disable random access iterators. This is
 				// coding to the implementations
 
@@ -976,7 +976,7 @@ namespace daw::json {
 				                      ErrorReason::InvalidArrayStart,
 				                      parse_state );
 				parse_state.remove_prefix( );
-				parse_state.trim_left_unchecked( );
+				parse_state.trim_left( );
 				// TODO: add parse option to disable random access iterators. This is
 				// coding to the implementations
 				using iterator_t =

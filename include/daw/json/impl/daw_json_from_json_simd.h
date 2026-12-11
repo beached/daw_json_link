@@ -940,7 +940,8 @@ namespace daw::json {
 				auto const first = r[name];
 				auto const colon = r[name + 1U];
 				auto last = first + size + 2U;
-				if( colon < last or *first != '"' or first[size + 1U] != '"' or
+				if( colon < last or *colon != ':' or *first != '"' or
+				    first[size + 1U] != '"' or
 				    std::memcmp( first + 1, std::data( Member::name ), size ) != 0 ) {
 					return false;
 				}

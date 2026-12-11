@@ -102,6 +102,9 @@ namespace daw::json {
 				                                              std::size_t size_hint = 0 )
 				  : base{ &r }
 				  , m_size_hint( size_hint ) {
+					daw_json_assert_weak( base::parse_state->has_more( ),
+					                      ErrorReason::UnexpectedEndOfData,
+					                      *base::parse_state );
 					if( DAW_UNLIKELY( base::parse_state->front( ) == ']' ) ) {
 						if constexpr( not KnownBounds ) {
 							// Cleanup at end of value

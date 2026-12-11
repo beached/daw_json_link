@@ -176,6 +176,22 @@ namespace {
 		  doc );
 	}
 
+	/// Only whitespace and a colon can be between a mapped member's name and its
+	/// value, whichever token is there instead
+	void name_without_colon( ) {
+		constexpr auto strict = options::parse_flags<options::StrictSkipChecks::yes>;
+		for( std::string const doc :
+		     { R"({"ab",1,"v":1,"list":[]})", R"({"ab"x1,"v":1,"list":[]})",
+		       R"({"ab" 1,"v":1,"list":[]})", R"({"ab":1,"v","s","list":[]})",
+		       R"({"ab":1,"v"x"s","list":[]})", R"({"ab":1,"v""s","list":[]})",
+		       R"({"ab":1,"v":1,"list",[1]})", R"({"ab":1,"v":1,"list"x[1]})",
+		       R"({"ab":1,"v":1,"list"1[1]})", R"({"ab":1,"v":1,"list" x [1]})",
+		       R"({"ab":1,"v":1,"list"[1]})", R"({"ab":1,"v":1,"list"x:[1]})" } ) {
+			daw_ensure( is_error( same( doc ) ) );
+			daw_ensure( is_error( simd_outcome( doc, strict ) ) );
+		}
+	}
+
 	/// As simdjson's On-Demand does, a skipped class or array only has its
 	/// depth counted by default: bracket kinds, commas and colons inside it are
 	/// not checked, nor is the spelling of skipped literals.
@@ -306,6 +322,7 @@ int main( ) try {
 	names( );
 	unmapped_and_empty( );
 	malformed( );
+	name_without_colon( );
 	skipped_structure( );
 	maps_and_tuples( );
 	end_of_data( );
