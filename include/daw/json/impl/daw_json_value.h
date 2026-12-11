@@ -519,7 +519,8 @@ namespace daw::json {
 					if( not json_path.empty( ) and json_path.front( ) == '.' ) {
 						json_path.remove_prefix( );
 					}
-					if( member.front( ) == '[' ) {
+					// An empty component, as in ".x" or "a..b", is the member named ""
+					if( not member.empty( ) and member.front( ) == '[' ) {
 						member.remove_prefix( );
 						auto index_ps =
 						  TryDefaultParsePolicy<BasicParsePolicy<PolicyFlags>>(

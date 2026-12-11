@@ -1711,7 +1711,10 @@ namespace daw::json {
 
 				it.put( '[' );
 				it.add_indent( );
-				it.next_member( );
+				// An empty tuple is [] in pretty output too, as an empty array is
+				if constexpr( element_pack::size > 0 ) {
+					it.next_member( );
+				}
 				if constexpr( is_tuple_v<tuple_t> ) {
 					it = to_daw_json_string_tuple<JsonMember>(
 					  it, value, std::make_index_sequence<element_pack::size>{ } );

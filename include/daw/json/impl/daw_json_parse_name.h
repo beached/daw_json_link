@@ -42,6 +42,18 @@ namespace daw::json {
 					parse_state.trim_left( );
 				}
 
+				/// Is the quote at quote escaped: preceded by an odd number of
+				/// backslashes after first
+				[[nodiscard]] static constexpr bool
+				quote_is_escaped( char const *first, char const *quote ) {
+					bool escaped = false;
+					while( quote != first and *std::prev( quote ) == '\\' ) {
+						escaped = not escaped;
+						--quote;
+					}
+					return escaped;
+				}
+
 				template<typename ParseState>
 				[[nodiscard]] DAW_ATTRIB_INLINE static constexpr daw::string_view
 				parse_nq( ParseState &parse_state ) {
@@ -56,10 +68,16 @@ namespace daw::json {
 						} else {
 							parse_state.template move_to_next_of_checked<'"'>( );
 						}
-						daw_json_assert_weak( parse_state.is_quotes_checked( ) and
-						                        *std::prev( parse_state.first ) != '\\',
-						                      ErrorReason::InvalidString,
-						                      parse_state );
+						// The first quote ends the name unless it is escaped, which this
+						// policy cannot handle.  It is escaped when an odd number of
+						// backslashes come before it; "a\\" ends after an escaped
+						// backslash
+						daw_json_assert_weak(
+						  parse_state.is_quotes_checked( ) and
+						    ( *std::prev( parse_state.first ) != '\\' or
+						      not quote_is_escaped( ptr, parse_state.first ) ),
+						  ErrorReason::InvalidString,
+						  parse_state );
 						auto result = daw::string_view( ptr, parse_state.first );
 						parse_state.remove_prefix( );
 						trim_end_of_name( parse_state );

@@ -1409,6 +1409,18 @@ add_test( NAME parse_value_paths_test COMMAND parse_value_paths_test )
 add_dependencies( ci_tests parse_value_paths_test )
 add_dependencies( full parse_value_paths_test )
 
+add_executable( serialize_edge_cases_test src/serialize_edge_cases_test.cpp )
+target_link_libraries( serialize_edge_cases_test PRIVATE json_test )
+add_test( NAME serialize_edge_cases_test COMMAND serialize_edge_cases_test )
+add_dependencies( ci_tests serialize_edge_cases_test )
+add_dependencies( full serialize_edge_cases_test )
+
+add_executable( from_json_simd_paths_test src/from_json_simd_paths_test.cpp )
+target_link_libraries( from_json_simd_paths_test PRIVATE json_test )
+add_test( NAME from_json_simd_paths_test COMMAND from_json_simd_paths_test )
+add_dependencies( ci_tests from_json_simd_paths_test )
+add_dependencies( full from_json_simd_paths_test )
+
 add_executable( deduced_string_escaping_test src/deduced_string_escaping_test.cpp )
 target_link_libraries( deduced_string_escaping_test PRIVATE json_test )
 add_test( NAME deduced_string_escaping_test COMMAND deduced_string_escaping_test WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test_data/" )

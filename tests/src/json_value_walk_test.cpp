@@ -130,6 +130,51 @@ namespace {
 #endif
 	}
 
+	/// Paths whose first component is escaped or empty, names ending in an
+	/// escaped backslash, and indexes past the end
+	void path_edge_cases( ) {
+		static constexpr std::string_view doc =
+		  R"({"y\\":2,".x":1,"[z":3,"arr":[10,20,30],"e":[],"":{"x":4,"":5}})";
+		daw_ensure( from_json<int>( doc, R"(\.x)" ) == 1 );
+		daw_ensure( from_json<int>( doc, R"(\[z)" ) == 3 );
+		daw_ensure( from_json<int>( doc, "arr[0]" ) == 10 );
+		daw_ensure( from_json<int>( doc, "arr[2]" ) == 30 );
+		// An empty component is the member named ""
+		daw_ensure( from_json<int>( doc, ".x" ) == 4 );
+		daw_ensure( from_json<int>( doc, ".." ) == 5 );
+		// A name ending in an escaped backslash ends at the next quote, so the
+		// members after it are still found
+		daw_ensure( from_json<int>( R"({"y\\":2,"z":3})", "z" ) == 3 );
+		daw_ensure( from_json<int>( R"({"y\\\\":2,"z":3})", "z" ) == 3 );
+		daw_ensure( from_json<int>( json_value( doc ).find_class_member( "arr" )
+		                              .find_member( "[1]" ) ) == 20 );
+#if defined( DAW_USE_EXCEPTIONS )
+		auto const reason = []( std::string_view json, std::string_view path ) {
+			try {
+				(void)from_json<int>( json, path );
+			} catch( json_exception const &jex ) {
+				return jex.reason_type( );
+			}
+			return ErrorReason::Unknown;
+		};
+		daw_ensure( reason( doc, "arr[3]" ) == ErrorReason::JSONPathNotFound );
+		daw_ensure( reason( doc, "arr[9]" ) == ErrorReason::JSONPathNotFound );
+		daw_ensure( reason( doc, "e[0]" ) == ErrorReason::JSONPathNotFound );
+		daw_ensure( reason( doc, "arr.x" ) == ErrorReason::JSONPathNotFound );
+		daw_ensure( reason( "[1,2,{\"a\":5}]", "[3]" ) ==
+		            ErrorReason::JSONPathNotFound );
+		daw_ensure( reason( "[1,2,{\"a\":5}]", "[1].a" ) ==
+		            ErrorReason::JSONPathNotFound );
+		// A name with an escaped quote needs AllowEscapedNames
+		daw_ensure( reason( R"({"y\"":2,"z":3})", "z" ) ==
+		            ErrorReason::InvalidString );
+		daw_ensure( from_json<int>( std::string_view( R"({"y\"":2,"z":3})" ), "z",
+		                            options::parse_flags<
+		                              options::AllowEscapedNames::yes> ) == 3 );
+#endif
+		daw_ensure( from_json<int>( "[1,2,{\"a\":5}]", "[2].a" ) == 5 );
+	}
+
 	void value_state( ) {
 		auto state = json_value_state( class_doc );
 		daw_ensure( state.size( ) == 13 );
@@ -185,6 +230,7 @@ int main( )
 {
 	types_and_iteration( );
 	member_paths( );
+	path_edge_cases( );
 	value_state( );
 }
 #if defined( DAW_USE_EXCEPTIONS )
