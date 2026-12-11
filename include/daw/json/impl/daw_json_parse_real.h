@@ -188,15 +188,24 @@ namespace daw::json {
 					whole_first =
 					  parse_digit_run<false, ExecTag>( whole_first, whole_kept_last, result.mantissa );
 					result.exponent += whole_count - whole_kept;
-					for( ; whole_first < whole_last; ++whole_first ) {
-						result.discarded_nonzero |= parse_digit( *whole_first ) != 0;
-					}
 					auto const fract_kept_last = fract_first + fract_kept;
 					fract_first =
 					  parse_digit_run<false, ExecTag>( fract_first, fract_kept_last, result.mantissa );
 					result.exponent -= fract_kept;
+
+					// The rounding check only needs to know whether any discarded
+					// digit is nonzero.
+					for( ; whole_first < whole_last; ++whole_first ) {
+						if( *whole_first != '0' ) {
+							result.discarded_nonzero = true;
+							return result;
+						}
+					}
 					for( ; fract_first < fract_last; ++fract_first ) {
-						result.discarded_nonzero |= parse_digit( *fract_first ) != 0;
+						if( *fract_first != '0' ) {
+							result.discarded_nonzero = true;
+							break;
+						}
 					}
 					return result;
 				}
