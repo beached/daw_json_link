@@ -2920,41 +2920,42 @@ namespace daw::json {
 					if constexpr( Precision == daw::max_value<unsigned> ) {
 						return write_scientific( out_it, dec.significand, dec.exponent,
 						                         digit_values, negative );
-					}
-					if( negative ) {
-						out_it.put( '-' );
-					}
-					char buff[50]{ };
-					char *ptr = buff;
-					ptr = daw::jkj::dragonbox::to_chars_detail::to_chars(
-					  dec, ptr, digit_values );
-					if( scientific_places == 0 ) {
-						out_it.copy_buffer( buff, ptr );
 					} else {
-						char const *epos = buff;
-						while( epos != ptr and *epos != 'e' ) {
-							++epos;
+						if( negative ) {
+							out_it.put( '-' );
 						}
-						char const *dot = buff;
-						while( dot != epos and *dot != '.' ) {
-							++dot;
-						}
-						if( dot == epos ) {
-							out_it.copy_buffer( buff, epos );
-							out_it.put( '.' );
+						char buff[50]{ };
+						char *ptr = buff;
+						ptr = daw::jkj::dragonbox::to_chars_detail::to_chars(
+						  dec, ptr, digit_values );
+						if( scientific_places == 0 ) {
+							out_it.copy_buffer( buff, ptr );
 						} else {
-							out_it.copy_buffer( buff, dot + 1 );
-							out_it.copy_buffer( dot + 1, epos );
+							char const *epos = buff;
+							while( epos != ptr and *epos != 'e' ) {
+								++epos;
+							}
+							char const *dot = buff;
+							while( dot != epos and *dot != '.' ) {
+								++dot;
+							}
+							if( dot == epos ) {
+								out_it.copy_buffer( buff, epos );
+								out_it.put( '.' );
+							} else {
+								out_it.copy_buffer( buff, dot + 1 );
+								out_it.copy_buffer( dot + 1, epos );
+							}
+							unsigned count =
+							  dot == epos ? 0U : static_cast<unsigned>( epos - dot - 1 );
+							while( count < scientific_places ) {
+								out_it.put( '0' );
+								++count;
+							}
+							out_it.copy_buffer( epos, ptr );
 						}
-						unsigned count =
-						  dot == epos ? 0U : static_cast<unsigned>( epos - dot - 1 );
-						while( count < scientific_places ) {
-							out_it.put( '0' );
-							++count;
-						}
-						out_it.copy_buffer( epos, ptr );
+						return out_it;
 					}
-					return out_it;
 				} else if constexpr( fp_output_format ==
 				                     options::FPOutputFormat::Auto ) {
 					auto const whole_dig =
@@ -2963,8 +2964,6 @@ namespace daw::json {
 						return write_scientific_noinline( out_it, dec.significand, dec.exponent,
 						                         digit_values, negative );
 					}
-				}
-				if constexpr( fp_output_format == options::FPOutputFormat::Auto ) {
 					return write_fixed_notation_noinline<fp_output_format, Precision>(
 					  out_it, dec.significand, dec.exponent, digit_values,
 					  decimal_places, negative );
