@@ -1421,6 +1421,12 @@ add_test( NAME from_json_simd_paths_test COMMAND from_json_simd_paths_test )
 add_dependencies( ci_tests from_json_simd_paths_test )
 add_dependencies( full from_json_simd_paths_test )
 
+add_executable( misc_paths_test src/misc_paths_test.cpp )
+target_link_libraries( misc_paths_test PRIVATE json_test )
+add_test( NAME misc_paths_test COMMAND misc_paths_test )
+add_dependencies( ci_tests misc_paths_test )
+add_dependencies( full misc_paths_test )
+
 add_executable( deduced_string_escaping_test src/deduced_string_escaping_test.cpp )
 target_link_libraries( deduced_string_escaping_test PRIVATE json_test )
 add_test( NAME deduced_string_escaping_test COMMAND deduced_string_escaping_test WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test_data/" )

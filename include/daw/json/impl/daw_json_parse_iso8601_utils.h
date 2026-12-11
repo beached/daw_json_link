@@ -179,25 +179,61 @@ namespace daw::json {
 				std::uint32_t day;
 			};
 
-			constexpr date_parts
-			parse_iso_8601_date( daw::string_view timestamp_str ) {
-				auto result = date_parts{ 0, 0, 0 };
-				result.day = parse_utils::parse_unsigned<std::uint_least32_t, 2>(
-				  std::data( timestamp_str.pop_back( 2U ) ) );
-				daw_json_ensure( result.day >= 1 and result.day <= 31,
-				                 ErrorReason::InvalidTimestamp );
-				if( not parse_utils::is_number( timestamp_str.back( ) ) ) {
-					timestamp_str.remove_suffix( );
+			namespace datetime_details {
+				/// The two digits at the front of sv, which are removed
+				constexpr std::uint_least32_t pop_two_digits( daw::string_view &sv ) {
+					daw_json_ensure( sv.size( ) >= 2 and
+					                   parse_utils::is_number( sv[0] ) and
+					                   parse_utils::is_number( sv[1] ),
+					                 ErrorReason::InvalidTimestamp );
+					auto const result =
+					  parse_utils::parse_unsigned<std::uint_least32_t, 2>( sv.data( ) );
+					sv.remove_prefix( 2 );
+					return result;
 				}
-				result.month = parse_utils::parse_unsigned<std::uint_least32_t, 2>(
-				  std::data( timestamp_str.pop_back( 2U ) ) );
+
+				/// Remove the separator c from the front of sv
+				constexpr void pop_separator( daw::string_view &sv, char c ) {
+					daw_json_ensure( not sv.empty( ) and sv.front( ) == c,
+					                 ErrorReason::InvalidTimestamp );
+					sv.remove_prefix( );
+				}
+			} // namespace datetime_details
+
+			/// A calendar date in the extended format, YYYY-MM-DD, or the basic
+			/// format, YYYYMMDD.  extended is set to the format found.  Years are 4
+			/// digits, or a sign and at least 4 digits: +2023, -0001, +12023
+			constexpr date_parts parse_iso_8601_date( daw::string_view timestamp_str,
+			                                          bool &extended ) {
+				auto const size = timestamp_str.size( );
+				extended = size >= 10U and timestamp_str[size - 3U] == '-' and
+				           timestamp_str[size - 6U] == '-';
+				auto const md_size = extended ? std::size_t{ 6 } : std::size_t{ 4 };
+				daw_json_ensure( size > md_size, ErrorReason::InvalidTimestamp );
+				auto year_str = timestamp_str.substr( 0, size - md_size );
+				auto md_str = timestamp_str.substr( size - md_size );
+				if( extended ) {
+					datetime_details::pop_separator( md_str, '-' );
+				}
+				auto result = date_parts{ 0, 0, 0 };
+				result.month = datetime_details::pop_two_digits( md_str );
+				if( extended ) {
+					datetime_details::pop_separator( md_str, '-' );
+				}
+				result.day = datetime_details::pop_two_digits( md_str );
 				daw_json_ensure( result.month >= 1 and result.month <= 12,
 				                 ErrorReason::InvalidTimestamp );
-				if( not parse_utils::is_number( timestamp_str.back( ) ) ) {
-					timestamp_str.remove_suffix( );
+				daw_json_ensure( result.day >= 1 and result.day <= 31,
+				                 ErrorReason::InvalidTimestamp );
+				{
+					auto const has_sign =
+					  year_str.front( ) == '+' or year_str.front( ) == '-';
+					auto const digit_count = year_str.size( ) - ( has_sign ? 1U : 0U );
+					daw_json_ensure( has_sign ? digit_count >= 4U : digit_count == 4U,
+					                 ErrorReason::InvalidTimestamp );
 				}
 				result.year =
-				  datetime_details::parse_number<std::int_least32_t>( timestamp_str );
+				  datetime_details::parse_number<std::int_least32_t>( year_str );
 				auto max_day = std::uint32_t{ 31 };
 				if( result.month == 2 ) {
 					auto const is_leap_year =
@@ -220,28 +256,28 @@ namespace daw::json {
 				std::uint64_t attosecond;
 			};
 
-			constexpr time_parts
-			parse_iso_8601_time( daw::string_view timestamp_str ) {
+			/// A time of day in the extended format, hh:mm[:ss[.f]], or the basic
+			/// format, hhmm[ss[.f]], as the date was.  The fraction may start with
+			/// '.' or ','
+			constexpr time_parts parse_iso_8601_time( daw::string_view timestamp_str,
+			                                          bool extended ) {
 				auto result = time_parts{ 0, 0, 0, 0 };
-				result.hour = parse_utils::parse_unsigned<std::uint_least32_t, 2>(
-				  std::data( timestamp_str.pop_front( 2 ) ) );
+				result.hour = datetime_details::pop_two_digits( timestamp_str );
 				daw_json_ensure( result.hour <= 24, ErrorReason::InvalidTimestamp );
-				if( not parse_utils::is_number( timestamp_str.front( ) ) ) {
-					timestamp_str.remove_prefix( );
+				if( extended ) {
+					datetime_details::pop_separator( timestamp_str, ':' );
 				}
-				result.minute = parse_utils::parse_unsigned<std::uint_least32_t, 2>(
-				  std::data( timestamp_str.pop_front( 2 ) ) );
+				result.minute = datetime_details::pop_two_digits( timestamp_str );
 				daw_json_ensure( result.minute <= 59, ErrorReason::InvalidTimestamp );
 				if( timestamp_str.empty( ) ) {
 					daw_json_ensure( result.hour != 24 or result.minute == 0,
 					                 ErrorReason::InvalidTimestamp );
 					return result;
 				}
-				if( not parse_utils::is_number( timestamp_str.front( ) ) ) {
-					timestamp_str.remove_prefix( );
+				if( extended ) {
+					datetime_details::pop_separator( timestamp_str, ':' );
 				}
-				result.second = parse_utils::parse_unsigned<std::uint_least32_t, 2>(
-				  std::data( timestamp_str.pop_front( 2 ) ) );
+				result.second = datetime_details::pop_two_digits( timestamp_str );
 				daw_json_ensure( result.second <= 60, ErrorReason::InvalidTimestamp );
 				if( timestamp_str.empty( ) ) {
 					daw_json_ensure( result.hour != 24 or
@@ -249,7 +285,8 @@ namespace daw::json {
 					                 ErrorReason::InvalidTimestamp );
 					return result;
 				}
-				daw_json_ensure( timestamp_str.front( ) == '.',
+				daw_json_ensure( timestamp_str.front( ) == '.' or
+				                   timestamp_str.front( ) == ',',
 				                 ErrorReason::InvalidTimestamp );
 				timestamp_str.remove_prefix( );
 				daw_json_ensure( not timestamp_str.empty( ),
@@ -272,6 +309,9 @@ namespace daw::json {
 				return result;
 			}
 
+			/// An ISO 8601 date and time, both extended or both basic, then
+			/// nothing for local time, Z, or an offset: +hh, or +hh:mm extended
+			/// and +hhmm basic
 			template<typename TP>
 			constexpr TP parse_iso8601_timestamp( daw::string_view ts ) {
 				DAW_CPP23_STATIC_LOCAL constexpr daw::string_view t_str = "T";
@@ -282,15 +322,15 @@ namespace daw::json {
 					// missing T separator
 				}
 
-				date_parts const ymd = parse_iso_8601_date( date_str );
+				bool extended = false;
+				date_parts const ymd = parse_iso_8601_date( date_str, extended );
 				auto time_str = ts.pop_front_until(
 				  []( char c ) DAW_JSON_CPP23_STATIC_CALL_OP {
 					  return not( parse_utils::is_number( c ) | ( c == ':' ) |
-					              ( c == '.' ) );
+					              ( c == '.' ) | ( c == ',' ) );
 				  },
 				  nodiscard );
-				// TODO: verify or parse timezone
-				auto const hms = parse_iso_8601_time( time_str );
+				auto const hms = parse_iso_8601_time( time_str, extended );
 
 				auto const local_tp = civil_to_time_point<TP>( ymd.year,
 				                                               ymd.month,
@@ -299,12 +339,13 @@ namespace daw::json {
 				                                               hms.minute,
 				                                               hms.second,
 				                                               hms.attosecond );
-				if( ts.empty( ) or ts.front( ) == 'Z' ) {
+				if( ts.empty( ) ) {
 					return local_tp;
 				}
-				daw_json_ensure( std::size( ts ) == 5 or std::size( ts ) == 6,
-				                 ErrorReason::InvalidTimestamp );
-				// The format will be (+|-)hh[:]mm
+				if( ts.front( ) == 'Z' ) {
+					daw_json_ensure( ts.size( ) == 1, ErrorReason::InvalidTimestamp );
+					return local_tp;
+				}
 				bool sign = false;
 				switch( ts.front( ) ) {
 				case '+':
@@ -316,28 +357,17 @@ namespace daw::json {
 					daw_json_error( true, ErrorReason::InvalidTimestamp );
 				}
 				ts.remove_prefix( );
-				auto const hr_offset_str = ts.pop_front( 2 );
-				daw_json_ensure( hr_offset_str.size( ) == 2 and
-				                   parse_utils::is_number( hr_offset_str[0] ) and
-				                   parse_utils::is_number( hr_offset_str[1] ),
-				                 ErrorReason::InvalidTimestamp );
-
-				auto const hr_offset =
-				  parse_utils::parse_unsigned<std::uint_least32_t, 2>(
-				    std::data( hr_offset_str ) );
+				auto const hr_offset = datetime_details::pop_two_digits( ts );
 				daw_json_ensure( hr_offset <= 24, ErrorReason::InvalidTimestamp );
-				if( not ts.empty( ) and ts.front( ) == ':' ) {
-					ts.remove_prefix( );
+				auto mn_offset = std::uint_least32_t{ 0 };
+				if( not ts.empty( ) ) {
+					if( extended ) {
+						datetime_details::pop_separator( ts, ':' );
+					}
+					mn_offset = datetime_details::pop_two_digits( ts );
+					daw_json_ensure( ts.empty( ), ErrorReason::InvalidTimestamp );
+					daw_json_ensure( mn_offset <= 59, ErrorReason::InvalidTimestamp );
 				}
-				auto const mn_offset_str = ts.pop_front( 2 );
-				daw_json_ensure( mn_offset_str.size( ) == 2 and ts.empty( ) and
-				                   parse_utils::is_number( mn_offset_str[0] ) and
-				                   parse_utils::is_number( mn_offset_str[1] ),
-				                 ErrorReason::InvalidTimestamp );
-				auto const mn_offset =
-				  parse_utils::parse_unsigned<std::uint_least32_t, 2>(
-				    std::data( mn_offset_str ) );
-				daw_json_ensure( mn_offset <= 61, ErrorReason::InvalidTimestamp );
 
 				if( hr_offset == 0 and mn_offset == 0 ) {
 					return std::chrono::time_point_cast<typename TP::duration>(

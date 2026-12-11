@@ -1530,7 +1530,20 @@ namespace daw::json {
 				}
 				it.put( '"' );
 				datetime::ymdhms civil = datetime::time_point_to_civil( value );
-				it = utils::integer_to_string( it, civil.year );
+				// ISO 8601 years have 4 digits, 0099 not 99.  Others use the
+				// expanded form, a sign and the digits: -0001, +12023
+				auto year = civil.year;
+				if( year < 0 ) {
+					it.put( '-' );
+					year = -year;
+				} else if( year > 9999 ) {
+					it.put( '+' );
+				}
+				for( decltype( year ) place = 1000; place > 1 and year < place;
+				     place /= 10 ) {
+					it.put( '0' );
+				}
+				it = utils::integer_to_string( it, year );
 				it.put( '-' );
 				if( civil.month < 10 ) {
 					it.put( '0' );

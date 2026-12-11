@@ -101,8 +101,21 @@ void date_branches( ) {
 	auto const no_offset = civil_to_time_point( 2024, 9, 2, 1, 14, 54, 0 );
 	daw_ensure( parse( R"json("2024-09-02T01:14:54+00:00")json" ) ==
 	            no_offset );
-	daw_ensure( parse( R"json("2024-09-02T01:14:54-0000")json" ) == no_offset );
+	daw_ensure( parse( R"json("2024-09-02T01:14:54-00:00")json" ) == no_offset );
 	daw_ensure( parse( R"json("2024-09-02T01:14:54Z")json" ) == no_offset );
+	// The basic format, a comma before the fraction, no seconds, no zone, and
+	// an hours only offset
+	daw_ensure( parse( R"json("20240902T011454Z")json" ) == no_offset );
+	daw_ensure( parse( R"json("2024-09-02T01:14:54")json" ) == no_offset );
+	daw_ensure( parse( R"json("20240902T041454+03")json" ) == no_offset );
+	daw_ensure( parse( R"json("2024-09-02T04:14:54+03")json" ) == no_offset );
+	daw_ensure( parse( R"json("20240902T034454+0230")json" ) == no_offset );
+	daw_ensure( parse( R"json("2024-09-02T01:14Z")json" ) ==
+	            civil_to_time_point( 2024, 9, 2, 1, 14, 0, 0 ) );
+	daw_ensure( parse( R"json("20240902T0114Z")json" ) ==
+	            civil_to_time_point( 2024, 9, 2, 1, 14, 0, 0 ) );
+	daw_ensure( parse( R"json("2024-09-02T01:14:54,5Z")json" ) ==
+	            parse( R"json("2024-09-02T01:14:54.5Z")json" ) );
 	// Leap days: every 4 years, not every 100, but every 400
 	daw_ensure( parse( R"json("2000-02-29T00:00:00Z")json" ) ==
 	            civil_to_time_point( 2000, 2, 29, 0, 0, 0, 0 ) );
@@ -147,11 +160,28 @@ void date_branches( ) {
 	daw_ensure( rejects( R"json("2024-11-31T00:00:00Z")json" ) );
 	// Missing the T separator
 	daw_ensure( rejects( R"json("2024-09-02 01:14:54Z")json" ) );
-	// Offsets need minutes, a sign, and at most 24 hours
-	daw_ensure( rejects( R"json("2024-09-02T01:14:54+05")json" ) );
+	// Offsets need a sign, two digit hours, at most 24 hours and 59 minutes
+	daw_ensure( rejects( R"json("2024-09-02T01:14:54+5")json" ) );
+	daw_ensure( rejects( R"json("2024-09-02T01:14:54+02:3")json" ) );
+	daw_ensure( rejects( R"json("2024-09-02T01:14:54+02:60")json" ) );
+	daw_ensure( rejects( R"json("2024-09-02T01:14:54+02:30:00")json" ) );
 	daw_ensure( rejects( R"json("2024-09-02T01:14:54*05:00")json" ) );
 	daw_ensure( rejects( R"json("2024-09-02T01:14:54+25:00")json" ) );
 	daw_ensure( rejects( R"json("2024-09-02T01:14:54+0a:00")json" ) );
+	// The separators are '-' in the date and ':' in the time, both or
+	// neither, and nothing may follow the Z
+	for( std::string_view const ts :
+	     { R"json("2024x09x02T01:14:54Z")json", R"json("2024-0902T01:14:54Z")json",
+	       R"json("202409-02T01:14:54Z")json", R"json("2024-09-02T011454Z")json",
+	       R"json("20240902T01:14:54Z")json", R"json("2024-09-02T01-14-54Z")json",
+	       R"json("2024-09-02T01:1454Z")json", R"json("2024-09-02T1:14:54Z")json",
+	       R"json("2024-9-02T01:14:54Z")json", R"json("2024-09-02T01:14:54.Z")json",
+	       R"json("2024-09-02T01:14:54Zjunk")json",
+	       R"json("20240902T011454+02:30")json",
+	       R"json("2024-09-02T01:14:54+0230")json",
+	       R"json("2024-09-02T01:14:54-0000")json" } ) {
+		daw_ensure( rejects( ts ) );
+	}
 	bool bad_month = false;
 	try {
 		(void)daw::json::datetime::month_short_name( 13 );
@@ -187,7 +217,7 @@ int main( ) {
 	}
 	{
 		auto const parsed = daw::json::from_json<Date>(
-		  R"json({"timestamp":"2024-09-02T01:14:54+0230"})json" );
+		  R"json({"timestamp":"2024-09-02T01:14:54+02:30"})json" );
 		auto const expected = daw::json::datetime::civil_to_time_point(
 		  2024, 9, 1, 22, 44, 54, 0 );
 		daw_ensure( parsed.timestamp == expected );
