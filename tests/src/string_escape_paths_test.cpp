@@ -63,28 +63,30 @@ namespace {
 		return result;
 	}
 
-	template<auto Flags, bool ZeroTerminated>
-	void decodes_all( std::vector<case_t> const &cases ) {
+	// The flags are a function argument, not a template argument, as class
+	// types are template arguments only from C++20
+	template<bool ZeroTerminated, typename Flags>
+	void decodes_all( std::vector<case_t> const &cases, Flags flags ) {
 		for( auto const &c : cases ) {
 			// std::string's buffer is zero terminated, as ZeroTerminatedString
 			// requires.  The unterminated view below is only parsed when that is
 			// not assumed
 			auto const json = '"' + c.json_body + '"';
-			auto const as_string = daw::json::from_json<std::string>( json, Flags );
+			auto const as_string = daw::json::from_json<std::string>( json, flags );
 			daw_ensure( as_string == c.decoded );
 			// A view that is not followed by a zero, unlike std::string's buffer
 			auto const padded = json + 'X';
 			auto const unterminated = std::string_view( padded ).substr(
 			  0, std::size( json ) );
 			if constexpr( not ZeroTerminated ) {
-				daw_ensure( daw::json::from_json<std::string>( unterminated, Flags ) ==
+				daw_ensure( daw::json::from_json<std::string>( unterminated, flags ) ==
 				            c.decoded );
 			}
 
 			// As an array element, so the string is followed by more document
 			auto const elements =
 			  daw::json::from_json_array<std::string, std::vector<std::string>>(
-			    "[\"" + c.json_body + "\",\"x\"]", Flags );
+			    "[\"" + c.json_body + "\",\"x\"]", flags );
 			daw_ensure( elements.size( ) == 2 );
 			daw_ensure( elements[0] == c.decoded );
 			daw_ensure( elements[1] == "x" );
@@ -92,23 +94,23 @@ namespace {
 	}
 
 #if defined( DAW_USE_EXCEPTIONS )
-	template<auto Flags>
-	bool rejects( std::string const &json ) {
+	template<typename Flags>
+	bool rejects( std::string const &json, Flags flags ) {
 		try {
-			(void)daw::json::from_json<std::string>( json, Flags );
+			(void)daw::json::from_json<std::string>( json, flags );
 		} catch( daw::json::json_exception const & ) { return true; }
 		return false;
 	}
 
 	/// Strict escapes reject control characters and escapes JSON does not have,
 	/// in each scanning path
-	template<auto Flags>
-	void strict_rejects( ) {
+	template<typename Flags>
+	void strict_rejects( Flags flags ) {
 		for( std::size_t n = 0; n <= 20; ++n ) {
 			auto const prefix = std::string( n, 'a' );
-			daw_ensure( rejects<Flags>( '"' + prefix + "\x01z\"" ) );
-			daw_ensure( rejects<Flags>( '"' + prefix + "\\qz\"" ) );
-			daw_ensure( rejects<Flags>( '"' + prefix + "\\x41\"" ) );
+			daw_ensure( rejects( '"' + prefix + "\x01z\"", flags ) );
+			daw_ensure( rejects( '"' + prefix + "\\qz\"", flags ) );
+			daw_ensure( rejects( '"' + prefix + "\\x41\"", flags ) );
 		}
 	}
 #endif
@@ -116,15 +118,15 @@ namespace {
 	template<options::ExecModeTypes Mode, options::ZeroTerminatedString Zero>
 	void each_policy( std::vector<case_t> const &cases ) {
 		constexpr bool zero = Zero == options::ZeroTerminatedString::yes;
-		decodes_all<options::parse_flags<Mode, Zero>, zero>( cases );
-		decodes_all<options::parse_flags<Mode, Zero, options::CheckedParseMode::no>,
-		            zero>( cases );
-		decodes_all<
-		  options::parse_flags<Mode, Zero, options::ExcludeSpecialEscapes::yes>,
-		  zero>( cases );
+		decodes_all<zero>( cases, options::parse_flags<Mode, Zero> );
+		decodes_all<zero>(
+		  cases, options::parse_flags<Mode, Zero, options::CheckedParseMode::no> );
+		decodes_all<zero>(
+		  cases,
+		  options::parse_flags<Mode, Zero, options::ExcludeSpecialEscapes::yes> );
 #if defined( DAW_USE_EXCEPTIONS )
-		strict_rejects<
-		  options::parse_flags<Mode, Zero, options::ExcludeSpecialEscapes::yes>>( );
+		strict_rejects(
+		  options::parse_flags<Mode, Zero, options::ExcludeSpecialEscapes::yes> );
 #endif
 	}
 } // namespace
