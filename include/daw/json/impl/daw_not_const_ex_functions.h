@@ -447,7 +447,12 @@ namespace daw::json {
 						if constexpr( is_unchecked_input ) {
 							++first;
 						} else {
-							first += static_cast<int>( static_cast<bool>( last - first ) );
+							// Nothing follows the backslash, stepping over an escaped char
+							// would put first past last
+							if( last - first < 2 ) {
+								return last;
+							}
+							++first;
 						}
 						break;
 					}
