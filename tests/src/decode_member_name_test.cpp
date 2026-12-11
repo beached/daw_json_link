@@ -334,15 +334,23 @@ int main( )
 	daw_ensure( decode_to_string( R"(\ud83d\ude00\u0061)" ) ==
 	            "\xf0\x9f\x98\x80"
 	            "a" );
-	// The static_asserts above, again at runtime
+	// The static_asserts above, again at runtime.  \u escapes of each UTF-8
+	// length go through the UTF-8 encoder
 	daw_ensure( decode_to_string( R"(a\/b)" ) == "a/b" );
 	daw_ensure( decode_to_string( R"(\b\f\n\r\t)" ) == "\b\f\n\r\t" );
-	daw_ensure( decode_to_string( R"(aé€😀)" ) ==
+	daw_ensure( decode_to_string( R"(a\u00e9\u20ac\ud83d\ude00)" ) ==
 	            "a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80" );
+	daw_ensure( decode_to_string( R"(\uffff\u0800\u07ff\u0080\u007f)" ) ==
+	            "\xef\xbf\xbf\xe0\xa0\x80\xdf\xbf\xc2\x80\x7f" );
 	daw_ensure( decodes_to<5>( R"(\b\f\n\r\t)", "\b\f\n\r\t" ) );
-	daw_ensure( decodes_to<3>( R"(€)", "\xe2\x82\xac" ) );
-	daw_ensure( does_not_fit<2>( R"(€)" ) );
-	daw_ensure( does_not_fit<3>( R"(😀)" ) );
+	daw_ensure( decodes_to<3>( R"(\u20ac)", "\xe2\x82\xac" ) );
+	daw_ensure( decodes_to<4>( R"(\ud83d\ude00)", "\xf0\x9f\x98\x80" ) );
+	daw_ensure( does_not_fit<1>( R"(\u00e9)" ) );
+	daw_ensure( does_not_fit<2>( R"(\u20ac)" ) );
+	daw_ensure( does_not_fit<3>( R"(\ud83d\ude00)" ) );
+	// Characters that are not escaped are copied as they are
+	daw_ensure( decode_to_string( "a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80" ) ==
+	            "a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80" );
 
 	// Unchecked input stops at a truncated escape instead of reading past the
 	// name.  Constant evaluation always checks, so these are at runtime

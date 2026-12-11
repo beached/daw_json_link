@@ -1397,6 +1397,18 @@ add_test( NAME string_output_escape_test COMMAND string_output_escape_test )
 add_dependencies( ci_tests string_output_escape_test )
 add_dependencies( full string_output_escape_test )
 
+add_executable( json_value_walk_test src/json_value_walk_test.cpp )
+target_link_libraries( json_value_walk_test PRIVATE json_test )
+add_test( NAME json_value_walk_test COMMAND json_value_walk_test )
+add_dependencies( ci_tests json_value_walk_test )
+add_dependencies( full json_value_walk_test )
+
+add_executable( parse_value_paths_test src/parse_value_paths_test.cpp )
+target_link_libraries( parse_value_paths_test PRIVATE json_test )
+add_test( NAME parse_value_paths_test COMMAND parse_value_paths_test )
+add_dependencies( ci_tests parse_value_paths_test )
+add_dependencies( full parse_value_paths_test )
+
 add_executable( deduced_string_escaping_test src/deduced_string_escaping_test.cpp )
 target_link_libraries( deduced_string_escaping_test PRIVATE json_test )
 add_test( NAME deduced_string_escaping_test COMMAND deduced_string_escaping_test WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test_data/" )
