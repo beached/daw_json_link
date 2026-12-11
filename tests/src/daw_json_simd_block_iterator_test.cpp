@@ -79,8 +79,8 @@ namespace daw::json {
 		static constexpr char const child[] = "child";
 		using type =
 		  json_member_list<json_number<id, int>, json_string<text, std::string>,
-		                   json_bool<enabled, bool>,
-		                   json_class<child, simd_iterator_child>>;
+			                 json_bool<enabled, bool>,
+			                 json_class<child, simd_iterator_child>>;
 	};
 
 	template<>
@@ -94,7 +94,7 @@ namespace daw::json {
 		static constexpr char const note[] = "note";
 		using type =
 		  json_member_list<json_array<values, int, std::vector<int>>,
-		                   json_string_null<note, std::optional<std::string>>>;
+			                 json_string_null<note, std::optional<std::string>>>;
 	};
 
 	template<>
@@ -119,7 +119,7 @@ namespace daw::json {
 		static constexpr char const z[] = "z";
 		using type =
 		  json_member_list<json_number<x, double>, json_number<y, double>,
-		                   json_number<z, double>>;
+			                 json_number<z, double>>;
 	};
 } // namespace daw::json
 
@@ -205,7 +205,7 @@ namespace {
 
 	using constructed_number =
 	  daw::json::json_number_no_name<double, daw::json::number_opts_def,
-	                                 parsed_number_constructor>;
+		                               parsed_number_constructor>;
 	using constructed_iterator =
 	  daw::json::experimental::json_simd_block_iterator<constructed_number>;
 
@@ -221,7 +221,7 @@ namespace {
 
 	using constructed_bool =
 	  daw::json::json_bool_no_name<bool, daw::json::bool_opts_def,
-	                               parsed_bool_constructor>;
+		                             parsed_bool_constructor>;
 	using constructed_bool_iterator =
 	  daw::json::experimental::json_simd_block_iterator<constructed_bool>;
 
@@ -995,9 +995,9 @@ namespace {
 			return true;
 		};
 		for( char const *number :
-		     { "1x", "12x", "1.5x", "1.5.5", "1-2", "1+2", "1e5e5", "1e5.5",
-		       "1.5e5.5", "1a", "1:2", "1/2", "1e1x", "1e+-5", "--1", "1.", "1e",
-		       "1e+", "01", "-", "0x10", "1.-5", "1\"2" } ) {
+		     { "1x",      "12x", "1.5x", "1.5.5", "1-2",  "1+2",   "1e5e5", "1e5.5",
+		       "1.5e5.5", "1a",  "1:2",  "1/2",   "1e1x", "1e+-5", "--1",   "1.",
+		       "1e",      "1e+", "01",   "-",     "0x10", "1.-5",  "1\"2" } ) {
 			test_assert( rejects( number ), number );
 		}
 		char const bad_bytes[] = { '/', ':', 'x', '-', '+', '!', '~', '\xff' };
@@ -1060,7 +1060,8 @@ namespace {
 				daw_ensure( count_values<default_iterator>( document ) == 3 );
 				daw_ensure( count_values<unchecked_iterator>( document ) == 3 );
 			}
-			for( char const *bad : { R"(\q)", R"(\x)", R"(\0)", R"(\ )", R"(\\\q)" } ) {
+			for( char const *bad :
+			     { R"(\q)", R"(\x)", R"(\0)", R"(\ )", R"(\\\q)" } ) {
 				auto const document =
 				  R"json(["x",")json" + in_string + bad + R"json(","y"])json";
 				daw_ensure( rejects_array<strict_iterator>( document ) );
@@ -1257,9 +1258,9 @@ namespace {
 		daw_ensure( real_values == real_values.end( ) );
 
 		// Mapped members holding nested containers, whose end is found by depth
-		auto const nested_sum = []( auto values ) {
+		auto const nested_sum = []( auto vals ) {
 			int sum = 0;
-			for( auto const &v : values ) {
+			for( auto const &v : vals ) {
 				for( auto const &row : v.grid ) {
 					for( int i : row ) {
 						sum += i;
@@ -1269,12 +1270,14 @@ namespace {
 			}
 			return sum;
 		};
-		daw_ensure( nested_sum( nested_class_iterator(
-		              R"json([{"grid":[[1,2],[],[3]],"after":1},{"after":2,"grid":[[4],[5,6]]}])json" ) ) ==
-		            321 );
-		daw_ensure( nested_sum( unchecked_nested_class_iterator(
-		              R"json([{"grid":[[1,2],[],[3]],"after":1},{"after":2,"grid":[[4],[5,6]]}])json" ) ) ==
-		            321 );
+		daw_ensure(
+		  nested_sum( nested_class_iterator(
+		    R"json([{"grid":[[1,2],[],[3]],"after":1},{"after":2,"grid":[[4],[5,6]]}])json" ) ) ==
+		  321 );
+		daw_ensure(
+		  nested_sum( unchecked_nested_class_iterator(
+		    R"json([{"grid":[[1,2],[],[3]],"after":1},{"after":2,"grid":[[4],[5,6]]}])json" ) ) ==
+		  321 );
 
 		auto empty = class_iterator( "[]" );
 		daw_ensure( empty == empty.end( ) );
