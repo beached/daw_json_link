@@ -1661,8 +1661,35 @@ namespace daw::json {
 						// end at the document sentinel and still needs bounded parsing.
 						if( bounds.last != r.end( ) or r.source_is_zero_terminated ) {
 							using number_state = json_details::zstring_policy_t<ParseState>;
-							auto state = number_state( bounds.first, bounds.last );
-							return parse_value<JsonMember, false, type>( state );
+							if constexpr( type == JsonParseTypes::Real and
+							              JsonMember::literal_as_string ==
+							                options::LiteralAsStringOpt::Never and
+							              std::is_same_v<typename ParseState::CommentPolicy,
+							                             NoCommentSkippingPolicy> ) {
+								// The digit runs may read up to the end of the document,
+								// so that a run shorter than 8 digits is still converted
+								// in one step.  The end of value check is parse_value's,
+								// with the token bound: a number usually ends exactly at
+								// it, otherwise the next byte must end the value
+								auto state = number_state( bounds.first, r.end( ) );
+								daw_json_assert_weak(
+								  parse_policy_details::is_number_start( *state.first ),
+								  ErrorReason::InvalidNumberStart, state );
+								auto result = construct_value<json_result_t<JsonMember>,
+								                              json_constructor_t<JsonMember>>(
+								  state,
+								  parse_real<json_base_type_t<JsonMember>, false>( state ) );
+								if( DAW_UNLIKELY( state.first != bounds.last ) and
+								    not parse_policy_details::at_end_of_item(
+								      *state.first ) ) {
+									DAW_UNLIKELY_BRANCH
+									error_at( r, state.first, ErrorReason::InvalidEndOfValue );
+								}
+								return result;
+							} else {
+								auto state = number_state( bounds.first, bounds.last );
+								return parse_value<JsonMember, false, type>( state );
+							}
 						}
 					}
 					auto state = ParseState( bounds.first, bounds.last );
