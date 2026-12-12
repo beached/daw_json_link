@@ -58,6 +58,14 @@ struct simd_iterator_real_value {
 	double value;
 };
 
+struct simd_iterator_leading_numbers {
+	int id;
+	unsigned count;
+	double ratio;
+	std::string_view name;
+	int after;
+};
+
 struct simd_iterator_point {
 	double x;
 	double y;
@@ -110,6 +118,19 @@ namespace daw::json {
 	struct json_data_contract<simd_iterator_real_value> {
 		static constexpr char const value[] = "value";
 		using type = json_member_list<json_number<value, double>>;
+	};
+
+	template<>
+	struct json_data_contract<simd_iterator_leading_numbers> {
+		static constexpr char const id[] = "id";
+		static constexpr char const count[] = "count";
+		static constexpr char const ratio[] = "ratio";
+		static constexpr char const name[] = "name";
+		static constexpr char const after[] = "after";
+		using type = json_member_list<
+		  json_number<id, int>, json_number<count, unsigned>,
+		  json_number<ratio, double>, json_string_raw<name, std::string_view>,
+		  json_number<after, int>>;
 	};
 
 	template<>
@@ -469,6 +490,61 @@ namespace {
 			daw_ensure( simd_points[n].z == scalar_points[n].z );
 		}
 		daw_ensure( simd_points[1].x == 4.0 and simd_points[1].z == 6.0 );
+
+		// Move each part of the ordered prefix across a chunk boundary.
+		using buffer = daw::json::json_details::simd_details::simd_class_event_buffer;
+		for( std::size_t n = 0; n < 80; ++n ) {
+			auto const data = "[" + std::string( buffer::chunk_size - n, ' ' ) +
+			  R"({"x": -1.25e-30, "y": 2.5E+30, "z": 0.125, "x": 9, "opts": {"1":[1,true]}}])";
+			auto it = point_iterator( data );
+			auto const p = *it;
+			daw_ensure( p.x == -1.25e-30 and p.y == 2.5e+30 and p.z == 0.125 );
+			++it;
+			daw_ensure( it == point_iterator::end( ) );
+		}
+
+		// Offsets left from an earlier chunk must not be read as members.  The
+		// skipped values vary in size so that the records of two chunks differ
+		for( std::size_t n = 0; n < buffer::chunk_size; ++n ) {
+			auto data = "[" + std::string( n, ' ' );
+			for( std::size_t i = 0; i < 200U; ++i ) {
+				data += i == 0U ? "" : ",";
+				data += R"({"x":)" + std::to_string( i ) +
+				        R"(,"y":2.5,"z":0.125,"opts":[)" +
+				        std::string( i % 7U * 2U, ' ' ) + "1,2]}";
+			}
+			data += ']';
+			std::size_t count = 0;
+			for( auto it = point_iterator( data ); it != point_iterator::end( );
+			     ++it ) {
+				auto const p = *it;
+				daw_ensure( p.x == static_cast<double>( count ) and p.y == 2.5 and
+				            p.z == 0.125 );
+				++count;
+			}
+			daw_ensure( count == 200U );
+		}
+
+		// Numbers of each kind before a string, in and out of mapped order
+		using mixed_iterator = daw::json::experimental::json_simd_block_iterator<
+		  simd_iterator_leading_numbers>;
+		for( std::string_view const record :
+		     { R"({"id":-7,"count":8,"ratio":0.5,"name":"a,b","after":9})",
+		       R"({"id" : -7, "count": 8, "ratio": 0.5, "name": "a,b", "after": 9,})",
+		       R"({"id":-7,"ratio":0.5,"count":8,"name":"a,b","after":9})",
+		       R"({"after":9,"name":"a,b","ratio":0.5,"count":8,"id":-7})",
+		       R"({"id":-7,"id":1,"count":8,"ratio":0.5,"name":"a,b","after":9})" } ) {
+			for( std::size_t n = 0; n < 80U; ++n ) {
+				auto const data = "[" + std::string( buffer::chunk_size - n, ' ' ) +
+				                  std::string( record ) + "]";
+				auto it = mixed_iterator( data );
+				auto const v = *it;
+				daw_ensure( v.id == -7 and v.count == 8U and v.ratio == 0.5 and
+				            v.name == "a,b" and v.after == 9 );
+				++it;
+				daw_ensure( it == mixed_iterator::end( ) );
+			}
+		}
 
 		auto sum = 0.0;
 		for( double d : simd_range<double>( document, "numbers" ) ) {

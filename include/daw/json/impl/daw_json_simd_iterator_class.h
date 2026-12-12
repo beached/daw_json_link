@@ -386,6 +386,21 @@ namespace daw::json {
 				               "sized arrays.  Use json_array_iterator for these "
 				               "classes" );
 
+				/// How many members, from the first, are mapped as numbers.  Nullable
+				/// and custom members are not counted
+				[[nodiscard]] static DAW_CONSTEVAL std::size_t
+				leading_number_count( ) {
+					bool const is_number[] = {
+					  ( JsonMembers::expected_type == JsonParseTypes::Real or
+					    JsonMembers::expected_type == JsonParseTypes::Signed or
+					    JsonMembers::expected_type == JsonParseTypes::Unsigned )... };
+					std::size_t result = 0;
+					while( result < sizeof...( JsonMembers ) and is_number[result] ) {
+						++result;
+					}
+					return result;
+				}
+
 				template<typename ParseState>
 				using locations_type =
 				  decltype( make_locations_info<ParseState, JsonMembers...>( ) );
@@ -414,6 +429,43 @@ namespace daw::json {
 					// The end event, a ']', fails each of the checks below, which only
 					// look at it to name the error
 					using events_t = simd_class_event_buffer;
+					// Consume the leading numeric members directly from this chunk while
+					// they are in mapped order.  An event must remain after the comma,
+					// so that position stays below size.  What it is gets checked by
+					// the next iteration or the loop below
+					DAW_CPP23_STATIC_LOCAL constexpr std::size_t number_count =
+					  leading_number_count( );
+					if constexpr( number_count != 0U ) {
+						for( std::size_t n = 0;
+						     n < number_count and events.size - events.position > 4U;
+						     ++n ) {
+							auto const offsets = events.offsets + events.position;
+							auto const key = events.chunk_first + offsets[0];
+							auto const colon = events.chunk_first + offsets[1];
+							auto const value = events.chunk_first + offsets[2];
+							auto const delimiter = events.chunk_first + offsets[3];
+							auto const name = locations.name( n );
+							if( *key != '"' or *colon != ':' or
+							    colon - key !=
+							      static_cast<std::ptrdiff_t>( name.size( ) + 2 ) or
+							    colon[-1] != '"' or
+							    not names_equal( daw::string_view( key + 1, name.size( ) ),
+							                     name ) or
+							    ( *value != '-' and parse_digit( *value ) >= 10U ) or
+							    *delimiter != ',' ) {
+								break;
+							}
+							if constexpr( not simd_class_allows_trailing_comma ) {
+								// The loop below reports the trailing comma
+								if( events.chunk_first[offsets[4]] == '}' ) {
+									break;
+								}
+							}
+							locations[n].set_range(
+							  ParseState( value, last, class_first, last ) );
+							events.position += 4U;
+						}
+					}
 					auto event = events.take( );
 					while( true ) {
 						if( *event == '}' ) {

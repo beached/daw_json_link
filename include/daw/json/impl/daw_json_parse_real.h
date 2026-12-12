@@ -466,21 +466,11 @@ namespace daw::json {
 					daw_json_assert_weak( skip_end_check or first < last,
 					                      ErrorReason::UnexpectedEndOfData,
 					                      parse_state.copy( first ) );
-					bool negative_exponent = false;
-					switch( *first ) {
-					case '-':
-						negative_exponent = true;
-						[[fallthrough]];
-					case '+':
-						++first;
-						daw_json_assert_weak( ( skip_end_check or first < last ) and
-						                        parse_digit( *first ) < 10U,
-						                      ErrorReason::InvalidNumber );
-						break;
-					default:
-						daw_json_assert_weak( parse_policy_details::is_number( *first ),
-						                      ErrorReason::InvalidNumber );
-					}
+					bool const negative_exponent = *first == '-';
+					first += static_cast<int>( negative_exponent or *first == '+' );
+					daw_json_assert_weak( ( skip_end_check or first < last ) and
+					                        parse_digit( *first ) < 10U,
+					                      ErrorReason::InvalidNumber );
 					while( skip_end_check or first < last ) {
 						auto const digit = parse_digit( *first );
 						if( digit >= 10U ) {
