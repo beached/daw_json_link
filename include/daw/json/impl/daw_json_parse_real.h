@@ -129,6 +129,29 @@ namespace daw::json {
 				                 Accumulator &value ) {
 					std::uint32_t eight = 0;
 					auto num_runs = static_cast<std::size_t>( last - first ) / 8U;
+#if defined( DAW_HAS_SIMD )
+					// The block that fails also converts a tail of 2 to 7 digits from
+					// its non digit mask, instead of the digit loop
+					if constexpr( std::is_same_v<Accumulator, std::uint64_t> ) {
+						if( not use_constexpr_exec_mode<ExecTag>( ) ) {
+							while( num_runs-- > 0 ) {
+								auto const n = simd_parse_8_digits_or_tail( &*first, eight );
+								if( n == 8U ) {
+									value = value * 100'000'000U + eight;
+									first += 8;
+									continue;
+								}
+								if( n != 0U ) {
+									// The byte after the n digits is not a digit
+									value = value * daw::cxmath::pow10( n ) + eight;
+									return first + n;
+								}
+								break;
+							}
+							num_runs = 0;
+						}
+					}
+#endif
 					while( num_runs-- > 0 and try_parse_8_digits<ExecTag>( first, eight ) ) {
 						value = value * static_cast<Accumulator>( 100'000'000U ) +
 						        static_cast<Accumulator>( eight );

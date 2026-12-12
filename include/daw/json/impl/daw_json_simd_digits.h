@@ -13,6 +13,7 @@
 #include "daw/simd/daw_simd.h"
 
 #include <daw/daw_attributes.h>
+#include <daw/daw_cxmath.h>
 
 #include <cstdint>
 
@@ -61,6 +62,36 @@ namespace daw::json {
 				}
 				value = simd_digits_details::combine_8_digits( digits );
 				return true;
+			}
+
+			/// Convert the leading digits of the 8 bytes at ptr.  Returns 8 when
+			/// all 8 are digits.  Returns n, 2 <= n < 8, when the first n are
+			/// digits and the next byte is not; value is then the n digit value.
+			/// Returns 0 when fewer than 2 lead, value is unchanged.  ptr must
+			/// point to 8 readable bytes.  The non digit mask of a failed block
+			/// gives the run length, so the tail costs one more conversion and no
+			/// extra load.  A single digit is cheaper in the caller's digit loop
+			[[nodiscard]] DAW_ATTRIB_INLINE unsigned
+			simd_parse_8_digits_or_tail( char const *ptr,
+			                             std::uint32_t &value ) noexcept {
+				using v8 = daw::simd::vec128<std::uint8_t>;
+				auto const digits = v8::load_low( ptr ) - v8( '0' );
+				auto const bad = sub_sat( digits, v8( 9 ) ).low64( );
+				if( bad == 0 ) {
+					value = simd_digits_details::combine_8_digits( digits );
+					return 8U;
+				}
+				// Lane 0 is the low byte, the first non digit is the lowest non zero
+				// lane
+				auto const n = daw::cxmath::count_trailing_zeros( bad ) / 8U;
+				if( n < 2U ) {
+					return 0U;
+				}
+				// Move the n digits to the high lanes; the low lanes become leading
+				// zeros
+				std::uint64_t const word = digits.low64( ) << ( 64U - 8U * n );
+				value = simd_digits_details::combine_8_digits( v8::load_low( &word ) );
+				return n;
 			}
 		} // namespace json_details
 	} // namespace DAW_JSON_VER
