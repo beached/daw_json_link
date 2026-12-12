@@ -1668,6 +1668,13 @@ add_executable( double_array_iterator_benchmark EXCLUDE_FROM_ALL
 target_link_libraries( double_array_iterator_benchmark PRIVATE json_test )
 add_dependencies( full double_array_iterator_benchmark )
 
+# e.g. double_parse_benchmark test_data/double_bench.json
+add_executable( double_parse_benchmark EXCLUDE_FROM_ALL
+								src/double_parse_benchmark.cpp )
+target_link_libraries( double_parse_benchmark PRIVATE json_test )
+target_compile_features( double_parse_benchmark PRIVATE cxx_std_20 )
+add_dependencies( full double_parse_benchmark )
+
 add_executable( integer_array_iterator_benchmark EXCLUDE_FROM_ALL
 								src/integer_array_iterator_benchmark.cpp )
 target_link_libraries( integer_array_iterator_benchmark PRIVATE json_test )
