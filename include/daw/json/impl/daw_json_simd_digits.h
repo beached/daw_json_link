@@ -65,6 +65,17 @@ namespace daw::json {
 					       ( eights >> 32U );
 				}
 
+				/// The value of the last 4 lanes of digits, 0 to 9, most
+				/// significant first.  The other lanes are ignored
+				[[nodiscard]] DAW_ATTRIB_INLINE std::uint32_t
+				combine_last_4_digits( daw::simd::vec128<std::uint8_t> digits ) noexcept {
+					using v8 = daw::simd::vec128<std::uint8_t>;
+					using v16 = daw::simd::vec128<std::uint16_t>;
+					auto const pairs = mul_add_pairs( digits, v8::pattern( 10, 1 ) );
+					auto const quads = mul_add_pairs( pairs, v16::pattern( 100, 1 ) );
+					return quads.get<3>( );
+				}
+
 				/// Loaded at offset n, lanes 0 to 15 - n are 255 and the rest 0.
 				/// Subtracting it with saturation clears the lanes before the last n
 				alignas( 32 ) inline constexpr std::uint8_t leading_lanes_mask[32] = {
@@ -120,7 +131,9 @@ namespace daw::json {
 				          .is_zero( ) ) {
 					return false;
 				}
-				value = simd_digits_details::combine_16_digits( high ) *
+				// At most 4 digits, in the last lanes of high
+				value = static_cast<std::uint64_t>(
+				          simd_digits_details::combine_last_4_digits( high ) ) *
 				          10'000'000'000'000'000ULL +
 				        simd_digits_details::combine_16_digits( low );
 				return true;
