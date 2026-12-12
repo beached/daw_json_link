@@ -1611,6 +1611,12 @@ add_test( NAME daw_json_simd_block_iterator_test
 add_dependencies( ci_tests daw_json_simd_block_iterator_test )
 add_dependencies( full daw_json_simd_block_iterator_test )
 
+add_executable( known_bounds_integer_test src/known_bounds_integer_test.cpp )
+target_link_libraries( known_bounds_integer_test json_test )
+add_test( NAME known_bounds_integer_test COMMAND known_bounds_integer_test )
+add_dependencies( ci_tests known_bounds_integer_test )
+add_dependencies( full known_bounds_integer_test )
+
 add_executable( lexer_cursor_test src/lexer_cursor_test.cpp )
 target_link_libraries( lexer_cursor_test PRIVATE json_test )
 add_test( NAME lexer_cursor_test COMMAND lexer_cursor_test )

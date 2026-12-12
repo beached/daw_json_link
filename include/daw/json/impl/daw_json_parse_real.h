@@ -17,6 +17,7 @@
 #include "daw/json/impl/daw_json_parse_real_eisellemire.h"
 #include "daw/json/impl/daw_json_parse_real_power10.h"
 #include "daw/json/impl/daw_json_parse_unsigned_int.h"
+#include "daw/json/impl/daw_json_simd_digits.h"
 #include "daw/json/impl/daw_json_skip.h"
 #include "daw/json/impl/daw_json_type_options.h"
 
@@ -33,19 +34,6 @@
 #include <cstring>
 #include <limits>
 #include <type_traits>
-
-// The digit tail of a known bounds number is read with one 8 byte load that
-// can extend past the number.  It never crosses a page so it cannot fault, but
-// sanitizers report the bytes outside the number.  Under a sanitizer only the
-// digits are copied
-#if defined( __SANITIZE_ADDRESS__ ) or defined( __SANITIZE_HWADDRESS__ )
-#define DAW_JSON_NO_OVERREAD 1
-#elif defined( __has_feature )
-#if __has_feature( address_sanitizer ) or \
-  __has_feature( hwaddress_sanitizer ) or __has_feature( memory_sanitizer )
-#define DAW_JSON_NO_OVERREAD 1
-#endif
-#endif
 
 namespace daw::json {
 	inline namespace DAW_JSON_VER {
