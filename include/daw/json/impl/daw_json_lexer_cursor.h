@@ -521,6 +521,89 @@ namespace daw::json {
 					return token_count;
 				}
 
+				struct structural_fill_result {
+					// The entries in offsets, with those that were there
+					std::uint32_t size;
+					// Where the next fill starts
+					std::size_t indexed;
+				};
+
+				/// Write the structural offsets of [begin, end) of doc after the size
+				/// already in offsets, until the next blocks may not fit in capacity.
+				/// At least minimum entries are there after, unless end is reached.
+				/// Filling in one loop, instead of chunks sized to the room left, has
+				/// only its end mispredicted.  carry is as in build_structural_chunk.
+				/// capacity is at least 3 blocks and minimum + block_size, and offsets
+				/// has room for structural_index_padding more
+				[[nodiscard]] static inline structural_fill_result
+				fill_structural_index( char const *doc, std::size_t begin,
+				                       std::size_t end, chunk_carry &carry_io,
+				                       std::uint32_t *offsets, std::uint32_t size,
+				                       std::uint32_t minimum,
+				                       std::uint32_t capacity ) {
+					// A copy, as offsets could alias it
+					auto carry = carry_io;
+					auto block_offset = begin;
+					auto const full_end = end - ( end - begin ) % block_size;
+					auto const pair_end =
+					  full_end - ( full_end - begin ) % ( 2U * block_size );
+					// The capacity is checked every other block.  An output pointer and
+					// its last value, instead of the size, offsets and capacity, leave
+					// clang enough registers for the loop
+					auto *out = offsets + size;
+#if defined( DAW_HAS_AVX2_SIMD )
+					// The lag of build_structural_chunk is faster with AVX2
+					auto *const out_last = offsets + ( capacity - 3U * block_size );
+					if( block_offset < pair_end and out <= out_last ) {
+						auto previous_events = std::uint64_t{ 0 };
+						auto previous_offset = std::uint32_t{ 0 };
+						auto const lagged_block = [&]( std::size_t offset ) {
+							auto const classified =
+							  classify_block<false>( doc + offset, block_size, carry );
+							carry = classified.carry;
+							out += daw::simd_impl::flatten_bits(
+							  previous_events, previous_offset, out );
+							previous_events = classified.events;
+							previous_offset = static_cast<std::uint32_t>( offset );
+						};
+						do {
+							lagged_block( block_offset );
+							lagged_block( block_offset + block_size );
+							block_offset += 2U * block_size;
+						} while( block_offset < pair_end and out <= out_last );
+						out += daw::simd_impl::flatten_bits(
+						  previous_events, previous_offset, out );
+					}
+#else
+					auto *const out_last = offsets + ( capacity - 2U * block_size );
+					while( block_offset < pair_end and out <= out_last ) {
+						out += index_block( doc, block_offset, block_size, carry, out );
+						out += index_block(
+						  doc, block_offset + block_size, block_size, carry, out );
+						block_offset += 2U * block_size;
+					}
+#endif
+					size = static_cast<std::uint32_t>( out - offsets );
+					// The last full block, or what minimum needs when there was no room
+					// for two
+					while( block_offset < full_end and
+					       ( size < minimum or
+					         ( full_end - block_offset == block_size and
+					           size + block_size <= capacity ) ) ) {
+						size += index_block(
+						  doc, block_offset, block_size, carry, &offsets[size] );
+						block_offset += block_size;
+					}
+					if( block_offset == full_end and block_offset < end and
+					    size + block_size <= capacity ) {
+						size += index_block(
+						  doc, block_offset, end - block_offset, carry, &offsets[size] );
+						block_offset = end;
+					}
+					carry_io = carry;
+					return { size, block_offset };
+				}
+
 				/// The first event at or after first, whatever was popped before.
 				/// nullptr when there is none before the end of the data
 				[[nodiscard]] inline char const *peek( char const *first ) {
