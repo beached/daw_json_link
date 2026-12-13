@@ -555,60 +555,65 @@ $(function() {
 <div class="line"><a id="l00524" name="l00524"></a><span class="lineno">  524</span>        parse_state.set_class_position( );</div>
 <div class="line"><a id="l00525" name="l00525"></a><span class="lineno">  525</span>        parse_state.remove_prefix( );</div>
 <div class="line"><a id="l00526" name="l00526"></a><span class="lineno">  526</span>        parse_state.trim_left( );</div>
-<div class="line"><a id="l00527" name="l00527"></a><span class="lineno">  527</span> </div>
-<div class="line"><a id="l00528" name="l00528"></a><span class="lineno">  528</span>        std::size_t current_idx = 0;</div>
-<div class="line"><a id="l00529" name="l00529"></a><span class="lineno">  529</span> </div>
-<div class="line"><a id="l00530" name="l00530"></a><span class="lineno">  530</span>        <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( <a class="code hl_variable" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__traits_8h_03.html#a4e86d3cf0b7e1d884067672674ed66b9">is_pinned_type_v&lt;json_result_t&lt;JsonClass&gt;</a>&gt; ) {</div>
-<div class="line"><a id="l00531" name="l00531"></a><span class="lineno">  531</span>          <span class="keyword">auto</span> <span class="keyword">const</span> run_after_parse = daw::on_exit_success( [&amp;] {</div>
-<div class="line"><a id="l00532" name="l00532"></a><span class="lineno">  532</span>            ordered_class_cleanup&lt;all_json_members_must_exist_v&lt;T, ParseState&gt;,</div>
-<div class="line"><a id="l00533" name="l00533"></a><span class="lineno">  533</span>                                  ParseState,</div>
-<div class="line"><a id="l00534" name="l00534"></a><span class="lineno">  534</span>                                  <span class="keyword">decltype</span>( old_class_pos )&gt;( parse_state,</div>
-<div class="line"><a id="l00535" name="l00535"></a><span class="lineno">  535</span>                                                              old_class_pos );</div>
-<div class="line"><a id="l00536" name="l00536"></a><span class="lineno">  536</span>          } );</div>
-<div class="line"><a id="l00537" name="l00537"></a><span class="lineno">  537</span>          (void)run_after_parse;</div>
-<div class="line"><a id="l00538" name="l00538"></a><span class="lineno">  538</span>          <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( <a class="code hl_variable" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__traits_8h_03.html#adfa93c674de4c9d52a074d2d8d24c46b">should_construct_explicitly_v</a>&lt;Constructor,</div>
-<div class="line"><a id="l00539" name="l00539"></a><span class="lineno">  539</span>                                                      T,</div>
-<div class="line"><a id="l00540" name="l00540"></a><span class="lineno">  540</span>                                                      ParseState&gt; ) {</div>
-<div class="line"><a id="l00541" name="l00541"></a><span class="lineno">  541</span>            <span class="keywordflow">return</span> T{ parse_ordered_class_member&lt;JsonMembers&gt;(</div>
-<div class="line"><a id="l00542" name="l00542"></a><span class="lineno">  542</span>              current_idx, parse_state )... };</div>
-<div class="line"><a id="l00543" name="l00543"></a><span class="lineno">  543</span>          } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00544" name="l00544"></a><span class="lineno">  544</span>            <span class="keywordflow">return</span> construct_value_tp&lt;T, Constructor&gt;(</div>
-<div class="line"><a id="l00545" name="l00545"></a><span class="lineno">  545</span>              parse_state,</div>
-<div class="line"><a id="l00546" name="l00546"></a><span class="lineno">  546</span>              fwd_pack{ parse_ordered_class_member&lt;JsonMembers&gt;(</div>
-<div class="line"><a id="l00547" name="l00547"></a><span class="lineno">  547</span>                current_idx, parse_state )... } );</div>
-<div class="line"><a id="l00548" name="l00548"></a><span class="lineno">  548</span>          }</div>
-<div class="line"><a id="l00549" name="l00549"></a><span class="lineno">  549</span>        } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00550" name="l00550"></a><span class="lineno">  550</span>          <span class="keyword">auto</span> result = [&amp;] {</div>
-<div class="line"><a id="l00551" name="l00551"></a><span class="lineno">  551</span>            <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( <a class="code hl_variable" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__traits_8h_03.html#adfa93c674de4c9d52a074d2d8d24c46b">should_construct_explicitly_v</a>&lt;Constructor,</div>
-<div class="line"><a id="l00552" name="l00552"></a><span class="lineno">  552</span>                                                        T,</div>
-<div class="line"><a id="l00553" name="l00553"></a><span class="lineno">  553</span>                                                        ParseState&gt; ) {</div>
-<div class="line"><a id="l00554" name="l00554"></a><span class="lineno">  554</span>              <span class="keywordflow">return</span> T{ parse_ordered_class_member&lt;JsonMembers&gt;(</div>
-<div class="line"><a id="l00555" name="l00555"></a><span class="lineno">  555</span>                current_idx, parse_state )... };</div>
-<div class="line"><a id="l00556" name="l00556"></a><span class="lineno">  556</span>            } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00557" name="l00557"></a><span class="lineno">  557</span>              <span class="keywordflow">return</span> construct_value_tp&lt;T, Constructor&gt;(</div>
-<div class="line"><a id="l00558" name="l00558"></a><span class="lineno">  558</span>                parse_state,</div>
-<div class="line"><a id="l00559" name="l00559"></a><span class="lineno">  559</span>                fwd_pack{ parse_ordered_class_member&lt;JsonMembers&gt;(</div>
-<div class="line"><a id="l00560" name="l00560"></a><span class="lineno">  560</span>                  current_idx, parse_state )... } );</div>
-<div class="line"><a id="l00561" name="l00561"></a><span class="lineno">  561</span>            }</div>
-<div class="line"><a id="l00562" name="l00562"></a><span class="lineno">  562</span>          }( );</div>
-<div class="line"><a id="l00563" name="l00563"></a><span class="lineno">  563</span>          <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( all_json_members_must_exist_v&lt;T, ParseState&gt; ) {</div>
-<div class="line"><a id="l00564" name="l00564"></a><span class="lineno">  564</span>            parse_state.trim_left( );</div>
-<div class="line"><a id="l00565" name="l00565"></a><span class="lineno">  565</span>            <a class="code hl_define" href="daw__json__assert_8h.html#a728389a742b837d2170f62d34d78ddf4">daw_json_assert_weak</a>( parse_state.front( ) == <span class="charliteral">&#39;]&#39;</span>,</div>
-<div class="line"><a id="l00566" name="l00566"></a><span class="lineno">  566</span>                                  ErrorReason::UnknownMember,</div>
-<div class="line"><a id="l00567" name="l00567"></a><span class="lineno">  567</span>                                  parse_state );</div>
-<div class="line"><a id="l00568" name="l00568"></a><span class="lineno">  568</span>            parse_state.remove_prefix( );</div>
+<div class="line"><a id="l00527" name="l00527"></a><span class="lineno">  527</span>        <span class="comment">// Each member moves past the comma before it, the first has none</span></div>
+<div class="line"><a id="l00528" name="l00528"></a><span class="lineno">  528</span>        <a class="code hl_define" href="daw__json__assert_8h.html#a728389a742b837d2170f62d34d78ddf4">daw_json_assert_weak</a>( not parse_state.has_more( ) or</div>
+<div class="line"><a id="l00529" name="l00529"></a><span class="lineno">  529</span>                                parse_state.front( ) != <span class="charliteral">&#39;,&#39;</span>,</div>
+<div class="line"><a id="l00530" name="l00530"></a><span class="lineno">  530</span>                              ErrorReason::InvalidStartOfValue,</div>
+<div class="line"><a id="l00531" name="l00531"></a><span class="lineno">  531</span>                              parse_state );</div>
+<div class="line"><a id="l00532" name="l00532"></a><span class="lineno">  532</span> </div>
+<div class="line"><a id="l00533" name="l00533"></a><span class="lineno">  533</span>        std::size_t current_idx = 0;</div>
+<div class="line"><a id="l00534" name="l00534"></a><span class="lineno">  534</span> </div>
+<div class="line"><a id="l00535" name="l00535"></a><span class="lineno">  535</span>        <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( <a class="code hl_variable" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__traits_8h_03.html#a4e86d3cf0b7e1d884067672674ed66b9">is_pinned_type_v&lt;json_result_t&lt;JsonClass&gt;</a>&gt; ) {</div>
+<div class="line"><a id="l00536" name="l00536"></a><span class="lineno">  536</span>          <span class="keyword">auto</span> <span class="keyword">const</span> run_after_parse = daw::on_exit_success( [&amp;] {</div>
+<div class="line"><a id="l00537" name="l00537"></a><span class="lineno">  537</span>            ordered_class_cleanup&lt;all_json_members_must_exist_v&lt;T, ParseState&gt;,</div>
+<div class="line"><a id="l00538" name="l00538"></a><span class="lineno">  538</span>                                  ParseState,</div>
+<div class="line"><a id="l00539" name="l00539"></a><span class="lineno">  539</span>                                  <span class="keyword">decltype</span>( old_class_pos )&gt;( parse_state,</div>
+<div class="line"><a id="l00540" name="l00540"></a><span class="lineno">  540</span>                                                              old_class_pos );</div>
+<div class="line"><a id="l00541" name="l00541"></a><span class="lineno">  541</span>          } );</div>
+<div class="line"><a id="l00542" name="l00542"></a><span class="lineno">  542</span>          (void)run_after_parse;</div>
+<div class="line"><a id="l00543" name="l00543"></a><span class="lineno">  543</span>          <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( <a class="code hl_variable" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__traits_8h_03.html#adfa93c674de4c9d52a074d2d8d24c46b">should_construct_explicitly_v</a>&lt;Constructor,</div>
+<div class="line"><a id="l00544" name="l00544"></a><span class="lineno">  544</span>                                                      T,</div>
+<div class="line"><a id="l00545" name="l00545"></a><span class="lineno">  545</span>                                                      ParseState&gt; ) {</div>
+<div class="line"><a id="l00546" name="l00546"></a><span class="lineno">  546</span>            <span class="keywordflow">return</span> T{ parse_ordered_class_member&lt;JsonMembers&gt;(</div>
+<div class="line"><a id="l00547" name="l00547"></a><span class="lineno">  547</span>              current_idx, parse_state )... };</div>
+<div class="line"><a id="l00548" name="l00548"></a><span class="lineno">  548</span>          } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00549" name="l00549"></a><span class="lineno">  549</span>            <span class="keywordflow">return</span> construct_value_tp&lt;T, Constructor&gt;(</div>
+<div class="line"><a id="l00550" name="l00550"></a><span class="lineno">  550</span>              parse_state,</div>
+<div class="line"><a id="l00551" name="l00551"></a><span class="lineno">  551</span>              fwd_pack{ parse_ordered_class_member&lt;JsonMembers&gt;(</div>
+<div class="line"><a id="l00552" name="l00552"></a><span class="lineno">  552</span>                current_idx, parse_state )... } );</div>
+<div class="line"><a id="l00553" name="l00553"></a><span class="lineno">  553</span>          }</div>
+<div class="line"><a id="l00554" name="l00554"></a><span class="lineno">  554</span>        } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00555" name="l00555"></a><span class="lineno">  555</span>          <span class="keyword">auto</span> result = [&amp;] {</div>
+<div class="line"><a id="l00556" name="l00556"></a><span class="lineno">  556</span>            <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( <a class="code hl_variable" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__traits_8h_03.html#adfa93c674de4c9d52a074d2d8d24c46b">should_construct_explicitly_v</a>&lt;Constructor,</div>
+<div class="line"><a id="l00557" name="l00557"></a><span class="lineno">  557</span>                                                        T,</div>
+<div class="line"><a id="l00558" name="l00558"></a><span class="lineno">  558</span>                                                        ParseState&gt; ) {</div>
+<div class="line"><a id="l00559" name="l00559"></a><span class="lineno">  559</span>              <span class="keywordflow">return</span> T{ parse_ordered_class_member&lt;JsonMembers&gt;(</div>
+<div class="line"><a id="l00560" name="l00560"></a><span class="lineno">  560</span>                current_idx, parse_state )... };</div>
+<div class="line"><a id="l00561" name="l00561"></a><span class="lineno">  561</span>            } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00562" name="l00562"></a><span class="lineno">  562</span>              <span class="keywordflow">return</span> construct_value_tp&lt;T, Constructor&gt;(</div>
+<div class="line"><a id="l00563" name="l00563"></a><span class="lineno">  563</span>                parse_state,</div>
+<div class="line"><a id="l00564" name="l00564"></a><span class="lineno">  564</span>                fwd_pack{ parse_ordered_class_member&lt;JsonMembers&gt;(</div>
+<div class="line"><a id="l00565" name="l00565"></a><span class="lineno">  565</span>                  current_idx, parse_state )... } );</div>
+<div class="line"><a id="l00566" name="l00566"></a><span class="lineno">  566</span>            }</div>
+<div class="line"><a id="l00567" name="l00567"></a><span class="lineno">  567</span>          }( );</div>
+<div class="line"><a id="l00568" name="l00568"></a><span class="lineno">  568</span>          <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( all_json_members_must_exist_v&lt;T, ParseState&gt; ) {</div>
 <div class="line"><a id="l00569" name="l00569"></a><span class="lineno">  569</span>            parse_state.trim_left( );</div>
-<div class="line"><a id="l00570" name="l00570"></a><span class="lineno">  570</span>          } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00571" name="l00571"></a><span class="lineno">  571</span>            skip_rest_of_array&lt;true&gt;( parse_state );</div>
-<div class="line"><a id="l00572" name="l00572"></a><span class="lineno">  572</span>          }</div>
-<div class="line"><a id="l00573" name="l00573"></a><span class="lineno">  573</span>          parse_state.set_class_position( old_class_pos );</div>
-<div class="line"><a id="l00574" name="l00574"></a><span class="lineno">  574</span>          <span class="keywordflow">return</span> result;</div>
-<div class="line"><a id="l00575" name="l00575"></a><span class="lineno">  575</span>        }</div>
-<div class="line"><a id="l00576" name="l00576"></a><span class="lineno">  576</span>      }</div>
-<div class="line"><a id="l00577" name="l00577"></a><span class="lineno">  577</span>    } <span class="comment">// namespace json_details</span></div>
-<div class="line"><a id="l00578" name="l00578"></a><span class="lineno">  578</span>  } <span class="comment">// namespace DAW_JSON_VER</span></div>
+<div class="line"><a id="l00570" name="l00570"></a><span class="lineno">  570</span>            <a class="code hl_define" href="daw__json__assert_8h.html#a728389a742b837d2170f62d34d78ddf4">daw_json_assert_weak</a>( parse_state.front( ) == <span class="charliteral">&#39;]&#39;</span>,</div>
+<div class="line"><a id="l00571" name="l00571"></a><span class="lineno">  571</span>                                  ErrorReason::UnknownMember,</div>
+<div class="line"><a id="l00572" name="l00572"></a><span class="lineno">  572</span>                                  parse_state );</div>
+<div class="line"><a id="l00573" name="l00573"></a><span class="lineno">  573</span>            parse_state.remove_prefix( );</div>
+<div class="line"><a id="l00574" name="l00574"></a><span class="lineno">  574</span>            parse_state.trim_left( );</div>
+<div class="line"><a id="l00575" name="l00575"></a><span class="lineno">  575</span>          } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00576" name="l00576"></a><span class="lineno">  576</span>            skip_rest_of_array&lt;true&gt;( parse_state );</div>
+<div class="line"><a id="l00577" name="l00577"></a><span class="lineno">  577</span>          }</div>
+<div class="line"><a id="l00578" name="l00578"></a><span class="lineno">  578</span>          parse_state.set_class_position( old_class_pos );</div>
+<div class="line"><a id="l00579" name="l00579"></a><span class="lineno">  579</span>          <span class="keywordflow">return</span> result;</div>
+<div class="line"><a id="l00580" name="l00580"></a><span class="lineno">  580</span>        }</div>
+<div class="line"><a id="l00581" name="l00581"></a><span class="lineno">  581</span>      }</div>
+<div class="line"><a id="l00582" name="l00582"></a><span class="lineno">  582</span>    } <span class="comment">// namespace json_details</span></div>
+<div class="line"><a id="l00583" name="l00583"></a><span class="lineno">  583</span>  } <span class="comment">// namespace DAW_JSON_VER</span></div>
 </div>
-<div class="line"><a id="l00579" name="l00579"></a><span class="lineno">  579</span>} <span class="comment">// namespace daw::json</span></div>
+<div class="line"><a id="l00584" name="l00584"></a><span class="lineno">  584</span>} <span class="comment">// namespace daw::json</span></div>
 <div class="ttc" id="adaw__json__assert_8h_html"><div class="ttname"><a href="daw__json__assert_8h.html">daw_json_assert.h</a></div></div>
 <div class="ttc" id="adaw__json__assert_8h_html_a728389a742b837d2170f62d34d78ddf4"><div class="ttname"><a href="daw__json__assert_8h.html#a728389a742b837d2170f62d34d78ddf4">daw_json_assert_weak</a></div><div class="ttdeci">#define daw_json_assert_weak(Bool,...)</div><div class="ttdoc">Assert that Bool is true when in Checked Input mode If false pass rest of args to daw_json_error.</div><div class="ttdef"><b>Definition</b> <a href="daw__json__assert_8h_source.html#l00256">daw_json_assert.h:256</a></div></div>
 <div class="ttc" id="adaw__json__assert_8h_html_aa08d5b456f511ea5d387f849f8764643"><div class="ttname"><a href="daw__json__assert_8h.html#aa08d5b456f511ea5d387f849f8764643">daw_json_ensure</a></div><div class="ttdeci">#define daw_json_ensure(Bool,...)</div><div class="ttdoc">Ensure that Bool is true. If false pass rest of args to daw_json_error.</div><div class="ttdef"><b>Definition</b> <a href="daw__json__assert_8h_source.html#l00189">daw_json_assert.h:189</a></div></div>
