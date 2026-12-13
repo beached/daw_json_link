@@ -89,8 +89,8 @@ namespace {
 
 	template<typename T>
 	bool is_finite( T v ) {
-		return v == v and not( v == std::numeric_limits<T>::infinity( ) ) and
-		       not( v == -std::numeric_limits<T>::infinity( ) );
+		return v == v and not( v == daw::numeric_limits<T>::infinity( ) ) and
+		       not( v == -daw::numeric_limits<T>::infinity( ) );
 	}
 
 	/// Negative zero keeps its sign by default, so the bits must match
@@ -196,8 +196,8 @@ namespace {
 	template<typename T>
 	std::vector<T> wide_values( int random_count ) {
 		auto result = std::vector<T>( );
-		auto value = std::numeric_limits<T>::denorm_min( );
-		auto const max = std::numeric_limits<T>::max( );
+		auto value = daw::numeric_limits<T>::denorm_min( );
+		auto const max = daw::numeric_limits<T>::max( );
 		while( true ) {
 			result.push_back( value );
 			result.push_back( T( -value ) );
@@ -238,9 +238,9 @@ namespace {
 		daw_ensure( out<F::Scientific>( T( 65504.0f ) ) == "6.55e4" );
 		daw_ensure( out<F::Auto>( T( 65504.0f ) ) == "65500" );
 		daw_ensure( out<F::Decimal>( T( 65504.0f ) ) == "65500.0" );
-		daw_ensure( out<F::Scientific>( std::numeric_limits<T>::denorm_min( ) ) ==
+		daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::denorm_min( ) ) ==
 		            "6e-8" );
-		daw_ensure( out<F::Decimal>( std::numeric_limits<T>::denorm_min( ) ) ==
+		daw_ensure( out<F::Decimal>( daw::numeric_limits<T>::denorm_min( ) ) ==
 		            "0.00000006" );
 		// 2^-6: the nearest 4 digits, 0.01562, is below the narrower lower
 		// half of the interval at a binade boundary
@@ -258,10 +258,10 @@ namespace {
 	void bfloat16_text( ) {
 		using T = std::bfloat16_t;
 		daw_ensure( out<F::Scientific>( T( 0.1f ) ) == "1e-1" );
-		daw_ensure( out<F::Scientific>( std::numeric_limits<T>::max( ) ) ==
+		daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::max( ) ) ==
 		            "3.39e38" );
 		// Upstream Ryu rounds 0 up to 1e-40 here
-		daw_ensure( out<F::Scientific>( std::numeric_limits<T>::denorm_min( ) ) ==
+		daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::denorm_min( ) ) ==
 		            "9e-41" );
 		// 962560: upstream Ryu treats the dropped 560 as a tie and gives 9.62e5
 		daw_ensure( out<F::Scientific>( T( 962560.0f ) ) == "9.63e5" );
@@ -274,7 +274,7 @@ namespace {
 	void float32_64_text( ) {
 #if defined( __STDCPP_FLOAT32_T__ )
 		daw_ensure( out<F::Scientific>( std::float32_t( 0.1f ) ) == "1e-1" );
-		daw_ensure( out<F::Scientific>( std::numeric_limits<std::float32_t>::max( ) ) ==
+		daw_ensure( out<F::Scientific>( daw::numeric_limits<std::float32_t>::max( ) ) ==
 		            "3.4028235e38" );
 		daw_ensure( out<F::Auto, 3>( std::float32_t( 1.125f ) ) == "1.12" );
 #endif
@@ -294,13 +294,13 @@ namespace {
 			daw_ensure( out<F::Scientific>( 1.0L / 3 ) ==
 			            "3.3333333333333333334e-1" );
 			daw_ensure( out<F::Auto>( 1.0L / 3 ) == "0.33333333333333333334" );
-			daw_ensure( out<F::Scientific>( std::numeric_limits<T>::max( ) ) ==
+			daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::max( ) ) ==
 			            "1.189731495357231765e4932" );
-			daw_ensure( out<F::Minimum>( std::numeric_limits<T>::max( ) ) ==
+			daw_ensure( out<F::Minimum>( daw::numeric_limits<T>::max( ) ) ==
 			            "1189731495357231765" + std::string( 4914, '0' ) );
-			daw_ensure( out<F::Scientific>( std::numeric_limits<T>::denorm_min( ) ) ==
+			daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::denorm_min( ) ) ==
 			            "4e-4951" );
-			daw_ensure( out<F::Decimal>( std::numeric_limits<T>::denorm_min( ) ) ==
+			daw_ensure( out<F::Decimal>( daw::numeric_limits<T>::denorm_min( ) ) ==
 			            "0." + std::string( 4950, '0' ) + "4" );
 			// 76167633843387101634560: upstream Ryu gives ...634e3
 			daw_ensure( out<F::Scientific>( 7.6167633843387101635e22L ) ==
@@ -315,7 +315,7 @@ namespace {
 			daw_ensure( out<F::Scientific, 2>( 1.0L / 3 ) == "3.33e-1" );
 			daw_ensure( out<F::Scientific, 40>( 1.5L ) ==
 			            "1.5" + std::string( 39, '0' ) + "e0" );
-			daw_ensure( out<F::Scientific, 3>( std::numeric_limits<T>::max( ) ) ==
+			daw_ensure( out<F::Scientific, 3>( daw::numeric_limits<T>::max( ) ) ==
 			            "1.190e4932" );
 			daw_ensure( out<F::Auto, 3>( 1.125L ) == "1.12" );
 			daw_ensure( out<F::Decimal, 5>( 1.0L / 3 ) == "0.33333" );
@@ -330,9 +330,9 @@ namespace {
 		daw_ensure( out<F::Scientific>( T( 1 ) / 10 ) == "1e-1" );
 		daw_ensure( out<F::Scientific>( T( 1 ) / 3 ) ==
 		            "3.333333333333333333333333333333333e-1" );
-		daw_ensure( out<F::Scientific>( std::numeric_limits<T>::max( ) ) ==
+		daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::max( ) ) ==
 		            "1.189731495357231765085759326628007e4932" );
-		daw_ensure( out<F::Scientific>( std::numeric_limits<T>::denorm_min( ) ) ==
+		daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::denorm_min( ) ) ==
 		            "6e-4966" );
 		// upstream Ryu gives ...266e37
 		auto const tie_like =
@@ -349,7 +349,7 @@ namespace {
 		            "3333333333.3333333333333333333333335" + std::string( 5, '0' ) );
 		daw_ensure( out<F::Decimal, 40>( T( 1 ) / 3 ) ==
 		            "0.3333333333333333333333333333333333000000" );
-		daw_ensure( out<F::Scientific, 3>( std::numeric_limits<T>::max( ) ) ==
+		daw_ensure( out<F::Scientific, 3>( daw::numeric_limits<T>::max( ) ) ==
 		            "1.190e4932" );
 	}
 #endif
@@ -363,9 +363,9 @@ namespace {
 		daw_ensure( out<F::Auto>( T( 1 ) / 10 ) == "0.1" );
 		daw_ensure( out<F::Scientific>( T( 1 ) / 3 ) ==
 		            "3.333333333333333333333333333333333e-1" );
-		daw_ensure( out<F::Scientific>( std::numeric_limits<T>::max( ) ) ==
+		daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::max( ) ) ==
 		            "1.189731495357231765085759326628007e4932" );
-		daw_ensure( out<F::Scientific>( std::numeric_limits<T>::denorm_min( ) ) ==
+		daw_ensure( out<F::Scientific>( daw::numeric_limits<T>::denorm_min( ) ) ==
 		            "6e-4966" );
 		daw_ensure( out<F::Scientific, 3>( T( 1 ) / 3 ) == "3.333e-1" );
 		daw_ensure( out<F::Decimal, 2>( T( 1 ) / 8 ) == "0.12" );
@@ -639,8 +639,8 @@ namespace {
 	/// NaN and infinity are errors unless the mapping allows them as strings
 	template<typename T>
 	void nan_and_infinity( ) {
-		constexpr T nan = std::numeric_limits<T>::quiet_NaN( );
-		constexpr T inf = std::numeric_limits<T>::infinity( );
+		constexpr T nan = daw::numeric_limits<T>::quiet_NaN( );
+		constexpr T inf = daw::numeric_limits<T>::infinity( );
 		using allow_both = daw::json::json_number_no_name<
 		  T, options::number_opt( options::LiteralAsStringOpt::Maybe,
 		                          options::JsonNumberErrors::AllowNanInf )>;
@@ -696,7 +696,7 @@ namespace {
 #endif
 #if defined( __STDCPP_BFLOAT16_T__ )
 	static_assert( decimal_is( daw::ryu_generic_128::to_decimal(
-	                             std::numeric_limits<std::bfloat16_t>::denorm_min( ) ),
+	                             daw::numeric_limits<std::bfloat16_t>::denorm_min( ) ),
 	                           9, -41 ) );
 #endif
 #if defined( __STDCPP_FLOAT128_T__ )
@@ -716,15 +716,15 @@ namespace {
 	static_assert( dragonbox_is(
 	  daw::jkj::dragonbox::to_decimal( std::float16_t( 65504.0f ) ), 655, 2 ) );
 	static_assert( dragonbox_is(
-	  daw::jkj::dragonbox::to_decimal( std::numeric_limits<std::float16_t>::denorm_min( ) ),
+	  daw::jkj::dragonbox::to_decimal( daw::numeric_limits<std::float16_t>::denorm_min( ) ),
 	  6, -8 ) );
 #endif
 #if defined( __STDCPP_BFLOAT16_T__ )
 	static_assert( dragonbox_is( daw::jkj::dragonbox::to_decimal(
-	                               std::numeric_limits<std::bfloat16_t>::denorm_min( ) ),
+	                               daw::numeric_limits<std::bfloat16_t>::denorm_min( ) ),
 	                             9, -41 ) );
 	static_assert( dragonbox_is( daw::jkj::dragonbox::to_decimal(
-	                               -std::numeric_limits<std::bfloat16_t>::denorm_min( ) ),
+	                               -daw::numeric_limits<std::bfloat16_t>::denorm_min( ) ),
 	                             9, -41 ) );
 #endif
 } // namespace
