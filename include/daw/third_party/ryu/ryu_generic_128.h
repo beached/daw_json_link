@@ -49,7 +49,9 @@
 
 #include <daw/daw_arith_traits.h>
 #include <daw/daw_bit_cast.h>
+#include <daw/daw_cxmath.h>
 
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <type_traits>
@@ -597,12 +599,13 @@ namespace daw::ryu_generic_128 {
 				  ( static_cast<std::uint64_t>( e ) * std::uint64_t{ 196742565691928ULL } ) >> 48U );
 			}
 
-			/// (a * b) >> shift, plus corr, low 256 bits.  a is 128 bits, b is
-			/// 256 bits; 0 < shift < 256
-			[[nodiscard]] constexpr uint256
-			mul_128_256_shift( std::uint64_t const ( &a )[2],
-			                   std::uint64_t const ( &b )[4], std::uint32_t shift,
-			                   std::uint32_t corr ) noexcept {
+			struct uint384 {
+				uint128_t low, middle, high;
+			};
+
+			[[nodiscard]] constexpr uint384
+			mul_128_256( std::uint64_t const ( &a )[2],
+			             std::uint64_t const ( &b )[4] ) noexcept {
 				uint128_t const b00 = u128( a[0] ) * u128( b[0] ); // 0
 				uint128_t const b01 = u128( a[0] ) * u128( b[1] ); // 64
 				uint128_t const b02 = u128( a[0] ) * u128( b[2] ); // 128
@@ -629,21 +632,24 @@ namespace daw::ryu_generic_128 {
 				uint128_t const p2 =
 				  b13 + ( s3 >> 64U ) + c2 + ( c3 << 64U ) + d1 + d2; // 256
 
-				uint128_t r0{ };
-				uint128_t r1{ };
-				uint128_t const ucorr = u128( corr );
+				return { p0, p1, p2 };
+			}
+
+			// Table offsets are at most 55, so the difference in bit lengths
+			// is at most ceil(log2(5^55)) = 128.
+			[[nodiscard]] constexpr uint256
+			mul_128_256_shift( std::uint64_t const ( &a )[2],
+			                   std::uint64_t const ( &b )[4], std::uint32_t shift,
+			                   std::uint32_t corr ) noexcept {
+				auto const product = mul_128_256( a, b );
+				auto r0 = product.middle;
+				auto r1 = product.high;
 				if( shift < 128U ) {
-					r0 = ucorr + ( ( p0 >> shift ) | ( p1 << ( 128U - shift ) ) );
-					r1 = ( ( p1 >> shift ) | ( p2 << ( 128U - shift ) ) ) +
-					     u128( r0 < ucorr ? 1U : 0U );
-				} else if( shift == 128U ) {
-					r0 = ucorr + p1;
-					r1 = p2 + u128( r0 < ucorr ? 1U : 0U );
-				} else {
-					r0 = ucorr +
-					     ( ( p1 >> ( shift - 128U ) ) | ( p2 << ( 256U - shift ) ) );
-					r1 = ( p2 >> ( shift - 128U ) ) + u128( r0 < ucorr ? 1U : 0U );
+					r0 = ( product.low >> shift ) | ( product.middle << ( 128U - shift ) );
+					r1 = ( product.middle >> shift ) | ( product.high << ( 128U - shift ) );
 				}
+				r0 += u128( corr );
+				r1 += u128( r0 < u128( corr ) ? 1U : 0U );
 				return uint256{ { lo64( r0 ), hi64( r0 ), lo64( r1 ), hi64( r1 ) } };
 			}
 
@@ -715,25 +721,35 @@ namespace daw::ryu_generic_128 {
 			[[nodiscard]] constexpr uint128_t mul_shift( uint128_t m, uint256 const &mul,
 			                                             std::int32_t j ) noexcept {
 				std::uint64_t const a[2] = { lo64( m ), hi64( m ) };
-				auto const result =
-				  mul_128_256_shift( a, mul.w, static_cast<std::uint32_t>( j ), 0U );
-				return make_u128( result.w[1], result.w[0] );
+				auto const product = mul_128_256( a, mul.w );
+				auto const shift = static_cast<std::uint32_t>( j );
+				return ( product.middle >> ( shift - 128U ) ) |
+				       ( product.high << ( 256U - shift ) );
 			}
+
+			inline constexpr auto powers_of_ten = [] {
+				std::array<uint128_t, 39> powers{ };
+				powers[0] = u128( 1U );
+				for( unsigned i = 1; i < powers.size( ); ++i ) {
+					powers[i] = powers[i - 1] * u128( 10U );
+				}
+				return powers;
+			}( );
 		} // namespace ryu_details
 
 		/// Number of decimal digits in v, 1 for 0
 		[[nodiscard]] constexpr std::uint32_t decimal_length( uint128_t v ) noexcept {
-			// 10^38
-			uint128_t p10 =
-			  ryu_details::make_u128( 5421010862427522170ULL, 687399551400673280ULL );
-			uint128_t const ten = ryu_details::u128( 10U );
-			for( std::uint32_t i = 39; i > 0; --i ) {
-				if( v >= p10 ) {
-					return i;
-				}
-				p10 /= ten;
-			}
-			return 1;
+			using namespace ryu_details;
+			// For a b-bit value, 2^(b-1) <= v < 2^b. Only one decimal
+			// boundary can fall in that interval. Setting bit zero maps zero to
+			// one and cannot cross any larger power of ten (all even).
+			v |= u128( 1U );
+			auto const high = hi64( v );
+			auto const width =
+			  high ? 128U - daw::cxmath::count_leading_zeroes( high )
+			       : 64U - daw::cxmath::count_leading_zeroes( lo64( v ) );
+			auto const n = log10_pow2( static_cast<std::int32_t>( width ) );
+			return n + ( v >= powers_of_ten[n] ? 1U : 0U );
 		}
 
 		/// Shortest decimal that rounds to the binary floating point value with
@@ -771,27 +787,13 @@ namespace daw::ryu_generic_128 {
 
 			auto const mbits = static_cast<std::int32_t>( mantissa_bits );
 			auto const iexp = static_cast<std::int32_t>( ieee_exponent );
-			std::int32_t e2 = 0;
-			uint128_t m2{ };
-			// Subtract 2 in all cases so that the bounds computation has 2
-			// additional bits
-			if( explicit_leading_bit ) {
-				// mantissa_bits includes the explicit leading bit
-				if( ieee_exponent == 0 ) {
-					e2 = 1 - bias - mbits + 1 - 2;
-				} else {
-					e2 = iexp - bias - mbits + 1 - 2;
-				}
-				m2 = ieee_mantissa;
-			} else {
-				if( ieee_exponent == 0 ) {
-					e2 = 1 - bias - mbits - 2;
-					m2 = ieee_mantissa;
-				} else {
-					e2 = iexp - bias - mbits - 2;
-					m2 = ( one << mantissa_bits ) | ieee_mantissa;
-				}
-			}
+			// Subnormals use exponent 1 without an implicit leading bit.
+			// Reserve two additional bits for the interval bounds.
+			auto const e2 = ( iexp == 0 ? 1 : iexp ) - bias - mbits +
+			                static_cast<std::int32_t>( explicit_leading_bit ) - 2;
+			auto const m2 = explicit_leading_bit or iexp == 0
+			                  ? ieee_mantissa
+			                  : ( one << mantissa_bits ) | ieee_mantissa;
 			bool const even = ( m2 & one ) == zero;
 			bool const accept_bounds = even;
 
@@ -880,6 +882,26 @@ namespace daw::ryu_generic_128 {
 			// one digit and at least as close.  Upstream keeps going, e.g. the
 			// smallest bfloat16 subnormal (9.18e-41) gave 1e-40, not 9e-41
 			while( vp / ten > vm / ten and vr >= ten ) {
+				// Adjacent bounds with different quotients imply vp ends in
+				// zero. vr is then vp or vp - 1, so discarding zeroes or
+				// rounding up nines gives the same result. Reuse vp / 10
+				// from the loop condition and strip any remaining zeroes.
+				if( vp == vm + one ) {
+					vp /= ten;
+					++removed;
+					constexpr unsigned block_digits = 5U;
+					constexpr auto scale = powers_of_ten[block_digits];
+					while( vp % scale == zero ) {
+						vp /= scale;
+						removed += block_digits;
+					}
+					while( vp % ten == zero ) {
+						vp /= ten;
+						++removed;
+					}
+					return floating_decimal_128{
+					  vp, e10 + static_cast<std::int32_t>( removed ), ieee_sign };
+				}
 				vm_is_trailing_zeros =
 				  vm_is_trailing_zeros and vm % ten == zero;
 				vr_is_trailing_zeros =
@@ -896,7 +918,6 @@ namespace daw::ryu_generic_128 {
 					  vr_is_trailing_zeros and last_removed_digit == 0;
 					last_removed_digit = static_cast<std::uint32_t>( lo64( vr % ten ) );
 					vr /= ten;
-					vp /= ten;
 					vm /= ten;
 					++removed;
 				}

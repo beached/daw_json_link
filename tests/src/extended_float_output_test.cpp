@@ -663,11 +663,31 @@ namespace {
 	}
 
 #if defined( DAW_HAS_INT128 )
+	constexpr bool check_decimal_length( ) {
+		using namespace daw::ryu_generic_128;
+		uint128_t power = 1;
+		for( unsigned digits = 1; digits <= 38; ++digits ) {
+			power *= 10;
+			if( decimal_length( power - 1 ) != digits or
+			    decimal_length( power ) != digits + 1 or
+			    decimal_length( power + 1 ) != digits + 1 ) {
+				return false;
+			}
+		}
+		return decimal_length( 0 ) == 1 and decimal_length( 1 ) == 1 and
+		       decimal_length( ~uint128_t{ 0 } ) == 39;
+	}
+	static_assert( check_decimal_length( ) );
+
 	// to_decimal is a constant expression
 	constexpr bool decimal_is( daw::ryu_generic_128::floating_decimal_128 fd,
 	                           std::uint64_t significand, std::int32_t exponent ) {
 		return fd.significand == significand and fd.exponent == exponent;
 	}
+	// Exact and inexact short decimals, including a carry to a power of ten.
+	static_assert( decimal_is( daw::ryu_generic_128::to_decimal( 123.25 ), 12325, -2 ) );
+	static_assert( decimal_is( daw::ryu_generic_128::to_decimal( 0.3 ), 3, -1 ) );
+	static_assert( decimal_is( daw::ryu_generic_128::to_decimal( 1e-6 ), 1, -6 ) );
 	static_assert( decimal_is( daw::ryu_generic_128::to_decimal( 0.1L ), 1, -1 ) );
 	static_assert( decimal_is( daw::ryu_generic_128::to_decimal( 5e-324 ), 5, -324 ) );
 #if defined( __STDCPP_FLOAT16_T__ )
