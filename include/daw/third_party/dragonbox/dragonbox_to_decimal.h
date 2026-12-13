@@ -34,6 +34,9 @@
 #include <cstring>
 #include <limits>
 #include <type_traits>
+#if __has_include( <stdfloat> )
+#include <stdfloat>
+#endif
 
 #if defined( DAW_HAS_MSVC )
 #include <intrin.h>
@@ -68,7 +71,7 @@ namespace daw::jkj::dragonbox {
 #endif
 		} // namespace detail
 
-		enum class ieee754_format { binary32, binary64 };
+		enum class ieee754_format { binary32, binary64, binary16, bfloat16 };
 
 		template<ieee754_format format_>
 		struct ieee754_format_info;
@@ -95,6 +98,66 @@ namespace daw::jkj::dragonbox {
 			static constexpr int decimal_digits = 17;
 		};
 
+		template<>
+		struct ieee754_format_info<ieee754_format::binary16> {
+			static constexpr auto format = ieee754_format::binary16;
+			static constexpr int significand_bits = 10;
+			static constexpr int exponent_bits = 5;
+			static constexpr int min_exponent = -14;
+			static constexpr int max_exponent = 15;
+			static constexpr int exponent_bias = -15;
+			static constexpr int decimal_digits = 9; // shares binary32's tables
+		};
+
+		template<>
+		struct ieee754_format_info<ieee754_format::bfloat16> {
+			static constexpr auto format = ieee754_format::bfloat16;
+			static constexpr int significand_bits = 7;
+			static constexpr int exponent_bits = 8;
+			static constexpr int min_exponent = -126;
+			static constexpr int max_exponent = 127;
+			static constexpr int exponent_bias = -127;
+			static constexpr int decimal_digits = 9;
+		};
+
+		/// 16 bit formats: the bits are held in a 32 bit carrier and run
+		/// through binary32's arithmetic
+		template<class T, ieee754_format Format>
+		struct ieee754_16_traits {
+			using type = T;
+			static constexpr ieee754_format format = Format;
+			using carrier_uint = std::uint32_t;
+			static constexpr int carrier_bits = 32;
+			static constexpr int significand_bits =
+			  ieee754_format_info<Format>::significand_bits;
+			static constexpr int exponent_bits =
+			  ieee754_format_info<Format>::exponent_bits;
+
+			static constexpr carrier_uint float_to_carrier( T x ) noexcept {
+				return DAW_BIT_CAST( std::uint16_t, x );
+			}
+			static constexpr unsigned int
+			extract_exponent_bits( carrier_uint u ) noexcept {
+				return ( u >> significand_bits ) & ( ( 1U << exponent_bits ) - 1U );
+			}
+			static constexpr carrier_uint
+			extract_significand_bits( carrier_uint u ) noexcept {
+				return u & ( ( 1U << significand_bits ) - 1U );
+			}
+			static constexpr bool is_negative( carrier_uint u ) noexcept {
+				return ( u & 0x8000U ) != 0;
+			}
+			static constexpr bool is_finite( carrier_uint u ) noexcept {
+				return extract_exponent_bits( u ) != ( 1U << exponent_bits ) - 1U;
+			}
+			static constexpr bool is_infinity( carrier_uint u ) noexcept {
+				return not is_finite( u ) and extract_significand_bits( u ) == 0;
+			}
+			static constexpr bool is_nan( carrier_uint u ) noexcept {
+				return not is_finite( u ) and extract_significand_bits( u ) != 0;
+			}
+		};
+
 		// To reduce boilerplates
 		template<class T>
 		struct default_ieee754_traits {
@@ -112,10 +175,6 @@ namespace daw::jkj::dragonbox {
 
 			static constexpr int carrier_bits =
 			  static_cast<int>( detail::physical_bits<carrier_uint> );
-
-			static constexpr T carrier_to_float( carrier_uint u ) noexcept {
-				return DAW_BIT_CAST( T, u );
-			}
 
 			static constexpr carrier_uint float_to_carrier( T x ) noexcept {
 				return DAW_BIT_CAST( carrier_uint, x );
@@ -143,18 +202,10 @@ namespace daw::jkj::dragonbox {
 				return carrier_uint( u & significand_bits_mask );
 			}
 
-			// Allows positive zero and positive NaN's, but not allow negative zero
-			static constexpr bool is_positive( carrier_uint u ) noexcept {
-				return ( u >> ( carrier_bits - 1 ) ) == 0;
-			}
 			// Allows negative zero and negative NaN's, but not allow positive zero
 			static constexpr bool is_negative( carrier_uint u ) noexcept {
 				return ( u >> ( carrier_bits - 1 ) ) != 0;
 			}
-
-			static constexpr int exponent_bias =
-			  1 - ( 1 << ( carrier_bits -
-			               ieee754_format_info<format>::significand_bits - 2 ) );
 
 			static constexpr bool is_finite( carrier_uint u ) noexcept {
 				DAW_CPP23_STATIC_LOCAL constexpr int significand_bits =
@@ -167,43 +218,8 @@ namespace daw::jkj::dragonbox {
 				return ( u & exponent_bits_mask ) != exponent_bits_mask;
 			}
 
-			static constexpr bool is_nonzero( carrier_uint u ) noexcept {
-				return ( u << 1 ) != 0;
-			}
-			// Allows positive and negative zeros
-			static constexpr bool is_subnormal( carrier_uint u ) noexcept {
-				DAW_CPP23_STATIC_LOCAL constexpr int significand_bits =
-				  ieee754_format_info<format>::significand_bits;
-				DAW_CPP23_STATIC_LOCAL constexpr int exponent_bits =
-				  ieee754_format_info<format>::exponent_bits;
-				DAW_CPP23_STATIC_LOCAL constexpr auto exponent_bits_mask = carrier_uint(
-				  ( ( carrier_uint( 1 ) << exponent_bits ) - 1 ) << significand_bits );
-
-				return ( u & exponent_bits_mask ) == 0;
-			}
-			static constexpr bool is_positive_infinity( carrier_uint u ) noexcept {
-				DAW_CPP23_STATIC_LOCAL constexpr int significand_bits =
-				  ieee754_format_info<format>::significand_bits;
-				DAW_CPP23_STATIC_LOCAL constexpr int exponent_bits =
-				  ieee754_format_info<format>::exponent_bits;
-				DAW_CPP23_STATIC_LOCAL constexpr auto positive_infinity =
-				  carrier_uint( ( carrier_uint( 1 ) << exponent_bits ) - 1 )
-				  << significand_bits;
-				return u == positive_infinity;
-			}
-			static constexpr bool is_negative_infinity( carrier_uint u ) noexcept {
-				DAW_CPP23_STATIC_LOCAL constexpr int significand_bits =
-				  ieee754_format_info<format>::significand_bits;
-				DAW_CPP23_STATIC_LOCAL constexpr int exponent_bits =
-				  ieee754_format_info<format>::exponent_bits;
-				DAW_CPP23_STATIC_LOCAL constexpr auto negative_infinity =
-				  ( carrier_uint( ( carrier_uint( 1 ) << exponent_bits ) - 1 )
-				    << significand_bits ) |
-				  ( carrier_uint( 1 ) << ( carrier_bits - 1 ) );
-				return u == negative_infinity;
-			}
 			static constexpr bool is_infinity( carrier_uint u ) noexcept {
-				return is_positive_infinity( u ) or is_negative_infinity( u );
+				return not is_finite( u ) and extract_significand_bits( u ) == 0;
 			}
 			static constexpr bool is_nan( carrier_uint u ) noexcept {
 				return not is_finite( u ) and ( extract_significand_bits( u ) != 0 );
@@ -223,6 +239,17 @@ namespace daw::jkj::dragonbox {
 			  "supporting binary32 or binary64 formatsnot " );
 		};
 
+#if defined( __STDCPP_FLOAT16_T__ )
+		template<>
+		struct ieee754_traits<std::float16_t>
+		  : ieee754_16_traits<std::float16_t, ieee754_format::binary16> {};
+#endif
+#if defined( __STDCPP_BFLOAT16_T__ )
+		template<>
+		struct ieee754_traits<std::bfloat16_t>
+		  : ieee754_16_traits<std::bfloat16_t, ieee754_format::bfloat16> {};
+#endif
+
 		// Convenient wrapper for ieee754_traits
 		// In order to reduce the argument passing overhead,
 		// this class should be as simple as possible
@@ -239,10 +266,6 @@ namespace daw::jkj::dragonbox {
 			inline constexpr explicit ieee754_bits( T x ) noexcept
 			  : u{ ieee754_traits<T>::float_to_carrier( x ) } {}
 
-			[[nodiscard]] inline constexpr T to_float( ) const noexcept {
-				return ieee754_traits<T>::carrier_to_float( u );
-			}
-
 			[[nodiscard]] inline constexpr carrier_uint
 			extract_significand_bits( ) const noexcept {
 				return ieee754_traits<T>::extract_significand_bits( u );
@@ -253,56 +276,15 @@ namespace daw::jkj::dragonbox {
 				return ieee754_traits<T>::extract_exponent_bits( u );
 			}
 
-			[[nodiscard]] inline constexpr carrier_uint
-			binary_significand( ) const noexcept {
-				using format_info = ieee754_format_info<ieee754_traits<T>::format>;
-				auto s = extract_significand_bits( );
-				if( extract_exponent_bits( ) == 0 ) {
-					return s;
-				} else {
-					return s | ( carrier_uint( 1 ) << format_info::significand_bits );
-				}
-			}
-
-			[[nodiscard]] inline constexpr int binary_exponent( ) const noexcept {
-				using format_info = ieee754_format_info<ieee754_traits<T>::format>;
-				auto e = extract_exponent_bits( );
-				if( e == 0 ) {
-					return format_info::min_exponent;
-				} else {
-					return e + format_info::exponent_bias;
-				}
-			}
-
 			[[nodiscard]] inline constexpr bool is_finite( ) const noexcept {
 				return ieee754_traits<T>::is_finite( u );
 			}
 
-			[[nodiscard]] inline constexpr bool is_nonzero( ) const noexcept {
-				return ieee754_traits<T>::is_nonzero( u );
-			}
-			// Allows positive and negative zeros
-			[[nodiscard]] inline constexpr bool is_subnormal( ) const noexcept {
-				return ieee754_traits<T>::is_subnormal( u );
-			}
-			// Allows positive zero and positive NaN's, but not allow negative zero
-			[[nodiscard]] inline constexpr bool is_positive( ) const noexcept {
-				return ieee754_traits<T>::is_positive( u );
-			}
 			// Allows negative zero and negative NaN's, but not allow positive zero
 			[[nodiscard]] inline constexpr bool is_negative( ) const noexcept {
 				return ieee754_traits<T>::is_negative( u );
 			}
 
-			[[nodiscard]] inline constexpr bool
-			is_positive_infinity( ) const noexcept {
-				return ieee754_traits<T>::is_positive_infinity( u );
-			}
-
-			[[nodiscard]] inline constexpr bool
-			is_negative_infinity( ) const noexcept {
-				return ieee754_traits<T>::is_negative_infinity( u );
-			}
 			// Allows both plus and minus infinities
 			[[nodiscard]] inline constexpr bool is_infinity( ) const noexcept {
 				return ieee754_traits<T>::is_infinity( u );
@@ -740,87 +722,6 @@ namespace daw::jkj::dragonbox {
 					assert( exp >= 1 );
 					assert( x != 0 );
 					return daw::cxmath::count_trailing_zeros( x ) >= exp;
-					/*
-#if JKJ_HAS_COUNTR_ZERO_INTRINSIC
-					return bits::countr_zero( x ) >= int( exp );
-#else
-					if( exp >= int( value_bits<UInt> ) ) {
-					  return false;
-					}
-					return x == ( ( x >> exp ) << exp );
-#endif
-					 */
-				}
-
-				// Replace n by floor(n / 5^N)
-				// Returns true if and only if n is divisible by 5^N
-				// Precondition: n <= 2 * 5^(N+1)
-				template<int N>
-				struct check_divisibility_and_divide_by_pow5_info;
-
-				template<>
-				struct check_divisibility_and_divide_by_pow5_info<1> {
-					static constexpr std::uint32_t magic_number = 0xcccd;
-					static constexpr int bits_for_comparison = 16;
-					static constexpr std::uint32_t threshold = 0x3333;
-					static constexpr int shift_amount = 18;
-				};
-
-				template<>
-				struct check_divisibility_and_divide_by_pow5_info<2> {
-					static constexpr std::uint32_t magic_number = 0xa429;
-					static constexpr int bits_for_comparison = 8;
-					static constexpr std::uint32_t threshold = 0x0a;
-					static constexpr int shift_amount = 20;
-				};
-
-				template<int N>
-				[[nodiscard]] inline constexpr bool
-				check_divisibility_and_divide_by_pow5( std::uint32_t &n ) noexcept {
-					// Make sure the computation for max_n does not overflow
-					static_assert( N + 1 <= log::floor_log5_pow2( 31 ) );
-					assert( n <= compute_power<N + 1>( std::uint32_t( 5 ) ) * 2 );
-
-					using info = check_divisibility_and_divide_by_pow5_info<N>;
-					n *= info::magic_number;
-					DAW_CPP23_STATIC_LOCAL constexpr std::uint32_t comparison_mask =
-					  info::bits_for_comparison >= 32
-					    ? daw::max_value<std::uint32_t>
-					    : std::uint32_t(
-					        ( std::uint32_t{ 1 } << info::bits_for_comparison ) - 1 );
-
-					if( ( n & comparison_mask ) <= info::threshold ) {
-						n >>= info::shift_amount;
-						return true;
-					} else {
-						n >>= info::shift_amount;
-						return false;
-					}
-				}
-
-				// Compute floor(n / 10^N) for small n and N
-				// Precondition: n <= 10^(N+1)
-				template<int N>
-				struct small_division_by_pow10_info;
-
-				template<>
-				struct small_division_by_pow10_info<1> {
-					static constexpr std::uint32_t magic_number = 0xcccd;
-					static constexpr int shift_amount = 19;
-				};
-
-				template<>
-				struct small_division_by_pow10_info<2> {
-					static constexpr std::uint32_t magic_number = 0xa3d8;
-					static constexpr int shift_amount = 22;
-				};
-
-				template<int N>
-				[[nodiscard]] inline constexpr std::uint32_t
-				small_division_by_pow10( std::uint32_t n ) noexcept {
-					assert( n <= compute_power<N + 1>( std::uint32_t{ 10 } ) );
-					return ( n * small_division_by_pow10_info<N>::magic_number ) >>
-					       small_division_by_pow10_info<N>::shift_amount;
 				}
 
 				// Replace n by floor(n / 10^N)
@@ -887,12 +788,12 @@ namespace daw::jkj::dragonbox {
 		// DIY floating-point data type
 		////////////////////////////////////////////////////////////////////////////////////////
 
-		template<class Float, bool is_signed, bool trailing_zero_flag>
-		struct fp_t;
-
+		// The decimal holds no sign: it is the top bit of the input, which
+		// callers read with ieee754_bits::is_negative.  A sign member made the
+		// result 12 bytes for binary32 and the 16 bit formats, which gcc returned
+		// through a store forwarding stall
 		template<class Float>
-		struct fp_t<Float, false, false> {
-			using float_type = Float;
+		struct fp_t {
 			using carrier_uint = typename ieee754_traits<Float>::carrier_uint;
 
 			carrier_uint significand;
@@ -900,41 +801,7 @@ namespace daw::jkj::dragonbox {
 		};
 
 		template<class Float>
-		struct fp_t<Float, true, false> {
-			using float_type = Float;
-			using carrier_uint = typename ieee754_traits<Float>::carrier_uint;
-
-			carrier_uint significand;
-			int exponent;
-			bool is_negative;
-		};
-
-		template<class Float>
-		struct fp_t<Float, false, true> {
-			using float_type = Float;
-			using carrier_uint = typename ieee754_traits<Float>::carrier_uint;
-
-			carrier_uint significand;
-			int exponent;
-			bool may_have_trailing_zeros;
-		};
-
-		template<class Float>
-		struct fp_t<Float, true, true> {
-			using float_type = Float;
-			using carrier_uint = typename ieee754_traits<Float>::carrier_uint;
-
-			carrier_uint significand;
-			int exponent;
-			bool is_negative;
-			bool may_have_trailing_zeros;
-		};
-
-		template<class Float>
-		using unsigned_fp_t = fp_t<Float, false, false>;
-
-		template<class Float>
-		using signed_fp_t = fp_t<Float, true, false>;
+		using unsigned_fp_t = fp_t<Float>;
 
 		////////////////////////////////////////////////////////////////////////////////////////
 		// Computed cache entries
@@ -951,6 +818,49 @@ namespace daw::jkj::dragonbox {
 				static constexpr int min_k = -31;
 				static constexpr int max_k = 46;
 				static constexpr cache_entry_type cache[] = {
+				  0x81ceb32c4b43fcf5, 0xa2425ff75e14fc32, 0xcad2f7f5359a3b3f,
+				  0xfd87b5f28300ca0e, 0x9e74d1b791e07e49, 0xc612062576589ddb,
+				  0xf79687aed3eec552, 0x9abe14cd44753b53, 0xc16d9a0095928a28,
+				  0xf1c90080baf72cb2, 0x971da05074da7bef, 0xbce5086492111aeb,
+				  0xec1e4a7db69561a6, 0x9392ee8e921d5d08, 0xb877aa3236a4b44a,
+				  0xe69594bec44de15c, 0x901d7cf73ab0acda, 0xb424dc35095cd810,
+				  0xe12e13424bb40e14, 0x8cbccc096f5088cc, 0xafebff0bcb24aaff,
+				  0xdbe6fecebdedd5bf, 0x89705f4136b4a598, 0xabcc77118461cefd,
+				  0xd6bf94d5e57a42bd, 0x8637bd05af6c69b6, 0xa7c5ac471b478424,
+				  0xd1b71758e219652c, 0x83126e978d4fdf3c, 0xa3d70a3d70a3d70b,
+				  0xcccccccccccccccd, 0x8000000000000000, 0xa000000000000000,
+				  0xc800000000000000, 0xfa00000000000000, 0x9c40000000000000,
+				  0xc350000000000000, 0xf424000000000000, 0x9896800000000000,
+				  0xbebc200000000000, 0xee6b280000000000, 0x9502f90000000000,
+				  0xba43b74000000000, 0xe8d4a51000000000, 0x9184e72a00000000,
+				  0xb5e620f480000000, 0xe35fa931a0000000, 0x8e1bc9bf04000000,
+				  0xb1a2bc2ec5000000, 0xde0b6b3a76400000, 0x8ac7230489e80000,
+				  0xad78ebc5ac620000, 0xd8d726b7177a8000, 0x878678326eac9000,
+				  0xa968163f0a57b400, 0xd3c21bcecceda100, 0x84595161401484a0,
+				  0xa56fa5b99019a5c8, 0xcecb8f27f4200f3a, 0x813f3978f8940984,
+				  0xa18f07d736b90be5, 0xc9f2c9cd04674ede, 0xfc6f7c4045812296,
+				  0x9dc5ada82b70b59d, 0xc5371912364ce305, 0xf684df56c3e01bc6,
+				  0x9a130b963a6c115c, 0xc097ce7bc90715b3, 0xf0bdc21abb48db20,
+				  0x96769950b50d88f4, 0xbc143fa4e250eb31, 0xeb194f8e1ae525fd,
+				  0x92efd1b8d0cf37be, 0xb7abc627050305ad, 0xe596b7b0c643c719,
+				  0x8f7e32ce7bea5c6f, 0xb35dbf821ae4f38b, 0xe0352f62a19e306e };
+			};
+
+			template<>
+			struct cache_holder<ieee754_format::binary16>
+			  : cache_holder<ieee754_format::binary32> {};
+
+			/// binary32's entries, with k down to -36 for bfloat16's 7 bit
+			/// significands at the top of the range
+			template<>
+			struct cache_holder<ieee754_format::bfloat16> {
+				using cache_entry_type = std::uint64_t;
+				static constexpr int cache_bits = 64;
+				static constexpr int min_k = -36;
+				static constexpr int max_k = 46;
+				static constexpr cache_entry_type cache[] = {
+				  0xaa242499697392d3, 0xd4ad2dbfc3d07788, 0x84ec3c97da624ab5,
+				  0xa6274bbdd0fadd62, 0xcfb11ead453994bb,
 				  0x81ceb32c4b43fcf5, 0xa2425ff75e14fc32, 0xcad2f7f5359a3b3f,
 				  0xfd87b5f28300ca0e, 0x9e74d1b791e07e49, 0xc612062576589ddb,
 				  0xf79687aed3eec552, 0x9abe14cd44753b53, 0xc16d9a0095928a28,
@@ -1606,759 +1516,7 @@ namespace daw::jkj::dragonbox {
 				  { 0xc5a05277621be293, 0xc7098b7305241885 },
 				  { 0xf70867153aa2db38, 0xb8cbee4fc66d1ea7 } };
 			};
-
-			// Compressed cache for double
-			struct compressed_cache_detail {
-				static constexpr int compression_ratio = 27;
-				static constexpr std::size_t compressed_table_size =
-				  ( cache_holder<ieee754_format::binary64>::max_k -
-				    cache_holder<ieee754_format::binary64>::min_k +
-				    compression_ratio ) /
-				  compression_ratio;
-
-				struct cache_holder_t {
-					wuint::uint128 table[compressed_table_size];
-				};
-				static constexpr cache_holder_t cache = [] DAW_CPP23_STATIC_CALL_OP {
-					cache_holder_t res{ };
-					for( std::size_t i = 0; i < compressed_table_size; ++i ) {
-						res.table[i] =
-						  cache_holder<ieee754_format::binary64>::cache[i *
-						                                                compression_ratio];
-					}
-					return res;
-				}( );
-
-				struct pow5_holder_t {
-					std::uint64_t table[compression_ratio];
-				};
-				static constexpr pow5_holder_t pow5 = [] DAW_CPP23_STATIC_CALL_OP {
-					pow5_holder_t res{ };
-					std::uint64_t p = 1;
-					for( std::uint64_t &item : res.table ) {
-						item = p;
-						p *= 5;
-					}
-					return res;
-				}( );
-
-				static constexpr std::uint32_t errors[] = {
-				  0x50001400, 0x54044100, 0x54014555, 0x55954415, 0x54115555,
-				  0x00000001, 0x50000000, 0x00104000, 0x54010004, 0x05004001,
-				  0x55555544, 0x41545555, 0x54040551, 0x15445545, 0x51555514,
-				  0x10000015, 0x00101100, 0x01100015, 0x00000000, 0x00000000,
-				  0x00000000, 0x00000000, 0x04450514, 0x45414110, 0x55555145,
-				  0x50544050, 0x15040155, 0x11054140, 0x50111514, 0x11451454,
-				  0x00400541, 0x00000000, 0x55555450, 0x10056551, 0x10054011,
-				  0x55551014, 0x69514555, 0x05151109, 0x00155555 };
-			};
 		} // namespace detail
-
-		////////////////////////////////////////////////////////////////////////////////////////
-		// Policies
-		////////////////////////////////////////////////////////////////////////////////////////
-
-		namespace detail {
-			// Forward declare the implementation class
-			template<class Float>
-			struct impl;
-
-			namespace policy_impl {
-				// Sign policy
-				namespace sign {
-					struct base {};
-
-					struct ignore : base {
-						using sign_policy = ignore;
-						static constexpr bool return_has_sign = false;
-
-						template<class Float, class Fp>
-						static constexpr void handle_sign( ieee754_bits<Float>,
-						                                   Fp const & ) noexcept {}
-					};
-
-					struct return_sign : base {
-						using sign_policy = return_sign;
-						static constexpr bool return_has_sign = true;
-
-						template<class Float, class Fp>
-						static constexpr void handle_sign( ieee754_bits<Float> br,
-						                                   Fp &fp ) noexcept {
-							fp.is_negative = br.is_negative( );
-						}
-					};
-				} // namespace sign
-
-				// Trailing zero policy
-				namespace trailing_zero {
-					struct base {};
-
-					struct ignore : base {
-						using trailing_zero_policy = ignore;
-						static constexpr bool report_trailing_zeros = false;
-
-						template<class Fp>
-						static constexpr void on_trailing_zeros( Fp const & ) noexcept {}
-
-						template<class Fp>
-						static constexpr void no_trailing_zeros( Fp const & ) noexcept {}
-					};
-
-					struct remove : base {
-						using trailing_zero_policy = remove;
-						static constexpr bool report_trailing_zeros = false;
-
-						template<class Fp>
-						static constexpr void on_trailing_zeros( Fp &fp ) noexcept {
-							fp.exponent +=
-							  impl<typename Fp::float_type>::remove_trailing_zeros(
-							    fp.significand );
-						}
-
-						template<class Fp>
-						static constexpr void no_trailing_zeros( Fp & ) noexcept {}
-					};
-
-					struct report : base {
-						using trailing_zero_policy = report;
-						static constexpr bool report_trailing_zeros = true;
-
-						template<class Fp>
-						static constexpr void on_trailing_zeros( Fp &fp ) noexcept {
-							fp.may_have_trailing_zeros = true;
-						}
-
-						template<class Fp>
-						static constexpr void no_trailing_zeros( Fp &fp ) noexcept {
-							fp.may_have_trailing_zeros = false;
-						}
-					};
-				} // namespace trailing_zero
-
-				// Rounding mode policy
-				namespace rounding_mode {
-					struct base {};
-
-					enum class tag_t {
-						to_nearest,
-						left_closed_directed,
-						right_closed_directed
-					};
-					namespace interval_type {
-						struct symmetric_boundary {
-							static constexpr bool is_symmetric = true;
-
-							bool is_closed;
-							[[nodiscard]] inline constexpr bool
-							include_left_endpoint( ) const noexcept {
-								return is_closed;
-							}
-
-							[[nodiscard]] inline constexpr bool
-							include_right_endpoint( ) const noexcept {
-								return is_closed;
-							}
-						};
-						struct asymmetric_boundary {
-							static constexpr bool is_symmetric = false;
-
-							bool is_left_closed;
-							[[nodiscard]] inline constexpr bool
-							include_left_endpoint( ) const noexcept {
-								return is_left_closed;
-							}
-
-							[[nodiscard]] inline constexpr bool
-							include_right_endpoint( ) const noexcept {
-								return not is_left_closed;
-							}
-						};
-
-						struct closed {
-							static constexpr bool is_symmetric = true;
-							[[nodiscard]] static constexpr bool
-							include_left_endpoint( ) noexcept {
-								return true;
-							}
-
-							[[nodiscard]] static constexpr bool
-							include_right_endpoint( ) noexcept {
-								return true;
-							}
-						};
-
-						struct open {
-							static constexpr bool is_symmetric = true;
-
-							[[nodiscard]] static constexpr bool
-							include_left_endpoint( ) noexcept {
-								return false;
-							}
-
-							[[nodiscard]] static constexpr bool
-							include_right_endpoint( ) noexcept {
-								return false;
-							}
-						};
-
-						struct left_closed_right_open {
-							static constexpr bool is_symmetric = false;
-							[[nodiscard]] static constexpr bool
-							include_left_endpoint( ) noexcept {
-								return true;
-							}
-
-							[[nodiscard]] static constexpr bool
-							include_right_endpoint( ) noexcept {
-								return false;
-							}
-						};
-
-						struct right_closed_left_open {
-							static constexpr bool is_symmetric = false;
-							[[nodiscard]] static constexpr bool
-							include_left_endpoint( ) noexcept {
-								return false;
-							}
-
-							[[nodiscard]] static constexpr bool
-							include_right_endpoint( ) noexcept {
-								return true;
-							}
-						};
-					} // namespace interval_type
-
-					struct nearest_to_even : base {
-						using rounding_mode_policy = nearest_to_even;
-						static constexpr auto tag = tag_t::to_nearest;
-
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto delegate( ieee754_bits<Float>,
-						                                              Func &&f ) noexcept {
-							return f( nearest_to_even{ } );
-						}
-
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::symmetric_boundary
-						interval_type_normal( ieee754_bits<Float> br ) noexcept {
-							return { br.u % 2 == 0 };
-						}
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::closed
-						interval_type_shorter( ieee754_bits<Float> ) noexcept {
-							return { };
-						}
-					};
-					struct nearest_to_odd : base {
-						using rounding_mode_policy = nearest_to_odd;
-						static constexpr auto tag = tag_t::to_nearest;
-
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto delegate( ieee754_bits<Float>,
-						                                              Func &&f ) noexcept {
-							return f( nearest_to_odd{ } );
-						}
-
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::symmetric_boundary
-						interval_type_normal( ieee754_bits<Float> br ) noexcept {
-							return { br.u % 2 != 0 };
-						}
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::closed
-						interval_type_shorter( ieee754_bits<Float> ) noexcept {
-							return { };
-						}
-					};
-					struct nearest_toward_plus_infinity : base {
-						using rounding_mode_policy = nearest_toward_plus_infinity;
-						static constexpr auto tag = tag_t::to_nearest;
-
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto delegate( ieee754_bits<Float>,
-						                                              Func &&f ) noexcept {
-							return f( nearest_toward_plus_infinity{ } );
-						}
-
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::asymmetric_boundary
-						interval_type_normal( ieee754_bits<Float> br ) noexcept {
-							return { not br.is_negative( ) };
-						}
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::asymmetric_boundary
-						interval_type_shorter( ieee754_bits<Float> br ) noexcept {
-							return { not br.is_negative( ) };
-						}
-					};
-					struct nearest_toward_minus_infinity : base {
-						using rounding_mode_policy = nearest_toward_minus_infinity;
-						static constexpr auto tag = tag_t::to_nearest;
-
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto delegate( ieee754_bits<Float>,
-						                                              Func &&f ) noexcept {
-							return f( nearest_toward_minus_infinity{ } );
-						}
-
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::asymmetric_boundary
-						interval_type_normal( ieee754_bits<Float> br ) noexcept {
-							return { br.is_negative( ) };
-						}
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::asymmetric_boundary
-						interval_type_shorter( ieee754_bits<Float> br ) noexcept {
-							return { br.is_negative( ) };
-						}
-					};
-					struct nearest_toward_zero : base {
-						using rounding_mode_policy = nearest_toward_zero;
-						static constexpr auto tag = tag_t::to_nearest;
-
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto delegate( ieee754_bits<Float>,
-						                                              Func &&f ) noexcept {
-							return f( nearest_toward_zero{ } );
-						}
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::right_closed_left_open
-						interval_type_normal( ieee754_bits<Float> ) noexcept {
-							return { };
-						}
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::right_closed_left_open
-						interval_type_shorter( ieee754_bits<Float> ) noexcept {
-							return { };
-						}
-					};
-					struct nearest_away_from_zero : base {
-						using rounding_mode_policy = nearest_away_from_zero;
-						static constexpr auto tag = tag_t::to_nearest;
-
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto delegate( ieee754_bits<Float>,
-						                                              Func &&f ) noexcept {
-							return f( nearest_away_from_zero{ } );
-						}
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::left_closed_right_open
-						interval_type_normal( ieee754_bits<Float> ) noexcept {
-							return { };
-						}
-						template<class Float>
-						[[nodiscard]] static constexpr interval_type::left_closed_right_open
-						interval_type_shorter( ieee754_bits<Float> ) noexcept {
-							return { };
-						}
-					};
-
-					namespace detail {
-						struct nearest_always_closed {
-							static constexpr auto tag = tag_t::to_nearest;
-
-							template<class Float>
-							[[nodiscard]] static constexpr interval_type::closed
-							interval_type_normal( ieee754_bits<Float> ) noexcept {
-								return { };
-							}
-							template<class Float>
-							[[nodiscard]] static constexpr interval_type::closed
-							interval_type_shorter( ieee754_bits<Float> ) noexcept {
-								return { };
-							}
-						};
-
-						struct nearest_always_open {
-							static constexpr auto tag = tag_t::to_nearest;
-
-							template<class Float>
-							[[nodiscard]] static constexpr interval_type::open
-							interval_type_normal( ieee754_bits<Float> ) noexcept {
-								return { };
-							}
-							template<class Float>
-							[[nodiscard]] static constexpr interval_type::open
-							interval_type_shorter( ieee754_bits<Float> ) noexcept {
-								return { };
-							}
-						};
-					} // namespace detail
-
-					struct nearest_to_even_static_boundary : base {
-						using rounding_mode_policy = nearest_to_even_static_boundary;
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto
-						delegate( ieee754_bits<Float> br, Func &&f ) noexcept {
-							if( br.u % 2 == 0 ) {
-								return f( detail::nearest_always_closed{ } );
-							} else {
-								return f( detail::nearest_always_open{ } );
-							}
-						}
-					};
-
-					struct nearest_to_odd_static_boundary : base {
-						using rounding_mode_policy = nearest_to_odd_static_boundary;
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto
-						delegate( ieee754_bits<Float> br, Func &&f ) noexcept {
-							if( br.u % 2 == 0 ) {
-								return f( detail::nearest_always_open{ } );
-							} else {
-								return f( detail::nearest_always_closed{ } );
-							}
-						}
-					};
-
-					struct nearest_toward_plus_infinity_static_boundary : base {
-						using rounding_mode_policy =
-						  nearest_toward_plus_infinity_static_boundary;
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto
-						delegate( ieee754_bits<Float> br, Func &&f ) noexcept {
-							if( br.is_negative( ) ) {
-								return f( nearest_toward_zero{ } );
-							} else {
-								return f( nearest_away_from_zero{ } );
-							}
-						}
-					};
-
-					struct nearest_toward_minus_infinity_static_boundary : base {
-						using rounding_mode_policy =
-						  nearest_toward_minus_infinity_static_boundary;
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto
-						delegate( ieee754_bits<Float> br, Func &&f ) noexcept {
-							if( br.is_negative( ) ) {
-								return f( nearest_away_from_zero{ } );
-							} else {
-								return f( nearest_toward_zero{ } );
-							}
-						}
-					};
-
-					namespace detail {
-						struct left_closed_directed {
-							static constexpr auto tag = tag_t::left_closed_directed;
-
-							template<class Float>
-							[[nodiscard]] static constexpr interval_type::
-							  left_closed_right_open
-							  interval_type_normal( ieee754_bits<Float> ) noexcept {
-								return { };
-							}
-						};
-						struct right_closed_directed {
-							static constexpr auto tag = tag_t::right_closed_directed;
-
-							template<class Float>
-							[[nodiscard]] static constexpr interval_type::
-							  right_closed_left_open
-							  interval_type_normal( ieee754_bits<Float> ) noexcept {
-								return { };
-							}
-						};
-					} // namespace detail
-
-					struct toward_plus_infinity : base {
-						using rounding_mode_policy = toward_plus_infinity;
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto
-						delegate( ieee754_bits<Float> br, Func &&f ) noexcept {
-							if( br.is_negative( ) ) {
-								return f( detail::left_closed_directed{ } );
-							} else {
-								return f( detail::right_closed_directed{ } );
-							}
-						}
-					};
-
-					struct toward_minus_infinity : base {
-						using rounding_mode_policy = toward_minus_infinity;
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto
-						delegate( ieee754_bits<Float> br, Func &&f ) noexcept {
-							if( br.is_negative( ) ) {
-								return f( detail::right_closed_directed{ } );
-							} else {
-								return f( detail::left_closed_directed{ } );
-							}
-						}
-					};
-
-					struct toward_zero : base {
-						using rounding_mode_policy = toward_zero;
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto delegate( ieee754_bits<Float>,
-						                                              Func &&f ) noexcept {
-							return f( detail::left_closed_directed{ } );
-						}
-					};
-
-					struct away_from_zero : base {
-						using rounding_mode_policy = away_from_zero;
-						template<class Float, class Func>
-						[[nodiscard]] static constexpr auto delegate( ieee754_bits<Float>,
-						                                              Func &&f ) noexcept {
-							return f( detail::right_closed_directed{ } );
-						}
-					};
-				} // namespace rounding_mode
-
-				// Correct rounding policy
-				namespace correct_rounding {
-					struct base {};
-
-					enum class tag_t {
-						do_not_care,
-						to_even,
-						to_odd,
-						away_from_zero,
-						toward_zero
-					};
-
-					struct do_not_care : base {
-						using correct_rounding_policy = do_not_care;
-						static constexpr auto tag = tag_t::do_not_care;
-
-						template<class Fp>
-						static constexpr inline void break_rounding_tie( Fp & ) noexcept {}
-					};
-
-					struct to_even : base {
-						using correct_rounding_policy = to_even;
-						static constexpr auto tag = tag_t::to_even;
-
-						template<class Fp>
-						static constexpr inline void break_rounding_tie( Fp &fp ) noexcept {
-							fp.significand =
-							  fp.significand % 2 == 0 ? fp.significand : fp.significand - 1;
-						}
-					};
-
-					struct to_odd : base {
-						using correct_rounding_policy = to_odd;
-						static constexpr auto tag = tag_t::to_odd;
-
-						template<class Fp>
-						static constexpr void break_rounding_tie( Fp &fp ) noexcept {
-							fp.significand =
-							  fp.significand % 2 != 0 ? fp.significand : fp.significand - 1;
-						}
-					};
-
-					struct away_from_zero : base {
-						using correct_rounding_policy = away_from_zero;
-						static constexpr auto tag = tag_t::away_from_zero;
-
-						template<class Fp>
-						static constexpr inline void
-						break_rounding_tie( Fp & /*fp*/ ) noexcept {}
-					};
-
-					struct toward_zero : base {
-						using correct_rounding_policy = toward_zero;
-						static constexpr auto tag = tag_t::toward_zero;
-
-						template<class Fp>
-						static constexpr inline void break_rounding_tie( Fp &fp ) noexcept {
-							--fp.significand;
-						}
-					};
-				} // namespace correct_rounding
-
-				namespace cache {
-					struct base {};
-
-					struct normal : base {
-						using cache_policy = normal;
-						template<ieee754_format format>
-						[[nodiscard]] static constexpr
-						  typename cache_holder<format>::cache_entry_type
-						  get_cache( int k ) noexcept {
-							assert( k >= cache_holder<format>::min_k and
-							        k <= cache_holder<format>::max_k );
-							return cache_holder<format>::cache[std::size_t(
-							  k - cache_holder<format>::min_k )];
-						}
-					};
-
-					struct compressed : base {
-						using cache_policy = compressed;
-						template<ieee754_format format>
-						[[nodiscard]] static constexpr
-						  typename cache_holder<format>::cache_entry_type
-						  get_cache( int k ) noexcept {
-							assert( k >= cache_holder<format>::min_k and
-							        k <= cache_holder<format>::max_k );
-
-							if constexpr( format == ieee754_format::binary64 ) {
-								// Compute base index
-								auto cache_index = ( k - cache_holder<format>::min_k ) /
-								                   compressed_cache_detail::compression_ratio;
-								auto kb =
-								  cache_index * compressed_cache_detail::compression_ratio +
-								  cache_holder<format>::min_k;
-								auto offset = k - kb;
-
-								// Get base cache
-								auto base_cache =
-								  compressed_cache_detail::cache.table[cache_index];
-
-								if( offset == 0 ) {
-									return base_cache;
-								} else {
-									// Compute the required amount of bit-shift
-									auto alpha = log::floor_log2_pow10( kb + offset ) -
-									             log::floor_log2_pow10( kb ) - offset;
-									assert( alpha > 0 and alpha < 64 );
-
-									// Try to recover the real cache
-									auto pow5 = compressed_cache_detail::pow5.table[offset];
-									auto recovered_cache =
-									  wuint::umul128( base_cache.high( ), pow5 );
-									auto middle_low = wuint::umul128(
-									  base_cache.low( ) - ( kb < 0 ? 1 : 0 ), pow5 );
-
-									recovered_cache += middle_low.high( );
-
-									auto high_to_middle = recovered_cache.high( )
-									                      << ( 64 - alpha );
-									auto middle_to_low = recovered_cache.low( ) << ( 64 - alpha );
-
-									recovered_cache = wuint::uint128{
-									  ( recovered_cache.low( ) >> alpha ) | high_to_middle,
-									  ( ( middle_low.low( ) >> alpha ) | middle_to_low ) };
-
-									if( kb < 0 ) {
-										recovered_cache += 1;
-									}
-
-									// Get error
-									auto error_idx = ( k - cache_holder<format>::min_k ) / 16;
-									auto error =
-									  ( compressed_cache_detail::errors[error_idx] >>
-									    ( ( k - cache_holder<format>::min_k ) % 16 ) * 2 ) &
-									  0x3;
-
-									// Add the error back
-									assert( recovered_cache.low( ) + error >=
-									        recovered_cache.low( ) );
-									recovered_cache = { recovered_cache.high( ),
-									                    recovered_cache.low( ) + error };
-
-									return recovered_cache;
-								}
-							} else {
-								return cache_holder<format>::cache[std::size_t(
-								  k - cache_holder<format>::min_k )];
-							}
-						}
-					};
-				} // namespace cache
-
-				namespace input_validation {
-					struct base {};
-
-					struct assert_finite : base {
-						using input_validation_policy = assert_finite;
-						template<class Float>
-						static constexpr void
-						validate_input( ieee754_bits<Float> br ) noexcept {
-							(void)br;
-							assert( br.is_finite( ) );
-						}
-					};
-
-					struct do_nothing : base {
-						using input_validation_policy = do_nothing;
-						template<class Float>
-						static constexpr void
-						validate_input( ieee754_bits<Float> ) noexcept {}
-					};
-				} // namespace input_validation
-			} // namespace policy_impl
-		} // namespace detail
-
-		namespace policy {
-			namespace sign {
-				inline constexpr auto ignore = detail::policy_impl::sign::ignore{ };
-				inline constexpr auto return_sign =
-				  detail::policy_impl::sign::return_sign{ };
-			} // namespace sign
-
-			namespace trailing_zero {
-				inline constexpr auto ignore =
-				  detail::policy_impl::trailing_zero::ignore{ };
-				inline constexpr auto remove =
-				  detail::policy_impl::trailing_zero::remove{ };
-				inline constexpr auto report =
-				  detail::policy_impl::trailing_zero::report{ };
-			} // namespace trailing_zero
-
-			namespace rounding_mode {
-				inline constexpr auto nearest_to_even =
-				  detail::policy_impl::rounding_mode::nearest_to_even{ };
-				inline constexpr auto nearest_to_odd =
-				  detail::policy_impl::rounding_mode::nearest_to_odd{ };
-				inline constexpr auto nearest_toward_plus_infinity =
-				  detail::policy_impl::rounding_mode::nearest_toward_plus_infinity{ };
-				inline constexpr auto nearest_toward_minus_infinity =
-				  detail::policy_impl::rounding_mode::nearest_toward_minus_infinity{ };
-				inline constexpr auto nearest_toward_zero =
-				  detail::policy_impl::rounding_mode::nearest_toward_zero{ };
-				inline constexpr auto nearest_away_from_zero =
-				  detail::policy_impl::rounding_mode::nearest_away_from_zero{ };
-
-				inline constexpr auto nearest_to_even_static_boundary = detail::
-				  policy_impl::rounding_mode::nearest_to_even_static_boundary{ };
-				inline constexpr auto nearest_to_odd_static_boundary =
-				  detail::policy_impl::rounding_mode::nearest_to_odd_static_boundary{ };
-				inline constexpr auto nearest_toward_plus_infinity_static_boundary =
-				  detail::policy_impl::rounding_mode::
-				    nearest_toward_plus_infinity_static_boundary{ };
-				inline constexpr auto nearest_toward_minus_infinity_static_boundary =
-				  detail::policy_impl::rounding_mode::
-				    nearest_toward_minus_infinity_static_boundary{ };
-
-				inline constexpr auto toward_plus_infinity =
-				  detail::policy_impl::rounding_mode::toward_plus_infinity{ };
-				inline constexpr auto toward_minus_infinity =
-				  detail::policy_impl::rounding_mode::toward_minus_infinity{ };
-				inline constexpr auto toward_zero =
-				  detail::policy_impl::rounding_mode::toward_zero{ };
-				inline constexpr auto away_from_zero =
-				  detail::policy_impl::rounding_mode::away_from_zero{ };
-			} // namespace rounding_mode
-
-			namespace correct_rounding {
-				inline constexpr auto do_not_care =
-				  detail::policy_impl::correct_rounding::do_not_care{ };
-				inline constexpr auto to_even =
-				  detail::policy_impl::correct_rounding::to_even{ };
-				inline constexpr auto to_odd =
-				  detail::policy_impl::correct_rounding::to_odd{ };
-				inline constexpr auto away_from_zero =
-				  detail::policy_impl::correct_rounding::away_from_zero{ };
-				inline constexpr auto toward_zero =
-				  detail::policy_impl::correct_rounding::toward_zero{ };
-			} // namespace correct_rounding
-
-			namespace cache {
-				inline constexpr auto normal = detail::policy_impl::cache::normal{ };
-				inline constexpr auto compressed =
-				  detail::policy_impl::cache::compressed{ };
-			} // namespace cache
-
-			namespace input_validation {
-				inline constexpr auto assert_finite =
-				  detail::policy_impl::input_validation::assert_finite{ };
-				inline constexpr auto do_nothing =
-				  detail::policy_impl::input_validation::do_nothing{ };
-			} // namespace input_validation
-		} // namespace policy
 
 		namespace detail {
 			////////////////////////////////////////////////////////////////////////////////////////
@@ -2380,7 +1538,10 @@ namespace daw::jkj::dragonbox {
 				using ieee754_format_info<format>::exponent_bias;
 				using ieee754_format_info<format>::decimal_digits;
 
-				static constexpr int kappa = format == ieee754_format::binary32 ? 1 : 2;
+								// The 16 bit formats run binary32's arithmetic; 2 measured faster
+				// than 1 there, and larger values need more divisibility tables
+				static constexpr int kappa =
+				  format == ieee754_format::binary32 ? 1 : 2;
 				static_assert( kappa >= 1 );
 				static_assert( carrier_bits >= significand_bits + 2 +
 				                                 log::floor_log2_pow10( kappa + 1 ) );
@@ -2438,41 +1599,41 @@ namespace daw::jkj::dragonbox {
 				                    1>( 10 ) /
 				      3 );
 
-				static constexpr int
-				  case_shorter_interval_right_endpoint_lower_threshold = 0;
-				static constexpr int
-				  case_shorter_interval_right_endpoint_upper_threshold =
-				    2 +
-				    log::floor_log2(
-				      compute_power<count_factors<5>( ( carrier_uint( 1 )
-				                                        << ( significand_bits + 1 ) ) +
-				                                      1 ) +
-				                    1>( 10 ) /
-				      3 );
-
 				static constexpr int shorter_interval_tie_lower_threshold =
 				  -log::floor_log5_pow2_minus_log5_3( significand_bits + 4 ) - 2 -
 				  significand_bits;
 				static constexpr int shorter_interval_tie_upper_threshold =
 				  -log::floor_log5_pow2( significand_bits + 2 ) - 2 - significand_bits;
 
+				[[nodiscard]] static constexpr cache_entry_type
+				get_cache( int k ) noexcept {
+					assert( k >= cache_holder<format>::min_k and
+					        k <= cache_holder<format>::max_k );
+					return cache_holder<format>::cache[std::size_t(
+					  k - cache_holder<format>::min_k )];
+				}
+
 				//// The main algorithm assumes the input is a normal/subnormal finite
 				/// number
 
-				template<class ReturnType, class IntervalTypeProvider, class SignPolicy,
-				         class TrailingZeroPolicy, class CorrectRoundingPolicy,
-				         class CachePolicy>
+				/// Round to nearest, ties to even: the interval holds its endpoints
+				/// when the significand is even.  Tested where it is used: as a
+				/// local bool, clang tests this unpredictable bit ahead of the rare
+				/// conditions it follows, 3% slower with 21% more branch misses
+				[[nodiscard]] DAW_ATTRIB_INLINE static constexpr bool
+				interval_closed( ieee754_bits<Float> const br ) noexcept {
+					return br.u % 2 == 0;
+				}
+
 				// Out of line: inlined into a caller's loop, gcc builds the 128 bit
 				// products through vector registers and runs slower
-				[[nodiscard]] JKJ_SAFEBUFFERS DAW_ATTRIB_NOINLINE static constexpr ReturnType
+				[[nodiscard]] JKJ_SAFEBUFFERS DAW_ATTRIB_NOINLINE static constexpr fp_t<Float>
 				compute_nearest( ieee754_bits<Float> const br ) noexcept {
 					//////////////////////////////////////////////////////////////////////
 					// Step 1: integer promotion & Schubfach multiplier calculation
 					//////////////////////////////////////////////////////////////////////
 
-					ReturnType ret_value{ };
-
-					SignPolicy::handle_sign( br, ret_value );
+					fp_t<Float> ret_value{ };
 
 					auto significand = br.extract_significand_bits( );
 					auto exponent = int( br.extract_exponent_bits( ) );
@@ -2483,12 +1644,7 @@ namespace daw::jkj::dragonbox {
 
 						// Shorter interval case; proceed like Schubfach
 						if( significand == 0 ) {
-							shorter_interval_case<TrailingZeroPolicy,
-							                      CorrectRoundingPolicy,
-							                      CachePolicy>(
-							  ret_value,
-							  exponent,
-							  IntervalTypeProvider::interval_type_shorter( br ) );
+							shorter_interval_case( ret_value, exponent );
 							return ret_value;
 						}
 
@@ -2497,15 +1653,23 @@ namespace daw::jkj::dragonbox {
 					// Subnormal case; interval is always regular
 					else {
 						exponent = min_exponent - significand_bits;
+						if constexpr( format == ieee754_format::bfloat16 ) {
+							// 2^-133: its interval holds 1e-40 on the coarser grid, but
+							// 9e-41 is as short and closer.  No other value of these
+							// formats has an interval this wide for its size
+							if( significand == 1 ) {
+								ret_value.significand = 9;
+								ret_value.exponent = -41;
+								return ret_value;
+							}
+						}
 					}
 
-					auto const interval_type =
-					  IntervalTypeProvider::interval_type_normal( br );
 
 					// Compute k and beta
 					int const minus_k = log::floor_log10_pow2( exponent ) - kappa;
 					auto const cache =
-					  CachePolicy::template get_cache<format>( -minus_k );
+					  get_cache( -minus_k );
 					int const beta_minus_1 = exponent + log::floor_log2_pow10( -minus_k );
 
 					// Compute zi and deltai
@@ -2541,28 +1705,19 @@ namespace daw::jkj::dragonbox {
 							break;
 						} else if( r < deltai ) {
 							// Exclude the right endpoint if necessary
-							if( r == 0 and not interval_type.include_right_endpoint( ) and
+							if( r == 0 and not interval_closed( br ) and
 							    is_product_integer<integer_check_case_id::fc_pm_half>(
 							      two_fr, exponent, minus_k ) ) {
-								if constexpr( CorrectRoundingPolicy::tag ==
-								              policy_impl::correct_rounding::tag_t::
-								                do_not_care ) {
-									ret_value.significand *= 10;
-									ret_value.exponent = minus_k + kappa;
-									--ret_value.significand;
-									return ret_value;
-								} else {
-									--ret_value.significand;
-									r = big_divisor;
-									break;
-								}
+								--ret_value.significand;
+								r = big_divisor;
+								break;
 							}
 						} else {
 							// r == deltai; compare fractional parts
 							// Check conditions in the order different from the paper
 							// to take advantage of short-circuiting
 							auto const two_fl = two_fc - 1;
-							if( ( not interval_type.include_left_endpoint( ) or
+							if( ( not interval_closed( br ) or
 							      not is_product_integer<integer_check_case_id::fc_pm_half>(
 							        two_fl, exponent, minus_k ) ) and
 							    not compute_mul_parity( two_fl, cache, beta_minus_1 ) ) {
@@ -2572,38 +1727,17 @@ namespace daw::jkj::dragonbox {
 						ret_value.exponent = minus_k + kappa + 1;
 
 						// We may need to remove trailing zeros
-						TrailingZeroPolicy::on_trailing_zeros( ret_value );
+						ret_value.exponent += remove_trailing_zeros( ret_value.significand );
 						return ret_value;
 					} while( false );
 
 					//////////////////////////////////////////////////////////////////////
 					// Step 3: Find the significand with the smaller divisor
 					//////////////////////////////////////////////////////////////////////
-					TrailingZeroPolicy::no_trailing_zeros( ret_value );
 					ret_value.significand *= 10;
 					ret_value.exponent = minus_k + kappa;
 
-					if constexpr( CorrectRoundingPolicy::tag ==
-					              policy_impl::correct_rounding::tag_t::do_not_care ) {
-						// Normally, we want to compute
-						// ret_value.significand += r / small_divisor
-						// and return, but we need to take care of the case that the
-						// resulting value is exactly the right endpoint, while that is
-						// not included in the interval
-						if( not interval_type.include_right_endpoint( ) ) {
-							// Is r divisible by 10^kappa?
-							if( div::check_divisibility_and_divide_by_pow10<kappa>( r ) and
-							    is_product_integer<integer_check_case_id::fc_pm_half>(
-							      two_fr, exponent, minus_k ) ) {
-								// This should be in the interval
-								ret_value.significand += r - 1;
-							} else {
-								ret_value.significand += r;
-							}
-						} else {
-							ret_value.significand += div::small_division_by_pow10<kappa>( r );
-						}
-					} else {
+					{
 						auto dist = r - ( deltai / 2 ) + ( small_divisor / 2 );
 						bool const approx_y_parity =
 						  ( ( dist ^ ( small_divisor / 2 ) ) & 1 ) != 0;
@@ -2629,13 +1763,10 @@ namespace daw::jkj::dragonbox {
 								// If z^(f) >= epsilon^(f), we might have a tie when
 								// z^(f) == epsilon^(f), or equivalently, when y is an integer.
 								// For tie-to-up case, we can just choose the upper one
-								if constexpr( CorrectRoundingPolicy::tag !=
-								              policy_impl::correct_rounding::tag_t::
-								                away_from_zero ) {
-									if( is_product_integer<integer_check_case_id::fc>(
-									      two_fc, exponent, minus_k ) ) {
-										CorrectRoundingPolicy::break_rounding_tie( ret_value );
-									}
+								if( is_product_integer<integer_check_case_id::fc>(
+								      two_fc, exponent, minus_k ) ) {
+									// A tie: round to even
+									ret_value.significand -= ret_value.significand % 2;
 								}
 							}
 						}
@@ -2643,11 +1774,11 @@ namespace daw::jkj::dragonbox {
 					return ret_value;
 				}
 
-				template<class TrailingZeroPolicy, class CorrectRoundingPolicy,
-				         class CachePolicy, class ReturnType, class IntervalType>
+				/// The interval at a binade boundary, which is closed: its lower half
+				/// is half as wide as its upper half
 				DAW_ATTRIB_INLINE JKJ_SAFEBUFFERS static constexpr void
-				shorter_interval_case( ReturnType &ret_value, int const exponent,
-				                       IntervalType const interval_type ) noexcept {
+				shorter_interval_case( fp_t<Float> &ret_value,
+				                       int const exponent ) noexcept {
 					// Compute k and beta
 					int const minus_k =
 					  log::floor_log10_pow2_minus_log10_4_over_3( exponent );
@@ -2655,23 +1786,15 @@ namespace daw::jkj::dragonbox {
 
 					// Compute xi and zi
 					auto const cache =
-					  CachePolicy::template get_cache<format>( -minus_k );
+					  get_cache( -minus_k );
 
 					auto xi = compute_left_endpoint_for_shorter_interval_case(
 					  cache, beta_minus_1 );
 					auto zi = compute_right_endpoint_for_shorter_interval_case(
 					  cache, beta_minus_1 );
 
-					// If we don't accept the right endpoint and
-					// if the right endpoint is an integer, decrease it
-					if( not interval_type.include_right_endpoint( ) and
-					    is_right_endpoint_integer_shorter_interval( exponent ) ) {
-						--zi;
-					}
-					// If we don't accept the left endpoint or
-					// if the left endpoint is not an integer, increase it
-					if( not interval_type.include_left_endpoint( ) or
-					    not is_left_endpoint_integer_shorter_interval( exponent ) ) {
+					// If the left endpoint is not an integer, increase it
+					if( not is_left_endpoint_integer_shorter_interval( exponent ) ) {
 						++xi;
 					}
 
@@ -2681,225 +1804,28 @@ namespace daw::jkj::dragonbox {
 					// If succeed, remove trailing zeros if necessary and return
 					if( ret_value.significand * 10 >= xi ) {
 						ret_value.exponent = minus_k + 1;
-						TrailingZeroPolicy::on_trailing_zeros( ret_value );
+						ret_value.exponent += remove_trailing_zeros( ret_value.significand );
 						return;
 					}
 
 					// Otherwise, compute the round-up of y
-					TrailingZeroPolicy::no_trailing_zeros( ret_value );
 					ret_value.significand =
 					  compute_round_up_for_shorter_interval_case( cache, beta_minus_1 );
 					ret_value.exponent = minus_k;
 
-					// When tie occurs, choose one of them according to the rule
-					if constexpr( CorrectRoundingPolicy::tag !=
-					                policy_impl::correct_rounding::tag_t::do_not_care and
-					              CorrectRoundingPolicy::tag !=
-					                policy_impl::correct_rounding::tag_t::
-					                  away_from_zero ) {
-						if( exponent >= shorter_interval_tie_lower_threshold and
-						    exponent <= shorter_interval_tie_upper_threshold ) {
-							CorrectRoundingPolicy::break_rounding_tie( ret_value );
-						} else if( ret_value.significand < xi ) {
-							++ret_value.significand;
-						}
-					} else {
-						if( ret_value.significand < xi ) {
-							++ret_value.significand;
-						}
-					}
-				}
-
-				template<class ReturnType, class SignPolicy, class TrailingZeroPolicy,
-				         class CachePolicy>
-				[[nodiscard]] JKJ_SAFEBUFFERS static constexpr ReturnType
-				compute_left_closed_directed( ieee754_bits<Float> const br ) noexcept {
-					//////////////////////////////////////////////////////////////////////
-					// Step 1: integer promotion & Schubfach multiplier calculation
-					//////////////////////////////////////////////////////////////////////
-
-					ReturnType ret_value;
-
-					SignPolicy::handle_sign( br, ret_value );
-
-					auto significand = br.extract_significand_bits( );
-					auto exponent = int( br.extract_exponent_bits( ) );
-
-					// Deal with normal/subnormal dichotomy
-					if( exponent != 0 ) {
-						exponent += exponent_bias - significand_bits;
-						significand |= ( carrier_uint( 1 ) << significand_bits );
-					}
-					// Subnormal case; interval is always regular
-					else {
-						exponent = min_exponent - significand_bits;
-					}
-
-					// Compute k and beta
-					int const minus_k = log::floor_log10_pow2( exponent ) - kappa;
-					auto const cache =
-					  CachePolicy::template get_cache<format>( -minus_k );
-					int const beta = exponent + log::floor_log2_pow10( -minus_k ) + 1;
-
-					// Compute xi and deltai
-					// 10^kappa <= deltai < 10^(kappa + 1)
-					auto const deltai = compute_delta( cache, beta - 1 );
-					carrier_uint xi = compute_mul( significand << beta, cache );
-
-					if( not is_product_integer<integer_check_case_id::fc>(
-					      significand, exponent + 1, minus_k ) ) {
-						++xi;
-					}
-
-					//////////////////////////////////////////////////////////////////////
-					// Step 2: Try larger divisor; remove trailing zeros if necessary
-					//////////////////////////////////////////////////////////////////////
-
-					DAW_CPP23_STATIC_LOCAL constexpr auto big_divisor =
-					  compute_power<kappa + 1>( std::uint32_t{ 10 } );
-
-					// Using an upper bound on xi, we might be able to optimize the
-					// division better than the compiler; we are computing xi /
-					// big_divisor here
-					ret_value.significand =
-					  div::divide_by_pow10<kappa + 1,
-					                       significand_bits + kappa + 2,
-					                       kappa + 1>( xi );
-					auto r = std::uint32_t( xi - big_divisor * ret_value.significand );
-
-					if( r != 0 ) {
+					// When a tie occurs, round to even
+					if( exponent >= shorter_interval_tie_lower_threshold and
+					    exponent <= shorter_interval_tie_upper_threshold ) {
+						ret_value.significand -= ret_value.significand % 2;
+					} else if( ret_value.significand < xi ) {
 						++ret_value.significand;
-						r = big_divisor - r;
 					}
-
-					auto const small_divisor_case_label = [&] {
-						//////////////////////////////////////////////////////////////////////
-						// Step 3: Find the significand with the smaller divisor
-						//////////////////////////////////////////////////////////////////////
-						ret_value.significand *= 10;
-						ret_value.significand -= div::small_division_by_pow10<kappa>( r );
-						ret_value.exponent = minus_k + kappa;
-						TrailingZeroPolicy::no_trailing_zeros( ret_value );
-						return ret_value;
-					};
-
-					if( r > deltai ) {
-						return small_divisor_case_label( );
-					} else if( r == deltai ) {
-						// Compare the fractional parts
-						if( compute_mul_parity( significand + 1, cache, beta ) or
-						    is_product_integer<integer_check_case_id::fc>(
-						      significand + 1, exponent + 1, minus_k ) ) {
-							return small_divisor_case_label( );
-						}
-					}
-
-					// The ceiling is inside, so we are done
-					ret_value.exponent = minus_k + kappa + 1;
-					TrailingZeroPolicy::on_trailing_zeros( ret_value );
-					return ret_value;
-				}
-
-				template<class ReturnType, class SignPolicy, class TrailingZeroPolicy,
-				         class CachePolicy>
-				[[nodiscard]] JKJ_SAFEBUFFERS static inline ReturnType
-				compute_right_closed_directed( ieee754_bits<Float> const br ) noexcept {
-					//////////////////////////////////////////////////////////////////////
-					// Step 1: integer promotion & Schubfach multiplier calculation
-					//////////////////////////////////////////////////////////////////////
-
-					ReturnType ret_value;
-
-					SignPolicy::handle_sign( br, ret_value );
-
-					auto significand = br.extract_significand_bits( );
-					auto exponent = int( br.extract_exponent_bits( ) );
-
-					// Deal with normal/subnormal dichotomy
-					bool closer_boundary = false;
-					if( exponent != 0 ) {
-						exponent += exponent_bias - significand_bits;
-						if( significand == 0 ) {
-							closer_boundary = true;
-						}
-						significand |= ( carrier_uint( 1 ) << significand_bits );
-					}
-					// Subnormal case; interval is always regular
-					else {
-						exponent = min_exponent - significand_bits;
-					}
-
-					// Compute k and beta
-					int const minus_k =
-					  log::floor_log10_pow2( exponent - ( closer_boundary ? 1 : 0 ) ) -
-					  kappa;
-					auto const cache =
-					  CachePolicy::template get_cache<format>( -minus_k );
-					int const beta = exponent + log::floor_log2_pow10( -minus_k ) + 1;
-
-					// Compute zi and deltai
-					// 10^kappa <= deltai < 10^(kappa + 1)
-					auto const deltai = closer_boundary
-					                      ? compute_delta( cache, beta - 2 )
-					                      : compute_delta( cache, beta - 1 );
-					carrier_uint const zi = compute_mul( significand << beta, cache );
-
-					//////////////////////////////////////////////////////////////////////
-					// Step 2: Try larger divisor; remove trailing zeros if necessary
-					//////////////////////////////////////////////////////////////////////
-
-					DAW_CPP23_STATIC_LOCAL constexpr auto big_divisor =
-					  compute_power<kappa + 1>( std::uint32_t{ 10 } );
-					DAW_CPP23_STATIC_LOCAL constexpr auto small_divisor =
-					  compute_power<kappa>( std::uint32_t{ 10 } );
-
-					// Using an upper bound on zi, we might be able to optimize the
-					// division better than the compiler; we are computing zi /
-					// big_divisor here
-					ret_value.significand =
-					  div::divide_by_pow10<kappa + 1,
-					                       significand_bits + kappa + 2,
-					                       kappa + 1>( zi );
-					auto const r =
-					  std::uint32_t( zi - big_divisor * ret_value.significand );
-
-					auto const small_divisor_case_label = [&] {
-						//////////////////////////////////////////////////////////////////////
-						// Step 3: Find the significand with the small divisor
-						//////////////////////////////////////////////////////////////////////
-						ret_value.significand *= 10;
-						ret_value.significand += div::small_division_by_pow10<kappa>( r );
-						ret_value.exponent = minus_k + kappa;
-						TrailingZeroPolicy::no_trailing_zeros( ret_value );
-						return ret_value;
-					};
-
-					if( r > deltai ) {
-						return small_divisor_case_label( );
-					} else if( r == deltai ) {
-						// Compare the fractional parts
-						if( closer_boundary ) {
-							if( not compute_mul_parity(
-							      ( significand * 2 ) - 1, cache, beta - 1 ) ) {
-								return small_divisor_case_label( );
-							}
-						} else {
-							if( not compute_mul_parity( significand - 1, cache, beta ) ) {
-								return small_divisor_case_label( );
-							}
-						}
-					}
-
-					// The floor is inside, so we are done
-					ret_value.exponent = minus_k + kappa + 1;
-					TrailingZeroPolicy::on_trailing_zeros( ret_value );
-					return ret_value;
 				}
 
 				// Remove trailing zeros from n and return the number of zeros removed
 				[[nodiscard]] DAW_ATTRIB_INLINE static constexpr int
 				remove_trailing_zeros( carrier_uint &n ) noexcept {
-					if constexpr( format == ieee754_format::binary32 ) {
+					if constexpr( format != ieee754_format::binary64 ) {
 						DAW_CPP23_STATIC_LOCAL constexpr auto max_power =
 						  [] DAW_CPP23_STATIC_CALL_OP {
 							  auto max_possible_significand =
@@ -2916,7 +1842,7 @@ namespace daw::jkj::dragonbox {
 						  }( );
 
 						auto t = static_cast<int>(
-						  daw::cxmath::count_trailing_zeros( n ) ); // bits::countr_zero( n );
+						  daw::cxmath::count_trailing_zeros( n ) );
 						if( t > max_power ) {
 							t = max_power;
 						}
@@ -2972,7 +1898,7 @@ namespace daw::jkj::dragonbox {
 
 				[[nodiscard]] static constexpr carrier_uint
 				compute_mul( carrier_uint u, cache_entry_type const &cache ) noexcept {
-					if constexpr( format == ieee754_format::binary32 ) {
+					if constexpr( format != ieee754_format::binary64 ) {
 						return wuint::umul96_upper32( u, cache );
 					} else {
 						return wuint::umul192_upper64( u, cache );
@@ -2981,7 +1907,7 @@ namespace daw::jkj::dragonbox {
 
 				[[nodiscard]] static inline std::uint32_t constexpr compute_delta(
 				  cache_entry_type const &cache, int beta_minus_1 ) noexcept {
-					if constexpr( format == ieee754_format::binary32 ) {
+					if constexpr( format != ieee754_format::binary64 ) {
 						return std::uint32_t( cache >> ( cache_bits - 1 - beta_minus_1 ) );
 					} else {
 						return std::uint32_t( cache.high( ) >>
@@ -2995,7 +1921,7 @@ namespace daw::jkj::dragonbox {
 					assert( beta_minus_1 >= 1 );
 					assert( beta_minus_1 < 64 );
 
-					if constexpr( format == ieee754_format::binary32 ) {
+					if constexpr( format != ieee754_format::binary64 ) {
 						return ( ( wuint::umul96_lower64( two_f, cache ) >>
 						           ( 64 - beta_minus_1 ) ) &
 						         1 ) != 0;
@@ -3009,7 +1935,7 @@ namespace daw::jkj::dragonbox {
 				[[nodiscard]] static constexpr carrier_uint
 				compute_left_endpoint_for_shorter_interval_case(
 				  cache_entry_type const &cache, int beta_minus_1 ) noexcept {
-					if constexpr( format == ieee754_format::binary32 ) {
+					if constexpr( format != ieee754_format::binary64 ) {
 						return carrier_uint(
 						  ( cache - ( cache >> ( significand_bits + 2 ) ) ) >>
 						  ( cache_bits - significand_bits - 1 - beta_minus_1 ) );
@@ -3023,7 +1949,7 @@ namespace daw::jkj::dragonbox {
 				[[nodiscard]] static constexpr carrier_uint
 				compute_right_endpoint_for_shorter_interval_case(
 				  cache_entry_type const &cache, int beta_minus_1 ) noexcept {
-					if constexpr( format == ieee754_format::binary32 ) {
+					if constexpr( format != ieee754_format::binary64 ) {
 						return carrier_uint(
 						  ( cache + ( cache >> ( significand_bits + 1 ) ) ) >>
 						  ( cache_bits - significand_bits - 1 - beta_minus_1 ) );
@@ -3037,7 +1963,7 @@ namespace daw::jkj::dragonbox {
 				[[nodiscard]] static constexpr carrier_uint
 				compute_round_up_for_shorter_interval_case(
 				  cache_entry_type const &cache, int beta_minus_1 ) noexcept {
-					if constexpr( format == ieee754_format::binary32 ) {
+					if constexpr( format != ieee754_format::binary64 ) {
 						return ( carrier_uint( cache >> ( cache_bits - significand_bits -
 						                                  2 - beta_minus_1 ) ) +
 						         1 ) /
@@ -3048,14 +1974,6 @@ namespace daw::jkj::dragonbox {
 						         1 ) /
 						       2;
 					}
-				}
-
-				[[nodiscard]] static constexpr bool
-				is_right_endpoint_integer_shorter_interval( int exponent ) noexcept {
-					return exponent >=
-					         case_shorter_interval_right_endpoint_lower_threshold and
-					       exponent <=
-					         case_shorter_interval_right_endpoint_upper_threshold;
 				}
 
 				[[nodiscard]] static constexpr bool
@@ -3111,267 +2029,23 @@ namespace daw::jkj::dragonbox {
 				}
 			};
 
-			////////////////////////////////////////////////////////////////////////////////////////
-			// Policy holder
-			////////////////////////////////////////////////////////////////////////////////////////
-
-			namespace policy_impl {
-				// The library will specify a list of accepted kinds of policies and
-				// their defaults, and the user will pass a list of policies. The aim
-				// of helper classes/functions here is to do the following:
-				//   1. Check if the policy parameters given by the user are all
-				//   valid; that means,
-				//      each of them should be of the kinds specified by the library.
-				//      If that's not the case, then the compilation fails.
-				//   2. Check if multiple policy parameters for the same kind is
-				//   specified by the user.
-				//      If that's the case, then the compilation fails.
-				//   3. Build a class deriving from all policies the user have given,
-				//   and also from
-				//      the default policies if the user did not specify one for some
-				//      kinds.
-				// A policy belongs to a certain kind if it is deriving from a base
-				// class.
-
-				// For a given kind, find a policy belonging to that kind.
-				// Check if there are more than one such policies.
-				enum class policy_found_info { not_found, unique, repeated };
-				template<class Policy, policy_found_info info>
-				struct found_policy_pair {
-					using policy = Policy;
-					static constexpr auto found_info = info;
-				};
-
-				template<class Base, class DefaultPolicy>
-				struct base_default_pair {
-					using base = Base;
-
-					template<class FoundPolicyInfo>
-					[[nodiscard]] static constexpr FoundPolicyInfo
-					get_policy_impl( FoundPolicyInfo ) {
-						return { };
-					}
-					template<class FoundPolicyInfo, class FirstPolicy,
-					         class... RemainingPolicies>
-					[[nodiscard]] static constexpr auto
-					get_policy_impl( FoundPolicyInfo, FirstPolicy,
-					                 RemainingPolicies... remainings ) {
-						if constexpr( std::is_base_of_v<Base, FirstPolicy> ) {
-							if constexpr( FoundPolicyInfo::found_info ==
-							              policy_found_info::not_found ) {
-								return get_policy_impl(
-								  found_policy_pair<FirstPolicy, policy_found_info::unique>{ },
-								  remainings... );
-							} else {
-								return get_policy_impl(
-								  found_policy_pair<FirstPolicy,
-								                    policy_found_info::repeated>{ },
-								  remainings... );
-							}
-						} else {
-							return get_policy_impl( FoundPolicyInfo{ }, remainings... );
-						}
-					}
-
-					template<class... Policies>
-					[[nodiscard]] static constexpr auto
-					get_policy( Policies... policies ) {
-						return get_policy_impl(
-						  found_policy_pair<DefaultPolicy, policy_found_info::not_found>{ },
-						  policies... );
-					}
-				};
-				template<class... BaseDefaultPairs>
-				struct base_default_pair_list {};
-
-				// Check if a given policy belongs to one of the kinds specified by
-				// the library
-				template<class Policy>
-				[[nodiscard]] constexpr bool
-				check_policy_validity( Policy, base_default_pair_list<> ) {
-					return false;
-				}
-
-				template<class Policy, class FirstBaseDefaultPair,
-				         class... RemainingBaseDefaultPairs>
-				[[nodiscard]] constexpr bool check_policy_validity(
-				  Policy, base_default_pair_list<FirstBaseDefaultPair,
-				                                 RemainingBaseDefaultPairs...> ) {
-					return std::is_base_of_v<typename FirstBaseDefaultPair::base,
-					                         Policy> or
-					       check_policy_validity(
-					         Policy{ },
-					         base_default_pair_list<RemainingBaseDefaultPairs...>{ } );
-				}
-
-				template<class BaseDefaultPairList>
-				[[nodiscard]] constexpr bool
-				check_policy_list_validity( BaseDefaultPairList ) {
-					return true;
-				}
-
-				template<class BaseDefaultPairList, class FirstPolicy,
-				         class... RemainingPolicies>
-				[[nodiscard]] constexpr bool
-				check_policy_list_validity( BaseDefaultPairList, FirstPolicy,
-				                            RemainingPolicies... remaining_policies ) {
-					return check_policy_validity( FirstPolicy{ },
-					                              BaseDefaultPairList{ } ) and
-					       check_policy_list_validity( BaseDefaultPairList{ },
-					                                   remaining_policies... );
-				}
-
-				// Build policy_holder
-				template<bool repeated_, class... FoundPolicyPairs>
-				struct found_policy_pair_list {
-					static constexpr bool repeated = repeated_;
-				};
-
-				template<class... Policies>
-				struct policy_holder : Policies... {};
-
-				template<bool repeated, class... FoundPolicyPairs, class... Policies>
-				[[nodiscard]] constexpr auto make_policy_holder_impl(
-				  base_default_pair_list<>,
-				  found_policy_pair_list<repeated, FoundPolicyPairs...>, Policies... ) {
-					return found_policy_pair_list<repeated, FoundPolicyPairs...>{ };
-				}
-
-				template<class FirstBaseDefaultPair, class... RemainingBaseDefaultPairs,
-				         bool repeated, class... FoundPolicyPairs, class... Policies>
-				[[nodiscard]] constexpr auto make_policy_holder_impl(
-				  base_default_pair_list<FirstBaseDefaultPair,
-				                         RemainingBaseDefaultPairs...>,
-				  found_policy_pair_list<repeated, FoundPolicyPairs...>,
-				  Policies... policies ) {
-					using new_found_policy_pair =
-					  decltype( FirstBaseDefaultPair::get_policy( policies... ) );
-
-					return make_policy_holder_impl(
-					  base_default_pair_list<RemainingBaseDefaultPairs...>{ },
-					  found_policy_pair_list < repeated or
-					    new_found_policy_pair::found_info == policy_found_info::repeated,
-					  new_found_policy_pair,
-					  FoundPolicyPairs... > { },
-					  policies... );
-				}
-
-				template<bool repeated, class... RawPolicies>
-				[[nodiscard]] constexpr auto
-				convert_to_policy_holder( found_policy_pair_list<repeated>,
-				                          RawPolicies... ) {
-					return policy_holder<RawPolicies...>{ };
-				}
-
-				template<bool repeated, class FirstFoundPolicyPair,
-				         class... RemainingFoundPolicyPairs, class... RawPolicies>
-				[[nodiscard]] constexpr auto convert_to_policy_holder(
-				  found_policy_pair_list<repeated, FirstFoundPolicyPair,
-				                         RemainingFoundPolicyPairs...>,
-				  RawPolicies... policies ) {
-					return convert_to_policy_holder(
-					  found_policy_pair_list<repeated, RemainingFoundPolicyPairs...>{ },
-					  typename FirstFoundPolicyPair::policy{ },
-					  policies... );
-				}
-
-				template<class BaseDefaultPairList, class... Policies>
-				[[nodiscard]] constexpr auto
-				make_policy_holder( BaseDefaultPairList, Policies... policies ) {
-					static_assert( check_policy_list_validity( BaseDefaultPairList{ },
-					                                           Policies{ }... ),
-					               "jkj::dragonbox: an invalid policy is specified" );
-
-					using policy_pair_list =
-					  decltype( make_policy_holder_impl( BaseDefaultPairList{ },
-					                                     found_policy_pair_list<false>{ },
-					                                     policies... ) );
-
-					static_assert(
-					  not policy_pair_list::repeated,
-					  "jkj::dragonbox: each policy should be specified at most once" );
-
-					return convert_to_policy_holder( policy_pair_list{ } );
-				}
-			} // namespace policy_impl
 		} // namespace detail
 
 		////////////////////////////////////////////////////////////////////////////////////////
 		// The interface function
 		////////////////////////////////////////////////////////////////////////////////////////
 
-		namespace detail {
-			namespace {
-				template<typename Float, typename return_type, typename policy_holder,
-				         typename Br>
-				struct delegate_helper {
-					Br br;
-
-					template<typename TypeProvider>
-					constexpr auto operator( )( TypeProvider ) const noexcept {
-						using namespace detail::policy_impl;
-						DAW_CPP23_STATIC_LOCAL constexpr auto tag_tmp = TypeProvider::tag;
-
-						if constexpr( tag_tmp == rounding_mode::tag_t::to_nearest ) {
-							return detail::impl<Float>::template compute_nearest<
-							  return_type,
-							  TypeProvider,
-							  typename policy_holder::sign_policy,
-							  typename policy_holder::trailing_zero_policy,
-							  typename policy_holder::correct_rounding_policy,
-							  typename policy_holder::cache_policy>( br );
-						} else if constexpr( tag_tmp ==
-						                     rounding_mode::tag_t::left_closed_directed ) {
-							return detail::impl<Float>::template compute_left_closed_directed<
-							  return_type,
-							  typename policy_holder::sign_policy,
-							  typename policy_holder::trailing_zero_policy,
-							  typename policy_holder::cache_policy>( br );
-						} else {
-							return detail::impl<Float>::
-							  template compute_right_closed_directed<
-							    return_type,
-							    typename policy_holder::sign_policy,
-							    typename policy_holder::trailing_zero_policy,
-							    typename policy_holder::cache_policy>( br );
-						}
-					}
-				};
-			} // namespace
-		} // namespace detail
-
-		template<class Float, class... Policies>
-		[[nodiscard]] JKJ_SAFEBUFFERS DAW_ATTRIB_INLINE constexpr auto
-		to_decimal( Float x, Policies... policies ) {
-			// Build policy holder type
-			using namespace detail::policy_impl;
-			using policy_holder = decltype( make_policy_holder(
-			  base_default_pair_list<
-			    base_default_pair<sign::base, sign::return_sign>,
-			    base_default_pair<trailing_zero::base, trailing_zero::remove>,
-			    base_default_pair<rounding_mode::base,
-			                      rounding_mode::nearest_to_even>,
-			    base_default_pair<correct_rounding::base, correct_rounding::to_even>,
-			    base_default_pair<cache::base, cache::normal>,
-			    base_default_pair<input_validation::base,
-			                      input_validation::assert_finite>>{ },
-			  policies... ) );
-
-			using return_type = fp_t<Float,
-			                         policy_holder::return_has_sign,
-			                         policy_holder::report_trailing_zeros>;
-
-			auto br = ieee754_bits( x );
-			policy_holder::validate_input( br );
-
-			return policy_holder::delegate(
-			  br,
-			  detail::
-			    delegate_helper<Float, return_type, policy_holder, decltype( br )>{
-			      br } );
+		/// The shortest decimal that rounds to the finite x, the closest one
+		/// when several are as short, ties to even.  Trailing zeros are removed.
+		/// The sign is not part of it: read it with ieee754_bits( x ).is_negative( )
+		template<class Float>
+		[[nodiscard]] JKJ_SAFEBUFFERS DAW_ATTRIB_INLINE constexpr fp_t<Float>
+		to_decimal( Float x ) noexcept {
+			auto const br = ieee754_bits( x );
+			assert( br.is_finite( ) );
+			return detail::impl<Float>::compute_nearest( br );
 		}
 	} // namespace DAW_JSON_VER
 } // namespace daw::jkj::dragonbox
 
-#undef JKJ_HAS_COUNTR_ZERO_INTRINSIC
 #undef JKJ_SAFEBUFFERS

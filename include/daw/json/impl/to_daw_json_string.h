@@ -935,6 +935,45 @@ namespace daw::json {
 			  JsonMember, std::void_t<decltype( JsonMember::negative_zero_output )>> =
 			  JsonMember::negative_zero_output;
 
+			/// std::float16_t and std::bfloat16_t, which Dragonbox converts.  They
+			/// do not need daw::uint128_t
+			template<typename Real>
+			inline constexpr bool is_16bit_fp_v =
+#if defined( __STDCPP_FLOAT16_T__ )
+			  std::is_same_v<Real, std::float16_t> or
+#endif
+#if defined( __STDCPP_BFLOAT16_T__ )
+			  std::is_same_v<Real, std::bfloat16_t> or
+#endif
+			  false;
+
+			/// A floating point type other than the standard ones that to_chars
+			/// converts: the 16 bit types, and the wide ones Ryu generic 128
+			/// converts where daw::uint128_t exists
+			template<typename Real>
+			inline constexpr bool is_extended_fp_v =
+			  is_16bit_fp_v<Real> or daw::ryu_generic_128::is_supported_v<Real>;
+
+			/// NaN and infinity tests.  The 16 bit types test their bits: without
+			/// hardware support their comparisons are library calls
+			template<typename Real>
+			DAW_ATTRIB_INLINE constexpr bool fp_is_nan( Real const &value ) {
+				if constexpr( is_16bit_fp_v<Real> ) {
+					return daw::jkj::dragonbox::ieee754_bits( value ).is_nan( );
+				} else {
+					return daw::cxmath::is_nan( value );
+				}
+			}
+
+			template<typename Real>
+			DAW_ATTRIB_INLINE constexpr bool fp_is_inf( Real const &value ) {
+				if constexpr( is_16bit_fp_v<Real> ) {
+					return daw::jkj::dragonbox::ieee754_bits( value ).is_infinity( );
+				} else {
+					return daw::cxmath::is_inf( value );
+				}
+			}
+
 			template<typename JsonMember, typename WriteableType, typename parse_to_t>
 			[[nodiscard]] static constexpr WriteableType
 			to_json_string_real( WriteableType it, parse_to_t const &value ) {
@@ -944,9 +983,8 @@ namespace daw::json {
 				  "value must be convertible to specified type in class contract" );
 
 				if constexpr( std::is_floating_point_v<json_result_t<JsonMember>> or
-				              daw::ryu_generic_128::is_supported_v<
-				                json_result_t<JsonMember>> ) {
-					if( daw::cxmath::is_nan( value ) ) {
+				              is_extended_fp_v<json_result_t<JsonMember>> ) {
+					if( fp_is_nan( value ) ) {
 						if constexpr( JsonMember::literal_as_string ==
 						                options::LiteralAsStringOpt::Never or
 						              JsonMember::allow_number_errors ==
@@ -958,7 +996,7 @@ namespace daw::json {
 							it.write( "\"NaN\"" );
 							return it;
 						}
-					} else if( daw::cxmath::is_inf( value ) ) {
+					} else if( fp_is_inf( value ) ) {
 						if constexpr( JsonMember::literal_as_string ==
 						                options::LiteralAsStringOpt::Never or
 						              JsonMember::allow_number_errors ==
@@ -982,7 +1020,7 @@ namespace daw::json {
 					it.put( '"' );
 				}
 				if constexpr( daw::is_floating_point_v<parse_to_t> or
-				              daw::ryu_generic_128::is_supported_v<parse_to_t> ) {
+				              is_extended_fp_v<parse_to_t> ) {
 					constexpr auto negative_zero = negative_zero_output_v<JsonMember>;
 					if constexpr( has_fp_precision_v<JsonMember> ) {
 						it = to_chars<JsonMember::fp_output_format, JsonMember::precision,
@@ -2913,15 +2951,21 @@ namespace daw::json {
 			    daw::ryu_generic_128::real_format::binary32,
 			  float, double>;
 
-#if defined( DAW_HAS_INT128 )
-			/// The unsigned integer holding a significand of a Ryu converted
-			/// Real's shortest decimal
+			/// The unsigned integer holding a significand of a 16 bit or Ryu
+			/// converted Real's shortest decimal
 			template<typename Real>
 			struct fp_carrier {
 				static constexpr unsigned max_digits =
 				  daw::ryu_generic_128::max_digits10_v<Real>;
-				using type = daw::conditional_t<( max_digits <= 19U ), std::uint64_t,
-				                                daw::uint128_t>;
+#if defined( DAW_HAS_INT128 )
+				using wide_type = daw::uint128_t;
+#else
+				using wide_type = void;
+#endif
+				using type = daw::conditional_t<
+				  ( max_digits <= 9U ), std::uint32_t,
+				  daw::conditional_t<( max_digits <= 19U ), std::uint64_t,
+				                     wide_type>>;
 			};
 
 			/// Write a zero decimal value.  Positive zero is 0, or in Decimal format
@@ -2963,8 +3007,9 @@ namespace daw::json {
 			}
 
 			/// Convert a finite std::float16_t, std::bfloat16_t, x87 long double or
-			/// binary128 value with Ryu generic 128.  The same steps as to_chars
-			/// for float and double, with a significand of up to 36 digits
+			/// binary128 value: the 16 bit types with Dragonbox, the others with
+			/// Ryu generic 128.  The same steps as to_chars for float and double,
+			/// with a significand of up to 36 digits
 			template<options::FPOutputFormat fp_output_format, unsigned Precision,
 			         options::NegativeZeroOutput negative_zero, typename Real,
 			         typename WriteableType>
@@ -2986,10 +3031,25 @@ namespace daw::json {
 				// negative
 				bool negative = false;
 				decimal_t dec = [&] {
-					auto const fd = daw::ryu_generic_128::to_decimal( value );
-					negative = fd.negative;
-					return decimal_t{ static_cast<carrier_t>( fd.significand ),
-					                  fd.exponent };
+					if constexpr( is_16bit_fp_v<Real> ) {
+						// float16_t and bfloat16_t: Dragonbox runs them through
+						// binary32's arithmetic, about 6 times faster than Ryu.  The
+						// sign comes from the bits, as for float
+						auto const fd = daw::jkj::dragonbox::to_decimal( value );
+						negative = daw::jkj::dragonbox::ieee754_bits( value ).is_negative( );
+						return decimal_t{ static_cast<carrier_t>( fd.significand ),
+						                  fd.exponent };
+					} else {
+#if defined( DAW_HAS_INT128 )
+						auto const fd = daw::ryu_generic_128::to_decimal( value );
+						negative = fd.negative;
+						return decimal_t{ static_cast<carrier_t>( fd.significand ),
+						                  fd.exponent };
+#else
+						// to_chars only calls this for the 16 bit types here
+						return decimal_t{ };
+#endif
+					}
 				}( );
 				auto const original_digits = significand_length( dec.significand );
 				unsigned decimal_places = 0;
@@ -3139,7 +3199,6 @@ namespace daw::json {
 					  decimal_places, negative );
 				}
 			}
-#endif
 
 			template<options::FPOutputFormat fp_output_format, unsigned Precision,
 			         options::NegativeZeroOutput negative_zero, typename Real,
@@ -3150,19 +3209,21 @@ namespace daw::json {
 					return to_chars<fp_output_format, Precision, negative_zero>(
 					  static_cast<dragonbox_alias_t<Real>>( value ), out_it );
 				} else if constexpr( is_ryu_format_v<Real> ) {
-#if defined( DAW_HAS_INT128 )
-					return to_chars_ryu<fp_output_format, Precision, negative_zero>(
-					  value, out_it );
-#else
-					static_assert( daw::deduced_false_v<Real>,
-					               "Serializing this floating point type needs "
-					               "daw::uint128_t" );
-					return out_it;
+#if not defined( DAW_HAS_INT128 )
+					if constexpr( not is_16bit_fp_v<Real> ) {
+						static_assert( daw::deduced_false_v<Real>,
+						               "Serializing this floating point type needs "
+						               "daw::uint128_t" );
+						return out_it;
+					} else
 #endif
+					{
+						return to_chars_ryu<fp_output_format, Precision, negative_zero>(
+						  value, out_it );
+					}
 				} else {
 					daw::jkj::dragonbox::unsigned_fp_t<Real> dec =
-					  daw::jkj::dragonbox::to_decimal(
-					    value, daw::jkj::dragonbox::policy::sign::ignore );
+					  daw::jkj::dragonbox::to_decimal( value );
 					auto const original_digits =
 					  daw::jkj::dragonbox::to_chars_detail::decimal_length(
 					    dec.significand );

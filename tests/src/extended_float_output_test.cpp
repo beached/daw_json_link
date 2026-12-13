@@ -9,8 +9,8 @@
 // std::float16_t and std::bfloat16_t, std::float32_t and std::float64_t, x87
 // long double, std::float128_t and __float128: their text in each format,
 // and round trips alone, in arrays and in classes, with from_json and
-// from_json_simd.  The 16 bit, long double and
-// binary128 types go through Ryu generic 128.  libstdc++'s to_chars for some
+// from_json_simd.  The 16 bit types go through Dragonbox, the long double
+// and binary128 types through Ryu generic 128.  libstdc++'s to_chars for some
 // of these gives wrong last digits, from the same upstream Ryu code, so the
 // expected text below was checked against glibc's exactly rounded printf
 //
@@ -19,6 +19,7 @@
 
 #include <daw/json/daw_from_json_simd.h>
 #include <daw/json/daw_json_link.h>
+#include <daw/third_party/dragonbox/dragonbox_to_decimal.h>
 #include <daw/third_party/ryu/ryu_generic_128.h>
 
 #include <daw/daw_ensure.h>
@@ -74,7 +75,6 @@ namespace {
 		  daw::json::json_fp_no_name<T, Format, Precision>>( value );
 	}
 
-#if defined( DAW_HAS_INT128 )
 	/// The bytes holding the value; x87 long double has 6 padding bytes
 	template<typename T>
 	constexpr std::size_t value_bytes =
@@ -269,8 +269,6 @@ namespace {
 	}
 #endif
 
-#endif
-
 	/// std::float32_t and std::float64_t write as float and double, without
 	/// needing daw::uint128_t
 	void float32_64_text( ) {
@@ -373,6 +371,270 @@ namespace {
 		daw_ensure( out<F::Decimal, 2>( T( 1 ) / 8 ) == "0.12" );
 	}
 #endif
+#endif // DAW_HAS_INT128
+
+	/// Exact comparison of a * 2^a2 * 5^a5 with b * 2^b2 * 5^b5, in little
+	/// endian 32 bit limbs: an oracle for the shortest digits that needs no
+	/// parser and no printf
+	class exact_compare {
+		using limbs = std::vector<std::uint32_t>;
+
+		static limbs make( std::uint64_t v, int pow2, int pow5 ) {
+			auto r = limbs{ static_cast<std::uint32_t>( v ),
+			                static_cast<std::uint32_t>( v >> 32U ) };
+			for( int n = 0; n < pow5; ++n ) {
+				std::uint64_t carry = 0;
+				for( auto &l : r ) {
+					auto const p = std::uint64_t{ l } * 5U + carry;
+					l = static_cast<std::uint32_t>( p );
+					carry = p >> 32U;
+				}
+				if( carry != 0 ) {
+					r.push_back( static_cast<std::uint32_t>( carry ) );
+				}
+			}
+			r.insert( r.begin( ), static_cast<std::size_t>( pow2 / 32 ), 0U );
+			auto const bits = static_cast<unsigned>( pow2 % 32 );
+			if( bits != 0 ) {
+				std::uint32_t carry = 0;
+				for( auto &l : r ) {
+					auto const next = l >> ( 32U - bits );
+					l = ( l << bits ) | carry;
+					carry = next;
+				}
+				if( carry != 0 ) {
+					r.push_back( carry );
+				}
+			}
+			while( not r.empty( ) and r.back( ) == 0 ) {
+				r.pop_back( );
+			}
+			return r;
+		}
+
+	public:
+		/// The sign of the difference
+		static int compare( std::uint64_t a, int a2, int a5, std::uint64_t b,
+		                    int b2, int b5 ) {
+			auto const m2 = std::min( a2, b2 );
+			auto const m5 = std::min( a5, b5 );
+			auto const x = make( a, a2 - m2, a5 - m5 );
+			auto const y = make( b, b2 - m2, b5 - m5 );
+			if( x.size( ) != y.size( ) ) {
+				return x.size( ) < y.size( ) ? -1 : 1;
+			}
+			for( auto n = x.size( ); n-- > 0; ) {
+				if( x[n] != y[n] ) {
+					return x[n] < y[n] ? -1 : 1;
+				}
+			}
+			return 0;
+		}
+	};
+
+	/// A positive finite binary value m * 2^q, and the interval of reals
+	/// that round to it: the midpoints to its neighbours, which also round
+	/// to it when m is even
+	struct binary_value {
+		std::uint64_t m;
+		int q;
+		bool narrow_below; // at a binade boundary the lower neighbour is closer
+
+		/// The sign of c * 10^e - m * 2^q
+		int compare_decimal( std::uint64_t c, int e ) const {
+			// c * 2^e * 5^e against m * 2^q; negative e moves to the other side
+			return e >= 0 ? exact_compare::compare( c, e, e, m, q, 0 )
+			              : exact_compare::compare( c, 0, 0, m, q - e, -e );
+		}
+
+		/// The sign of c * 10^e - midpoint, as c * 10^(e+2) * 4 against
+		/// mid * 2^(q-2), which keeps every exponent integral
+		int compare_to_mid( std::uint64_t c, int e, std::uint64_t mid4 ) const {
+			// c * 10^e * 4 vs mid4 * 2^q, with mid4 the midpoint in units of 2^(q-2)
+			return e >= 0 ? exact_compare::compare( c, e + 2, e, mid4, q, 0 )
+			              : exact_compare::compare( c, 2, 0, mid4, q - e, -e );
+		}
+
+		bool rounds_here( std::uint64_t c, int e ) const {
+			auto const lower = narrow_below ? 4 * m - 1 : 4 * m - 2;
+			auto const upper = 4 * m + 2;
+			auto const lo = compare_to_mid( c, e, lower );
+			auto const hi = compare_to_mid( c, e, upper );
+			bool const even = m % 2 == 0;
+			return ( lo > 0 or ( even and lo == 0 ) ) and
+			       ( hi < 0 or ( even and hi == 0 ) );
+		}
+
+		/// The sign of |a * 10^e - v| - |b * 10^e - v| for neighbours b = a + 1:
+		/// a is closer below the midpoint (2a + 1) * 10^e / 2
+		int compare_neighbours( std::uint64_t a, int e ) const {
+			// v against (2a+1) * 10^e / 2: (2a+1) * 2^(e-1) * 5^e vs m * 2^q
+			auto const mid_vs_v =
+			  e >= 1 ? exact_compare::compare( 2 * a + 1, e - 1, e, m, q, 0 )
+			         : exact_compare::compare( 2 * a + 1, 0, e >= 0 ? e : 0, m,
+			                                   q - e + 1, e >= 0 ? 0 : -e );
+			return -mid_vs_v;
+		}
+	};
+
+	template<typename T, int ExponentBits, int FractionBits>
+	binary_value decode16( std::uint16_t bits ) {
+		constexpr int bias = ( 1 << ( ExponentBits - 1 ) ) - 1;
+		auto const fraction = bits & ( ( 1U << FractionBits ) - 1U );
+		auto const biased =
+		  static_cast<int>( ( bits >> FractionBits ) & ( ( 1U << ExponentBits ) - 1U ) );
+		if( biased == 0 ) {
+			return { fraction, 1 - bias - FractionBits, false };
+		}
+		return { fraction | ( 1U << FractionBits ), biased - bias - FractionBits,
+		         fraction == 0 and biased > 1 };
+	}
+
+	int digit_count( std::uint64_t v ) {
+		int n = 1;
+		while( v >= 10 ) {
+			v /= 10;
+			++n;
+		}
+		return n;
+	}
+
+	std::uint64_t pow10( int n ) {
+		std::uint64_t r = 1;
+		while( n-- > 0 ) {
+			r *= 10;
+		}
+		return r;
+	}
+
+	/// digits * 10^e must round to v, no decimal with fewer digits may, and
+	/// none with as many may be closer; a tie goes to the even digits
+	std::string shortest_closest_error( binary_value const &v,
+	                                    std::uint64_t digits, int e ) {
+		if( digits == 0 or digits % 10 == 0 ) {
+			return "significand not normalized";
+		}
+		if( not v.rounds_here( digits, e ) ) {
+			return "does not round trip";
+		}
+		auto const k = digit_count( digits );
+		if( k > 1 ) {
+			// The coarser grid points on either side of the result bracket v, or
+			// lie between v and the result, inside the interval
+			auto const shorter = digits / 10;
+			for( auto c : { shorter, shorter + 1 } ) {
+				if( c != 0 and v.rounds_here( c, e + 1 ) ) {
+					return "not shortest";
+				}
+			}
+		}
+		auto const check_closer = [&]( std::uint64_t below, int exp,
+		                               std::uint64_t ours_below_is ) {
+			// below and below + 1 at exp; ours is one of them
+			if( not v.rounds_here( below, exp ) or
+			    not v.rounds_here( below + 1, exp ) ) {
+				return std::string( );
+			}
+			auto const c = v.compare_neighbours( below, exp );
+			bool const ours_is_below = ours_below_is == 1;
+			if( c == 0 ) {
+				auto const ours = ours_is_below ? below : below + 1;
+				return ours % 2 == 0 ? std::string( ) : std::string( "tie not even" );
+			}
+			return ( c < 0 ) == ours_is_below ? std::string( )
+			                                  : std::string( "not closest" );
+		};
+		if( auto err = check_closer( digits, e, 1 ); not err.empty( ) ) {
+			return err;
+		}
+		if( digits == pow10( k - 1 ) ) {
+			// 10^(k-1) has as many digits as 10^k - 1 one place lower
+			auto const below = pow10( k ) - 1;
+			if( v.rounds_here( below, e - 1 ) and
+			    v.compare_decimal( below, e - 1 ) < 0 ) {
+				// below * 10^(e-1) < v: compare distances with ours, 10 * digits
+				auto const c = v.compare_neighbours( below, e - 1 );
+				if( c < 0 ) {
+					return "not closest (one place lower)";
+				}
+			}
+		} else if( auto err = check_closer( digits - 1, e, 0 ); not err.empty( ) ) {
+			return err;
+		}
+		return { };
+	}
+
+	/// Every finite non zero value of a 16 bit type has the shortest closest
+	/// digits from Dragonbox, which to_json uses, and from Ryu, checked
+	/// exactly
+	struct decimal16 {
+		std::uint64_t significand;
+		int exponent;
+		bool negative;
+	};
+
+	template<typename T, int ExponentBits, int FractionBits>
+	void shortest_closest_all( char const *name ) {
+		shortest_closest_all<T, ExponentBits, FractionBits>( name, []( T v ) {
+			auto const fd = daw::jkj::dragonbox::to_decimal( v );
+			return decimal16{ fd.significand, fd.exponent,
+			                  daw::jkj::dragonbox::ieee754_bits( v ).is_negative( ) };
+		} );
+#if defined( DAW_HAS_INT128 )
+		shortest_closest_all<T, ExponentBits, FractionBits>( name, []( T v ) {
+			auto const fd = daw::ryu_generic_128::to_decimal( v );
+			return decimal16{ static_cast<std::uint64_t>( fd.significand ),
+			                  fd.exponent, fd.negative };
+		} );
+#endif
+	}
+
+	template<typename T, int ExponentBits, int FractionBits, typename ToDecimal>
+	void shortest_closest_all( char const *name, ToDecimal to_decimal ) {
+		std::size_t checked = 0;
+		for( std::uint32_t b = 0; b < 0x1'0000U; ++b ) {
+			auto const bits = static_cast<std::uint16_t>( b );
+			auto const magnitude =
+			  static_cast<std::uint16_t>( bits & 0x7FFFU );
+			if( magnitude == 0 or ( magnitude >> FractionBits ) ==
+			                        ( ( 1U << ExponentBits ) - 1U ) ) {
+				continue;
+			}
+			T value;
+			std::memcpy( &value, &bits, sizeof( T ) );
+			auto const fd = to_decimal( value );
+			auto const v = decode16<T, ExponentBits, FractionBits>( magnitude );
+			auto err =
+			  fd.negative != ( ( bits & 0x8000U ) != 0 )
+			    ? std::string( "wrong sign" )
+			    : shortest_closest_error( v, static_cast<std::uint64_t>( fd.significand ),
+			                              fd.exponent );
+			if( not err.empty( ) ) {
+				daw_ensure_error( true, std::string( name ) + " bits " +
+				                          std::to_string( b ) + ": " + err );
+			}
+			++checked;
+		}
+		daw_ensure( checked > 60000 );
+	}
+
+	/// The oracle catches wrong digits
+	void shortest_closest_oracle( ) {
+		// 1.5 = 3 * 2^-1
+		auto const one_and_half = binary_value{ 3, -1, false };
+		daw_ensure( shortest_closest_error( one_and_half, 15, -1 ).empty( ) );
+		daw_ensure( not shortest_closest_error( one_and_half, 151, -2 ).empty( ) );
+		daw_ensure( not shortest_closest_error( one_and_half, 16, -1 ).empty( ) );
+		// float16 0.1 is 1638 * 2^-14 = 0.0999755859375
+		auto const tenth = binary_value{ 1638, -14, false };
+		daw_ensure( shortest_closest_error( tenth, 1, -1 ).empty( ) );
+		daw_ensure( not shortest_closest_error( tenth, 9998, -5 ).empty( ) );
+		// 65504 = 2047 * 2^5: 655e2 rounds here, 6.6e4 and 6.5e4 do not
+		auto const max16 = binary_value{ 2047, 5, false };
+		daw_ensure( shortest_closest_error( max16, 655, 2 ).empty( ) );
+		daw_ensure( not shortest_closest_error( max16, 656, 2 ).empty( ) );
+		daw_ensure( not shortest_closest_error( max16, 66, 3 ).empty( ) );
+	}
 
 	/// NaN and infinity are errors unless the mapping allows them as strings
 	template<typename T>
@@ -400,6 +662,7 @@ namespace {
 #endif
 	}
 
+#if defined( DAW_HAS_INT128 )
 	// to_decimal is a constant expression
 	constexpr bool decimal_is( daw::ryu_generic_128::floating_decimal_128 fd,
 	                           std::uint64_t significand, std::int32_t exponent ) {
@@ -421,6 +684,29 @@ namespace {
 	  daw::ryu_generic_128::to_decimal( std::float128_t( 1 ) / 10 ), 1, -1 ) );
 #endif
 #endif // DAW_HAS_INT128
+
+	// Dragonbox's 16 bit formats too, with bfloat16's smallest subnormal,
+	// which its coarser grid would give as 1e-40
+	template<typename Fp>
+	constexpr bool dragonbox_is( Fp fd, std::uint32_t significand,
+	                             int exponent ) {
+		return fd.significand == significand and fd.exponent == exponent;
+	}
+#if defined( __STDCPP_FLOAT16_T__ )
+	static_assert( dragonbox_is(
+	  daw::jkj::dragonbox::to_decimal( std::float16_t( 65504.0f ) ), 655, 2 ) );
+	static_assert( dragonbox_is(
+	  daw::jkj::dragonbox::to_decimal( std::numeric_limits<std::float16_t>::denorm_min( ) ),
+	  6, -8 ) );
+#endif
+#if defined( __STDCPP_BFLOAT16_T__ )
+	static_assert( dragonbox_is( daw::jkj::dragonbox::to_decimal(
+	                               std::numeric_limits<std::bfloat16_t>::denorm_min( ) ),
+	                             9, -41 ) );
+	static_assert( dragonbox_is( daw::jkj::dragonbox::to_decimal(
+	                               -std::numeric_limits<std::bfloat16_t>::denorm_min( ) ),
+	                             9, -41 ) );
+#endif
 } // namespace
 
 int main( )
@@ -429,20 +715,24 @@ int main( )
 #endif
 {
 	float32_64_text( );
-#if defined( DAW_HAS_INT128 )
-	long_double_text( );
-	nan_and_infinity<long double>( );
-	round_trips( wide_values<long double>( 20000 ) );
+	shortest_closest_oracle( );
+	// The 16 bit types go through Dragonbox, without daw::uint128_t
 #if defined( __STDCPP_FLOAT16_T__ )
 	float16_text( );
+	shortest_closest_all<std::float16_t, 5, 10>( "float16" );
 	nan_and_infinity<std::float16_t>( );
 	round_trips( all_16_bit_values<std::float16_t>( ) );
 #endif
 #if defined( __STDCPP_BFLOAT16_T__ )
 	bfloat16_text( );
+	shortest_closest_all<std::bfloat16_t, 8, 7>( "bfloat16" );
 	nan_and_infinity<std::bfloat16_t>( );
 	round_trips( all_16_bit_values<std::bfloat16_t>( ) );
 #endif
+#if defined( DAW_HAS_INT128 )
+	long_double_text( );
+	nan_and_infinity<long double>( );
+	round_trips( wide_values<long double>( 20000 ) );
 #if defined( __STDCPP_FLOAT128_T__ )
 	float128_text( );
 	nan_and_infinity<std::float128_t>( );
