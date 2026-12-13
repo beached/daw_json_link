@@ -123,6 +123,11 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a193ae8db7d56d42595ecf98b37fea707a68eec46437c384d8dad18d5464ebc35c">Always</a>
  }</td></tr>
 <tr class="memdesc:a193ae8db7d56d42595ecf98b37fea707"><td class="mdescLeft">&#160;</td><td class="mdescRight">Controls the ability to parse numbers that are encoded as strings.  <a href="#a193ae8db7d56d42595ecf98b37fea707">More...</a><br /></td></tr>
+<tr class="memitem:a6f3d5c623a0bc57c3ba98a7c4f7f4d12" id="r_a6f3d5c623a0bc57c3ba98a7c4f7f4d12"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6f3d5c623a0bc57c3ba98a7c4f7f4d12">NegativeZeroOutput</a> : unsigned { <a class="el" href="#a6f3d5c623a0bc57c3ba98a7c4f7f4d12ab6498f59e3398a6f7299c748a4ddc76a">MinusZeroPointZero</a>
+, <a class="el" href="#a6f3d5c623a0bc57c3ba98a7c4f7f4d12ad7ed4ee1df437474d005188535f74875">Zero</a>
+, <a class="el" href="#a6f3d5c623a0bc57c3ba98a7c4f7f4d12a199cca188cfd63d4ff0993560425f9f8">MinusZero</a>
+ }</td></tr>
+<tr class="memdesc:a6f3d5c623a0bc57c3ba98a7c4f7f4d12"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a floating point negative zero is serialized. It applies to the decimal value after any rounding to a precision, so a small negative value rounded to zero is written the same way. Positive zero is always 0, or 0.0 in Decimal format.  <a href="#a6f3d5c623a0bc57c3ba98a7c4f7f4d12">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -168,7 +173,7 @@ Functions</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00237">237</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00265">265</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -200,7 +205,7 @@ Functions</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00171">171</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00199">199</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -232,7 +237,7 @@ Functions</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00193">193</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00221">221</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -301,7 +306,7 @@ Functions</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00277">277</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00305">305</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -407,6 +412,40 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a6f3d5c623a0bc57c3ba98a7c4f7f4d12" name="a6f3d5c623a0bc57c3ba98a7c4f7f4d12"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6f3d5c623a0bc57c3ba98a7c4f7f4d12">&#9670;&#160;</a></span>NegativeZeroOutput</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class daw::json::anonymous_namespace{daw_json_type_options.h}::options::NegativeZeroOutput : unsigned</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How a floating point negative zero is serialized. It applies to the decimal value after any rounding to a precision, so a small negative value rounded to zero is written the same way. Positive zero is always 0, or 0.0 in Decimal format. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a6f3d5c623a0bc57c3ba98a7c4f7f4d12ab6498f59e3398a6f7299c748a4ddc76a" name="a6f3d5c623a0bc57c3ba98a7c4f7f4d12ab6498f59e3398a6f7299c748a4ddc76a"></a>MinusZeroPointZero&#160;</td><td class="fielddoc"><p>-0.0, the sign kept and the value written as a real number. A Decimal format precision gives the fraction digits, e.g. -0.000 </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a6f3d5c623a0bc57c3ba98a7c4f7f4d12ad7ed4ee1df437474d005188535f74875" name="a6f3d5c623a0bc57c3ba98a7c4f7f4d12ad7ed4ee1df437474d005188535f74875"></a>Zero&#160;</td><td class="fielddoc"><p>0, the sign dropped </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a6f3d5c623a0bc57c3ba98a7c4f7f4d12a199cca188cfd63d4ff0993560425f9f8" name="a6f3d5c623a0bc57c3ba98a7c4f7f4d12a199cca188cfd63d4ff0993560425f9f8"></a>MinusZero&#160;</td><td class="fielddoc"><p>-0, the sign kept with the same digits as positive zero </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00122">122</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+
+</div>
+</div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a72390763a005bbaf2ac78fde6dc4a974" name="a72390763a005bbaf2ac78fde6dc4a974"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a72390763a005bbaf2ac78fde6dc4a974">&#9670;&#160;</a></span>bool_opt()</h2>
@@ -433,7 +472,7 @@ template&lt;typename... Options&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00159">159</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00187">187</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -462,7 +501,7 @@ template&lt;typename... Options&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00144">144</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00172">172</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -491,7 +530,7 @@ template&lt;typename... Options&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00314">314</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00342">342</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -520,7 +559,7 @@ template&lt;typename... Options&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00128">128</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00156">156</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -549,7 +588,7 @@ template&lt;typename... Options&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00227">227</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00255">255</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>
@@ -578,7 +617,7 @@ template&lt;typename... Options&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00268">268</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__type__options_8h_source.html#l00296">296</a> of file <a class="el" href="daw__json__type__options_8h_source.html">daw_json_type_options.h</a>.</p>
 
 </div>
 </div>

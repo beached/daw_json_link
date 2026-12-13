@@ -75,7 +75,7 @@ $(function() {
   <div class="headertitle"><div class="title">Variant Types </div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md219"></a></p>
+<div class="textblock"><p><a class="anchor" id="autotoc_md222"></a></p>
 <p>Variant or sum types are where the json member can have more than one type(like string, number, class, or array). JSON Link supports several forms of variant types</p>
 <ul>
 <li>An undiscriminated variant that is limited to a set of alternatives where there is up to one of each of the basic JSON types(array, object, string, number, bool, null).</li>
@@ -118,12 +118,12 @@ $(function() {
 <div class="line">    }</div>
 <div class="line">  };</div>
 <div class="line">} </div>
-<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a7c4e6c230ac0112cac58e058dc2c7c0a"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a7c4e6c230ac0112cac58e058dc2c7c0a">daw::json::anonymous_namespace{daw_json_link_types.h}::json_string_no_name</a></div><div class="ttdeci">json_base::json_string&lt; T, Options, Constructor &gt; json_string_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00929">daw_json_link_types.h:929</a></div></div>
+<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a7c4e6c230ac0112cac58e058dc2c7c0a"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a7c4e6c230ac0112cac58e058dc2c7c0a">daw::json::anonymous_namespace{daw_json_link_types.h}::json_string_no_name</a></div><div class="ttdeci">json_base::json_string&lt; T, Options, Constructor &gt; json_string_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00937">daw_json_link_types.h:937</a></div></div>
 <div class="ttc" id="anamespacedaw_1_1json_html"><div class="ttname"><a href="namespacedaw_1_1json.html">daw::json</a></div><div class="ttdoc">string_writer grows its string with resize_and_overwrite, leaving the new bytes uninitialized,...</div><div class="ttdef"><b>Definition</b> <a href="daw__container__traits_8h_source.html#l00024">daw_container_traits.h:24</a></div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md220"></a>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md223"></a>
 Important note:</h1>
 <p>The elements in the <span class="tt">json_variant_type_list</span> must have matching types in the variant alternatives. (e.g. std::string -&gt; json_string, bool -&gt; json_bool )</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md221"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md224"></a>
 Recursive variants</h1>
 <p>A variant can use pointer indirection to describe recursive data such as an expression or nested value:</p>
 <div class="fragment"><div class="line"><span class="keyword">struct </span>Variant {</div>
@@ -197,7 +197,7 @@ Recursive variants</h1>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__to__json_8h_03_html_a5f6ea38246217a2dfc5fafe865901d44"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__to__json_8h_03.html#a5f6ea38246217a2dfc5fafe865901d44">daw::json::anonymous_namespace{daw_to_json.h}::to_json</a></div><div class="ttdeci">DAW_CPP20_CX_ALLOC std::string to_json(Value const &amp;value, options::output_flags_t&lt; PolicyFlags... &gt; flgs)</div><div class="ttdef"><b>Definition</b> <a href="daw__to__json_8h_source.html#l00129">daw_to_json.h:129</a></div></div>
 <div class="ttc" id="astructdaw_1_1json_1_1anonymous__namespace_02daw__json__data__contract_8h_03_1_1json__data__contract_html"><div class="ttname"><a href="structdaw_1_1json_1_1anonymous__namespace_02daw__json__data__contract_8h_03_1_1json__data__contract.html">daw::json::json_data_contract</a></div><div class="ttdoc">Mapping class for JSON data structures to C++. It must be specialized in order to parse to a user cla...</div><div class="ttdef"><b>Definition</b> <a href="daw__json__data__contract_8h_source.html#l00042">daw_json_data_contract.h:42</a></div></div>
 </div><!-- fragment --><p>The serializer returns complete JSON text for the mapped <span class="tt">json_raw</span> member, so it is emitted verbatim. This example assumes that the <span class="tt">shared_ptr</span> alternative is non-null. Nested JSON must also remain acyclic; cyclic graphs should be represented with IDs and edges as described in the <a class="el" href="md_docs_2cookbook_2graphs.html">graphs cookbook</a>.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md222"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md225"></a>
 Tagged Variants</h1>
 <p>It is common to have a tag discriminator in JSON data. The <span class="tt">json_tagged_variant</span> member type allows using another parsed member to return an index in a member list to parse. This allows any number of types to be inside the variant.</p>
 <p>Below is a JSON array, containing a variant element where the <span class="tt">"type"</span> member determines the type of the <span class="tt">"value"</span> member. In many JSON documents, the discriminator will be a string.</p>
@@ -311,10 +311,10 @@ Tagged Variants</h1>
 <div class="line">    <span class="keywordflow">return</span> std::forward_as_tuple( v.name, v.value );</div>
 <div class="line">  }</div>
 <div class="line">};</div>
-<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a1707e0b4e0a5b2e6deae701db421b3f3"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a1707e0b4e0a5b2e6deae701db421b3f3">daw::json::anonymous_namespace{daw_json_link_types.h}::json_bool_no_name</a></div><div class="ttdeci">json_base::json_bool&lt; T, Options, Constructor &gt; json_bool_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00801">daw_json_link_types.h:801</a></div></div>
-<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_ab7e1daa0fdf87e7a92e5f57e49eb2f11"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#ab7e1daa0fdf87e7a92e5f57e49eb2f11">daw::json::anonymous_namespace{daw_json_link_types.h}::json_number_no_name</a></div><div class="ttdeci">json_base::json_number&lt; T, Options, Constructor &gt; json_number_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00503">daw_json_link_types.h:503</a></div></div>
+<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a1707e0b4e0a5b2e6deae701db421b3f3"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a1707e0b4e0a5b2e6deae701db421b3f3">daw::json::anonymous_namespace{daw_json_link_types.h}::json_bool_no_name</a></div><div class="ttdeci">json_base::json_bool&lt; T, Options, Constructor &gt; json_bool_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00809">daw_json_link_types.h:809</a></div></div>
+<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_ab7e1daa0fdf87e7a92e5f57e49eb2f11"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#ab7e1daa0fdf87e7a92e5f57e49eb2f11">daw::json::anonymous_namespace{daw_json_link_types.h}::json_number_no_name</a></div><div class="ttdeci">json_base::json_number&lt; T, Options, Constructor &gt; json_number_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00507">daw_json_link_types.h:507</a></div></div>
 </div><!-- fragment --><p>As you can see, the json_variant_type_list can use terse type names for some, or the full names.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md223"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md226"></a>
 Submember as tag for tagged_variant</h1>
 <p>There are cases where a classes structure is determined by one of it's submembers. This comes up with file versioning.</p>
 <p>In our example we have two versions of a config file. The tag member <span class="tt">"version"</span> determines the layout of the other members in the example.</p>

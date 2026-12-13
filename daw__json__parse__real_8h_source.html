@@ -136,7 +136,7 @@ $(function() {
 <div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span></div>
 <div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>      <span class="keyword">template</span>&lt;<span class="keyword">typename</span> Real&gt;</div>
 <div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>      <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">bool</span> is_precise_real_v =</div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>        std::is_floating_point_v&lt;Real&gt; and not is_narrow_real_v&lt;Real&gt; and</div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>        is_builtin_float_v&lt;Real&gt; and not is_narrow_real_v&lt;Real&gt; and</div>
 <div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>        ( is_lemire_capable_v&lt;Real&gt; or has_precise_fallback_v&lt;Real&gt; );</div>
 <div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span> </div>
 <div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span>      <span class="keyword">template</span>&lt;<span class="keyword">typename</span> Result, <span class="keyword">typename</span> Signed&gt;</div>
