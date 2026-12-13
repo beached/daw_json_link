@@ -59,7 +59,8 @@ namespace daw::json {
 				                          static_cast<unsigned>( c == '}' ) |
 				                          static_cast<unsigned>( c == ']' ) |
 				                          static_cast<unsigned>( c == ':' ) |
-				                          static_cast<unsigned>( c <= 0x20 ) );
+				                          static_cast<unsigned>(
+				                            static_cast<unsigned char>( c ) <= 0x20U ) );
 			}
 
 			[[nodiscard]] DAW_ATTRIB_FLATINLINE static inline constexpr bool

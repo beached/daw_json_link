@@ -7,6 +7,7 @@
 #include "daw/json/impl/daw_json_lexer_cursor.h"
 #include "daw/json/impl/daw_json_parse_policy.h"
 #include "daw/json/impl/daw_json_parse_value.h"
+#include "daw/json/impl/daw_json_simd_digits.h"
 
 #include <daw/daw_assume.h>
 #include <daw/daw_attributes.h>
@@ -1536,9 +1537,45 @@ namespace daw::json {
 				error_at( r, first, ErrorReason::InvalidStartOfValue );
 			}
 
-			/// A json_raw/json_value is parsed, not skipped, so as
-			/// parse_value_unknown does, the scalar skip checks the value and gives
-			/// its bytes.  The index skip only moves the reader past it
+			/// The scalar parsers end a value at a 0x00, as it can be the end of the
+			/// document.  Before the next entry, at next, it is not
+			template<typename State>
+			DAW_ATTRIB_INLINE void check_value_end( reader<State> const &r,
+			                                       char const *position,
+			                                       char const *next ) {
+				if constexpr( not State::is_unchecked_input ) {
+					if( DAW_UNLIKELY( position < next ) and *position == '\0' and
+					    next != r.end( ) ) {
+						DAW_UNLIKELY_BRANCH
+						error_at( r, position, ErrorReason::InvalidEndOfValue );
+					}
+				}
+			}
+
+			/// For a value whose contents are given away unparsed.  The skip that
+			/// moves past the number or literal at first must end at the next
+			/// entry, at next, or there is something else attached to it.  Other
+			/// values have their own entries after them.  At the end of the
+			/// document it is the caller's to check, as with the scalar parser
+			template<typename State>
+			DAW_ATTRIB_INLINE void check_unparsed_end( reader<State> const &r,
+			                                           typename State::iterator first,
+			                                           typename State::iterator next ) {
+				if constexpr( not State::is_unchecked_input ) {
+					if( *first == '{' or *first == '[' or *first == '"' or
+					    next == r.end( ) ) {
+						return;
+					}
+					auto state = r.state_at( first, next );
+					(void)skip_value<true>( state );
+					state.trim_left( );
+					if( DAW_UNLIKELY( state.first != next ) ) {
+						DAW_UNLIKELY_BRANCH
+						error_at( r, state.first, ErrorReason::InvalidEndOfValue );
+					}
+				}
+			}
+
 			template<typename Member, typename State>
 			inline json_result_t<Member> consume_raw( reader<State> &r ) {
 				using Constructor = json_constructor_t<Member>;
@@ -1550,6 +1587,15 @@ namespace daw::json {
 				auto state = r.state_at( first, r.end( ) );
 				auto value = skip_value<true>( state );
 				skip_indexed_value( r );
+				if constexpr( not State::is_unchecked_input ) {
+					// As check_unparsed_end, with the skip above
+					auto const next = r.peek( );
+					state.trim_left( );
+					if( DAW_UNLIKELY( next != nullptr and state.first != next ) ) {
+						DAW_UNLIKELY_BRANCH
+						error_at( r, state.first, ErrorReason::InvalidEndOfValue );
+					}
+				}
 				return construct_value<json_result_t<Member>, Constructor>(
 				  state, std::data( value ), std::size( value ) );
 			}
@@ -1565,8 +1611,9 @@ namespace daw::json {
 					error_at( r, first, ErrorReason::UnexpectedEndOfData );
 				}
 				skip_indexed_value<false>( r );
-				auto state =
-				  r.state_at( first, r.peek( ) == nullptr ? r.end( ) : r.peek( ) );
+				auto const next = r.peek( ) == nullptr ? r.end( ) : r.peek( );
+				check_unparsed_end( r, first, next );
+				auto state = r.state_at( first, next );
 				return parse_value<Member, false, Member::expected_type>( state );
 			}
 
@@ -1824,6 +1871,67 @@ namespace daw::json {
 				}
 			}
 
+			/// An integer that try_whole_integer can parse: at most 64 bits, not
+			/// range checked, and never in a string
+			template<typename JsonMember>
+			[[nodiscard]] DAW_CONSTEVAL bool is_whole_integer_member( ) {
+				if constexpr( JsonMember::expected_type == JsonParseTypes::Signed or
+				              JsonMember::expected_type == JsonParseTypes::Unsigned ) {
+					using integer_t = json_base_type_t<JsonMember>;
+					return std::is_integral_v<integer_t> and
+					       sizeof( integer_t ) <= sizeof( std::uint64_t ) and
+					       JsonMember::range_check == options::JsonRangeCheck::Never and
+					       JsonMember::literal_as_string ==
+					         options::LiteralAsStringOpt::Never;
+				} else {
+					return false;
+				}
+			}
+
+			/// When [first, last) is all of an integer with at most 16 digits, set
+			/// value to it and return true.  The entry after the integer gives last,
+			/// so its digits do not have to be searched for their end.  Anything
+			/// else returns false, e.g. an invalid number, or whitespace before
+			/// last.  Only bytes of the document are read
+			template<bool IsSigned>
+			[[nodiscard]] DAW_ATTRIB_INLINE bool
+			try_whole_integer( char const *document, char const *first,
+			                   char const *last, std::uint64_t &value ) noexcept {
+				bool const is_negative = IsSigned and *first == '-';
+				first += static_cast<std::ptrdiff_t>( is_negative );
+				// size - 1 wraps when there are no digits
+				auto const size = static_cast<std::size_t>( last - first );
+				if( DAW_UNLIKELY( size - 1U >= 16U or last - document < 16 ) or
+				    ( *first == '0' and size != 1U ) or
+				    not simd_try_parse_last_digits( last, size, value ) ) {
+					return false;
+				}
+				if( is_negative ) {
+					value = std::uint64_t{ 0 } - value;
+				}
+				return true;
+			}
+
+			/// The integers try_whole_integer does not parse, and all the errors.
+			/// Out of line, inline it has the common case save registers for it
+			template<typename JsonMember, typename ParseState>
+			[[nodiscard]] DAW_ATTRIB_NOINLINE json_result_t<JsonMember>
+			consume_bounded_integer( reader<ParseState> const &r,
+			                         index_type token ) {
+				constexpr auto type = JsonMember::expected_type;
+				auto const bounds = r.bounds( token );
+				// See the numbers in consume_value
+				if( bounds.last != r.end( ) or r.source_is_zero_terminated ) {
+					auto state = json_details::zstring_policy_t<ParseState>(
+					  bounds.first, bounds.last );
+					auto result = parse_value<JsonMember, false, type>( state );
+					check_value_end( r, state.first, bounds.last );
+					return result;
+				}
+				auto state = ParseState( bounds.first, bounds.last );
+				return parse_value<JsonMember, false, type>( state );
+			}
+
 			template<typename JsonMember, bool Ensured, typename ParseState>
 			inline json_result_t<JsonMember>
 			consume_value( reader<ParseState> &r ) {
@@ -1840,7 +1948,9 @@ namespace daw::json {
 						auto const token = r.position++;
 						auto bounds = r.bounds( token );
 						auto state = ParseState( bounds.first, bounds.last );
-						return parse_value<JsonMember, false, type>( state );
+						auto result = parse_value<JsonMember, false, type>( state );
+						check_value_end( r, state.first, bounds.last );
+						return result;
 					}
 					using base_member = typename JsonMember::member_type;
 					using constructor = json_constructor_t<JsonMember>;
@@ -1889,6 +1999,17 @@ namespace daw::json {
 					}
 					auto const token = r.position++;
 					auto bounds = r.bounds( token );
+					if constexpr( is_whole_integer_member<JsonMember>( ) ) {
+						std::uint64_t value = 0;
+						if( DAW_LIKELY( try_whole_integer<type == JsonParseTypes::Signed>(
+						      r.document, bounds.first, bounds.last, value ) ) ) {
+							auto state = ParseState( bounds.last, bounds.last );
+							return construct_value<json_result_t<JsonMember>,
+							                       json_constructor_t<JsonMember>>(
+							  state, static_cast<json_base_type_t<JsonMember>>( value ) );
+						}
+						return consume_bounded_integer<JsonMember>( r, token );
+					}
 					if constexpr( type == JsonParseTypes::Real or
 					              type == JsonParseTypes::Signed or
 					              type == JsonParseTypes::Unsigned ) {
@@ -1922,10 +2043,13 @@ namespace daw::json {
 									DAW_UNLIKELY_BRANCH
 									error_at( r, state.first, ErrorReason::InvalidEndOfValue );
 								}
+								check_value_end( r, state.first, bounds.last );
 								return result;
 							} else {
 								auto state = number_state( bounds.first, bounds.last );
-								return parse_value<JsonMember, false, type>( state );
+								auto result = parse_value<JsonMember, false, type>( state );
+								check_value_end( r, state.first, bounds.last );
+								return result;
 							}
 						}
 					}
@@ -1961,7 +2085,14 @@ namespace daw::json {
 							    : static_cast<std::size_t>( slash - state.first );
 						}
 						return parse_value<JsonMember, true, type>( state );
+					} else if constexpr( type == JsonParseTypes::Bool ) {
+						auto result = parse_value<JsonMember, false, type>( state );
+						check_value_end( r, state.first, bounds.last );
+						return result;
 					} else {
+						if constexpr( type == JsonParseTypes::Custom ) {
+							check_unparsed_end( r, bounds.first, bounds.last );
+						}
 						return parse_value<JsonMember, false, type>( state );
 					}
 				}
