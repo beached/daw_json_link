@@ -10,6 +10,7 @@
 
 #include "daw/json/impl/version.h"
 
+#include "daw/json/impl/daw_fp_fallback.h"
 #include "daw/json/impl/daw_json_exec_modes.h"
 #include "daw/json/impl/daw_json_parse_real_eisellemire.h"
 
@@ -490,20 +491,20 @@ namespace daw::json {
 				inline constexpr bool is_std_float128_v = false;
 #endif
 
-				/// Built in floating point types may convert through either binary128
-				/// type.  Class types only convert through std::float128_t, the
-				/// standard type that libraries implement conversions for.  Others can
-				/// report a conversion that does not instantiate, e.g. Boost
-				/// multiprecision with __float128 on clang
+				/// Built in floating point types, __float128 included, may convert
+				/// through either binary128 type.  Class types only convert through
+				/// std::float128_t, the standard type that libraries implement
+				/// conversions for.  Others can report a conversion that does not
+				/// instantiate, e.g. Boost multiprecision with __float128 on clang
 				template<typename Result, typename F>
 				inline constexpr bool converts_from_v =
-				  std::is_floating_point_v<F> and std::is_constructible_v<Result, F> and
-				  ( std::is_floating_point_v<Result> or is_std_float128_v<F> );
+				  is_builtin_float_v<F> and std::is_constructible_v<Result, F> and
+				  ( is_builtin_float_v<Result> or is_std_float128_v<F> );
 
 				template<typename Result, typename F>
 				inline constexpr bool converts_to_v =
-				  std::is_floating_point_v<F> and std::is_constructible_v<F, Result> and
-				  ( std::is_floating_point_v<Result> or is_std_float128_v<F> );
+				  is_builtin_float_v<F> and std::is_constructible_v<F, Result> and
+				  ( is_builtin_float_v<Result> or is_std_float128_v<F> );
 
 				template<typename Result>
 				inline constexpr bool converts_from_float128_v =

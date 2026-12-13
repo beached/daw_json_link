@@ -59,7 +59,7 @@ namespace daw::json {
 			/// such as user defined types, use the general path
 			template<typename Real>
 			inline constexpr bool is_precise_real_v =
-			  std::is_floating_point_v<Real> and not is_narrow_real_v<Real> and
+			  is_builtin_float_v<Real> and not is_narrow_real_v<Real> and
 			  ( is_lemire_capable_v<Real> or has_precise_fallback_v<Real> );
 
 			template<typename Result, typename Signed>

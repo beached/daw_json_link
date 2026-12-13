@@ -72,9 +72,8 @@ namespace {
 		                          out<FPOutputFormat::Decimal>( value ),
 		                          out<FPOutputFormat::Minimum>( value ) } ) {
 			auto const parsed = daw::json::from_json<T>( text );
-			// Negative zero is written without its sign
-			daw_ensure( same_bits( parsed, value ) or
-			            ( value == T{ 0 } and parsed == T{ 0 } ) );
+			// Negative zero keeps its sign by default
+			daw_ensure( same_bits( parsed, value ) );
 		}
 	}
 
@@ -243,6 +242,77 @@ namespace {
 		daw_ensure( error( default_number{ }, -inf ) == ErrorReason::NumberIsInf );
 #endif
 	}
+
+	template<options::NegativeZeroOutput Zero, FPOutputFormat Format,
+	         unsigned Precision = no_precision, typename T>
+	std::string out_zero( T value ) {
+		return daw::json::to_json<daw::json::json_fp_no_name<
+		  T, Format, Precision, options::fp_opt( Zero )>>( value );
+	}
+
+	/// Negative zero is -0.0 by default, with options for 0 and -0.  The sign
+	/// is that of the value, so negative values rounded to zero at a precision
+	/// are written the same way.  Positive zero is unchanged by the option
+	template<typename T>
+	void negative_zero( ) {
+		using Z = options::NegativeZeroOutput;
+		using F = FPOutputFormat;
+		T const nz = -T( 0 );
+		T const pz = T( 0 );
+		// Default
+		daw_ensure( out<F::Auto>( nz ) == "-0.0" );
+		daw_ensure( out<F::Scientific>( nz ) == "-0.0" );
+		daw_ensure( out<F::Decimal>( nz ) == "-0.0" );
+		daw_ensure( out<F::Minimum>( nz ) == "-0.0" );
+		daw_ensure( out<F::Auto, 3>( nz ) == "-0.0" );
+		daw_ensure( out<F::Scientific, 2>( nz ) == "-0.0" );
+		daw_ensure( out<F::Decimal, 3>( nz ) == "-0.000" );
+		daw_ensure( out<F::Decimal, 0>( nz ) == "-0" );
+		daw_ensure( out<F::Decimal, 2>( T( -0.0001 ) ) == "-0.00" );
+		daw_ensure( daw::json::to_json( nz ) == "-0.0" );
+		daw_ensure( daw::json::to_json<daw::json::json_number_no_name<T>>( nz ) ==
+		            "-0.0" );
+		// Zero
+		daw_ensure( out_zero<Z::Zero, F::Auto>( nz ) == "0" );
+		daw_ensure( out_zero<Z::Zero, F::Scientific>( nz ) == "0" );
+		daw_ensure( out_zero<Z::Zero, F::Decimal>( nz ) == "0.0" );
+		daw_ensure( out_zero<Z::Zero, F::Minimum>( nz ) == "0" );
+		daw_ensure( out_zero<Z::Zero, F::Decimal, 3>( nz ) == "0.000" );
+		daw_ensure( out_zero<Z::Zero, F::Decimal, 2>( T( -0.0001 ) ) == "0.00" );
+		// MinusZero
+		daw_ensure( out_zero<Z::MinusZero, F::Auto>( nz ) == "-0" );
+		daw_ensure( out_zero<Z::MinusZero, F::Scientific>( nz ) == "-0" );
+		daw_ensure( out_zero<Z::MinusZero, F::Decimal>( nz ) == "-0.0" );
+		daw_ensure( out_zero<Z::MinusZero, F::Minimum>( nz ) == "-0" );
+		daw_ensure( out_zero<Z::MinusZero, F::Decimal, 3>( nz ) == "-0.000" );
+		// json_number takes it through number_opt
+		daw_ensure(
+		  daw::json::to_json<daw::json::json_number_no_name<
+		    T, options::number_opt( Z::MinusZero )>>( nz ) == "-0" );
+		daw_ensure( daw::json::to_json<daw::json::json_number_no_name<
+		              T, options::number_opt( Z::Zero )>>( nz ) == "0" );
+		// Positive zero and other values are unaffected
+		for( auto const &text :
+		     { out_zero<Z::MinusZeroPointZero, F::Auto>( pz ),
+		       out_zero<Z::Zero, F::Auto>( pz ),
+		       out_zero<Z::MinusZero, F::Auto>( pz ) } ) {
+			daw_ensure( text == "0" );
+		}
+		daw_ensure( out_zero<Z::Zero, F::Auto>( T( -1.5 ) ) == "-1.5" );
+		// Every spelling parses back to negative zero, except 0
+		for( auto const &text : { out<F::Auto>( nz ),
+		                          out_zero<Z::MinusZero, F::Auto>( nz ),
+		                          out<F::Decimal, 3>( nz ) } ) {
+			daw_ensure( same_bits( daw::json::from_json<T>( text ), nz ) );
+		}
+		static_assert( [] {
+			char buff[16]{ };
+			char const *const last =
+			  daw::json::to_json( -T( 0 ), static_cast<char *>( buff ) );
+			return std::string_view(
+			         buff, static_cast<std::size_t>( last - buff ) ) == "-0.0";
+		}( ) );
+	}
 } // namespace
 
 int main( )
@@ -252,6 +322,8 @@ int main( )
 {
 	exact_text( );
 	nan_and_infinity( );
+	negative_zero<double>( );
+	negative_zero<float>( );
 	powers_of_two<double, std::uint64_t>( );
 	powers_of_two<float, std::uint32_t>( );
 	digit_counts_and_random<double, std::uint64_t>( );

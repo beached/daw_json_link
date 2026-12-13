@@ -133,6 +133,34 @@ to the serializer.
 
 * `Auto`
 
+## `NegativeZeroOutput`
+
+Controls how a floating-point negative zero is serialized. The sign is that of
+the value, so a negative value that rounds to zero at the requested precision,
+e.g. `-0.0001` with `Decimal` precision 2, is written the same way. Positive
+zero is always `0`, or `0.0` in `Decimal` format. This option only affects
+serialization; `-0`, `-0.0` and `-0e0` all parse as negative zero.
+
+### Values
+
+* `MinusZeroPointZero` - Write `-0.0`. With a `Decimal` precision the fraction
+  has that many digits, e.g. `-0.000`, or none for precision 0.
+* `Zero` - Write `0` (`0.0` in `Decimal` format), dropping the sign.
+* `MinusZero` - Write `-0`, the digits of positive zero with a sign.
+
+```cpp
+using signed_zero = daw::json::json_number_no_name<double,
+  daw::json::options::number_opt(
+    daw::json::options::NegativeZeroOutput::MinusZero )>;
+
+daw::json::to_json( -0.0 );                // "-0.0"
+daw::json::to_json<signed_zero>( -0.0 );   // "-0"
+```
+
+### Default
+
+* `MinusZeroPointZero`
+
 ___
 
 # `json_fp`
@@ -143,6 +171,7 @@ To set the encoded options for `json_fp` and `json_checked_fp`, use
 * `LiteralAsStringOpt`
 * `JsonRangeCheck`
 * `JsonNumberErrors`
+* `NegativeZeroOutput`
 
 Their meanings and defaults are the same as for `json_number` above.
 `FPOutputFormat` is instead supplied through the mapping's `Format` template

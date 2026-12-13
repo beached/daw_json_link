@@ -151,4 +151,20 @@ int main( ) {
 		DAW_CHECK( std::float128_t, 3.14159265358979323846264338327950288, f128 );
 	}
 #endif
+
+#if defined( DAW_JSON_HAS_STRTOF128 )
+	// __float128 is binary128 like std::float128_t but a distinct type, and in
+	// strict modes not std::is_floating_point_v.  glibc's strtof128 gives the
+	// correctly rounded values
+	for( char const *number :
+	     { "1.5", "0.1", "1e30", "1e-30", "3.14159265358979323846264338327950288",
+	       "1.7213968092733918752064910424687373e-4929",
+	       "2.101314464445058441414173635826095e-4933",
+	       "6.475175119438025110924438958227646552e-4966",
+	       "1.189731495357231765085759326628007016e4932",
+	       "1.000000000000000000000000000000000096296497219361792652798897",
+	       "123456789012345678901234567890123456789012345678901234567890" } ) {
+		check<__float128>( number, strtof128( number, nullptr ) );
+	}
+#endif
 }
