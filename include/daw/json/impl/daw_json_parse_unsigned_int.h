@@ -26,6 +26,7 @@
 #include <daw/daw_uint_buffer.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <daw/stdinc/data_access.h>
 #include <limits>
 
@@ -418,6 +419,47 @@ namespace daw::json {
 			[[nodiscard]] DAW_ATTRIB_INLINE static constexpr Unsigned
 			unsigned_parser( ParseState &parse_state ) {
 				if constexpr( KnownBounds ) {
+#if defined( DAW_HAS_SIMD ) and not defined( DAW_JSON_NO_OVERREAD )
+					using uresult_t = max_unsigned_t<RangeChecked,
+					                                 make_unsigned_with_bool_t<Unsigned>,
+					                                 UInt64>;
+					if constexpr( std::is_same_v<uresult_t, UInt64> ) {
+						if( not use_constexpr_exec_mode<
+						      typename ParseState::exec_tag_t>( ) ) {
+							// The common case is here, inline: one window ending at the
+							// last digit, checked and converted the same for every length.
+							// Anything else, including every error, is left to
+							// unsigned_parser_known.  Out of line it would be a call
+							// through parse_state when it has more than one caller.
+							// When range checked, a number shorter than max_digits always
+							// fits, the max_digits case needs the checks there
+							constexpr auto simd_max_digits =
+							  RangeChecked == options::JsonRangeCheck::Never
+							    ? std::size_t{ 20 }
+							    : static_cast<std::size_t>( daw::digits10<Unsigned> );
+							char const *const first = parse_state.first;
+							char const *const last = parse_state.last;
+							auto const n = static_cast<std::size_t>( last - first );
+							std::uint64_t value = 0;
+							// The window reads the 32 bytes before last.  They are in the
+							// page of the last digit, so the load cannot fault.  n - 1
+							// wraps for an empty number
+							if( n - 1U < simd_max_digits and
+							    ( n == 1U or *first != '0' ) and
+							    ( reinterpret_cast<std::uintptr_t>( last ) & 4095U ) >= 32U and
+							    simd_try_parse_last_digits_20( last, n, value ) ) {
+								if constexpr( std::is_same_v<char const *,
+								                             typename ParseState::iterator> ) {
+									parse_state.first = last;
+								} else {
+									parse_state.first += last - parse_state.first;
+								}
+								return daw::construct_a<Unsigned>(
+								  static_cast<Unsigned>( value ) );
+							}
+						}
+					}
+#endif
 					return unsigned_parser_known<Unsigned, RangeChecked>( parse_state );
 				} else {
 					return unsigned_parser_not_known<Unsigned, RangeChecked>(

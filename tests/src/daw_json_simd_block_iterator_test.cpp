@@ -58,13 +58,33 @@ struct simd_iterator_real_value {
 	double value;
 };
 
+struct simd_iterator_leading_numbers {
+	int id;
+	unsigned count;
+	double ratio;
+	std::string_view name;
+	int after;
+};
+
 struct simd_iterator_point {
 	double x;
 	double y;
 	double z;
 };
 
+struct simd_iterator_raw_value {
+	daw::json::json_value value;
+	int after;
+};
+
 namespace daw::json {
+	template<>
+	struct json_data_contract<simd_iterator_raw_value> {
+		static constexpr char const value[] = "value";
+		static constexpr char const after[] = "after";
+		using type = json_member_list<json_raw<value>, json_number<after, int>>;
+	};
+
 	template<>
 	struct json_data_contract<simd_iterator_child> {
 		static constexpr char const value[] = "value";
@@ -110,6 +130,19 @@ namespace daw::json {
 	struct json_data_contract<simd_iterator_real_value> {
 		static constexpr char const value[] = "value";
 		using type = json_member_list<json_number<value, double>>;
+	};
+
+	template<>
+	struct json_data_contract<simd_iterator_leading_numbers> {
+		static constexpr char const id[] = "id";
+		static constexpr char const count[] = "count";
+		static constexpr char const ratio[] = "ratio";
+		static constexpr char const name[] = "name";
+		static constexpr char const after[] = "after";
+		using type = json_member_list<
+		  json_number<id, int>, json_number<count, unsigned>,
+		  json_number<ratio, double>, json_string_raw<name, std::string_view>,
+		  json_number<after, int>>;
 	};
 
 	template<>
@@ -470,6 +503,61 @@ namespace {
 		}
 		daw_ensure( simd_points[1].x == 4.0 and simd_points[1].z == 6.0 );
 
+		// Move each part of the ordered prefix across a chunk boundary.
+		using buffer = daw::json::json_details::simd_details::simd_class_event_buffer;
+		for( std::size_t n = 0; n < 80; ++n ) {
+			auto const data = "[" + std::string( buffer::chunk_size - n, ' ' ) +
+			  R"({"x": -1.25e-30, "y": 2.5E+30, "z": 0.125, "x": 9, "opts": {"1":[1,true]}}])";
+			auto it = point_iterator( data );
+			auto const p = *it;
+			daw_ensure( p.x == -1.25e-30 and p.y == 2.5e+30 and p.z == 0.125 );
+			++it;
+			daw_ensure( it == point_iterator::end( ) );
+		}
+
+		// Offsets left from an earlier chunk must not be read as members.  The
+		// skipped values vary in size so that the records of two chunks differ
+		for( std::size_t n = 0; n < buffer::chunk_size; ++n ) {
+			auto data = "[" + std::string( n, ' ' );
+			for( std::size_t i = 0; i < 200U; ++i ) {
+				data += i == 0U ? "" : ",";
+				data += R"({"x":)" + std::to_string( i ) +
+				        R"(,"y":2.5,"z":0.125,"opts":[)" +
+				        std::string( i % 7U * 2U, ' ' ) + "1,2]}";
+			}
+			data += ']';
+			std::size_t count = 0;
+			for( auto it = point_iterator( data ); it != point_iterator::end( );
+			     ++it ) {
+				auto const p = *it;
+				daw_ensure( p.x == static_cast<double>( count ) and p.y == 2.5 and
+				            p.z == 0.125 );
+				++count;
+			}
+			daw_ensure( count == 200U );
+		}
+
+		// Numbers of each kind before a string, in and out of mapped order
+		using mixed_iterator = daw::json::experimental::json_simd_block_iterator<
+		  simd_iterator_leading_numbers>;
+		for( std::string_view const record :
+		     { R"({"id":-7,"count":8,"ratio":0.5,"name":"a,b","after":9})",
+		       R"({"id" : -7, "count": 8, "ratio": 0.5, "name": "a,b", "after": 9,})",
+		       R"({"id":-7,"ratio":0.5,"count":8,"name":"a,b","after":9})",
+		       R"({"after":9,"name":"a,b","ratio":0.5,"count":8,"id":-7})",
+		       R"({"id":-7,"id":1,"count":8,"ratio":0.5,"name":"a,b","after":9})" } ) {
+			for( std::size_t n = 0; n < 80U; ++n ) {
+				auto const data = "[" + std::string( buffer::chunk_size - n, ' ' ) +
+				                  std::string( record ) + "]";
+				auto it = mixed_iterator( data );
+				auto const v = *it;
+				daw_ensure( v.id == -7 and v.count == 8U and v.ratio == 0.5 and
+				            v.name == "a,b" and v.after == 9 );
+				++it;
+				daw_ensure( it == mixed_iterator::end( ) );
+			}
+		}
+
 		auto sum = 0.0;
 		for( double d : simd_range<double>( document, "numbers" ) ) {
 			sum += d;
@@ -822,6 +910,52 @@ namespace {
 		daw_ensure( strings == strings.end( ) );
 	}
 
+	/// 0x01 to 0x20 are whitespace, as in the scalar parser, wherever they are
+	/// and whichever lane they are in
+	template<typename JsonElement, auto... PolicyFlags>
+	void ensure_whitespace( std::string const &a, std::string const &b ) {
+		using simd_iterator =
+		  daw::json::experimental::json_simd_block_iterator<JsonElement, char,
+		                                                     PolicyFlags...>;
+		using scalar_iterator =
+		  daw::json::json_array_iterator<JsonElement, PolicyFlags...>;
+		auto const ensure_same = []( std::string const &document ) {
+			auto scalar = scalar_iterator( daw::string_view( document ) );
+			auto simd = simd_iterator( std::string_view( document ) );
+			for( int n = 0; n < 3; ++n ) {
+				daw_ensure( scalar and simd );
+				daw_ensure( *scalar == *simd );
+				++scalar;
+				++simd;
+			}
+			daw_ensure( not scalar and not simd );
+		};
+		for( int c = 0x01; c <= 0x20; ++c ) {
+			for( std::size_t const size : { 1U, 3U, 15U, 16U, 31U, 33U, 63U, 65U } ) {
+				auto const ws = std::string( size, static_cast<char>( c ) );
+				ensure_same( "[" + ws + a + "," + b + "," + a + "]" );
+				ensure_same( "[" + a + ws + "," + b + ws + "," + a + ws + "]" );
+				ensure_same( "[" + a + "," + ws + b + "," + ws + a + "]" );
+				ensure_same( "[" + ws + a + ws + "," + ws + b + ws + "," + ws + a +
+				             ws + "]" );
+			}
+		}
+	}
+
+	void test_control_chars_are_whitespace( ) {
+		constexpr auto unchecked = daw::json::options::CheckedParseMode::no;
+		ensure_whitespace<double>( "1.5", "-2e3" );
+		ensure_whitespace<double, unchecked>( "1.5", "-2e3" );
+		ensure_whitespace<std::int64_t>( "-12", "345678901" );
+		ensure_whitespace<std::int64_t, unchecked>( "-12", "345678901" );
+		ensure_whitespace<std::uint64_t>( "12", "345678901" );
+		ensure_whitespace<std::uint64_t, unchecked>( "12", "345678901" );
+		ensure_whitespace<bool>( "true", "false" );
+		ensure_whitespace<bool, unchecked>( "true", "false" );
+		ensure_whitespace<std::string>( "\"a b\"", "\"\\n\"" );
+		ensure_whitespace<std::string, unchecked>( "\"a b\"", "\"\\n\"" );
+	}
+
 	void test_stops_at_array_end( ) {
 		auto empty = iterator( "[][]" );
 		daw_ensure( empty == empty.end( ) );
@@ -868,6 +1002,66 @@ namespace {
 			}
 			return count;
 		} catch( daw::json::json_exception const & ) { return -1; }
+	}
+
+	/// 0x7F and the bytes of non-ASCII chars are not whitespace
+	template<typename Iterator>
+	void ensure_not_whitespace( std::string const &value ) {
+		for( int c = 0x7F; c <= 0xFF; ++c ) {
+			auto const bad = std::string( 1, static_cast<char>( c ) );
+			daw_ensure( rejects_array<Iterator>( "[" + bad + value + "]" ) );
+			daw_ensure( rejects_array<Iterator>( "[" + value + bad + "]" ) );
+			daw_ensure( rejects_array<Iterator>( "[" + value + " " + bad + "]" ) );
+			daw_ensure(
+			  rejects_array<Iterator>( "[" + value + bad + "," + value + "]" ) );
+		}
+	}
+
+	void test_not_whitespace( ) {
+		ensure_not_whitespace<iterator>( "1.5" );
+		ensure_not_whitespace<signed_iterator>( "-12" );
+		ensure_not_whitespace<unsigned_iterator>( "12" );
+		ensure_not_whitespace<bool_iterator>( "true" );
+		ensure_not_whitespace<string_iterator>( "\"a\"" );
+	}
+
+	/// Every byte after a value is accepted or rejected as the scalar parser does
+	template<typename JsonElement>
+	void ensure_same_after( std::string const &before, std::string const &after ) {
+		using simd_iterator =
+		  daw::json::experimental::json_simd_block_iterator<JsonElement>;
+		using scalar_iterator = daw::json::json_array_iterator<JsonElement>;
+		for( int c = 0x00; c <= 0xFF; ++c ) {
+			auto document = before + static_cast<char>( c ) + after;
+			daw_ensure( rejects_array<simd_iterator>( document ) ==
+			            rejects_array<scalar_iterator>( document ) );
+		}
+		auto const nul = before + '\0' + after;
+		daw_ensure( rejects_array<simd_iterator>( nul ) );
+	}
+
+	void test_byte_after_value( ) {
+		for( std::string const after : { "]", " ]", ",true]" } ) {
+			ensure_same_after<bool>( "[true", after );
+			ensure_same_after<bool>( "[true,false ", after );
+		}
+		for( std::string const after : { "]", " ]", ",1]", "5]" } ) {
+			ensure_same_after<double>( "[1.5", after );
+			ensure_same_after<int>( "[12", after );
+			ensure_same_after<unsigned>( "[12", after );
+		}
+		for( std::string const after : { "}]", " }]", "5}]" } ) {
+			ensure_same_after<simd_iterator_real_value>( R"([{"value":1)", after );
+			ensure_same_after<simd_iterator_child>( R"([{"value":1)", after );
+		}
+		for( std::string const value : { "12", "true", "null" } ) {
+			for( std::string const ws : { "", " " } ) {
+				ensure_same_after<simd_iterator_raw_value>(
+				  R"([{"value":)" + value + ws, R"(,"after":1}])" );
+				ensure_same_after<simd_iterator_raw_value>(
+				  R"([{"after":1,"value":)" + value + ws, "}]" );
+			}
+		}
 	}
 
 	/// A trailing comma before the closing bracket is allowed, as in the scalar
@@ -1582,9 +1776,12 @@ int main( ) {
 	test_integer_values_across_native_blocks( );
 	test_json_member_result_type( );
 	test_empty_arrays_and_json_whitespace( );
+	test_control_chars_are_whitespace( );
 	test_stops_at_array_end( );
 	test_start_path( );
 	test_invalid_array_grammar( );
+	test_not_whitespace( );
+	test_byte_after_value( );
 	test_exclude_special_escapes<daw::json::json_string_no_name<>>( );
 	test_exclude_special_escapes<daw::json::json_string_raw_no_name<>>( );
 	test_malformed_reals<float>( );

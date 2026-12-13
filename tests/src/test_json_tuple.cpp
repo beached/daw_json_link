@@ -11,6 +11,7 @@
 #include <daw/daw_ensure.h>
 
 #include <optional>
+#include <string_view>
 #include <tuple>
 
 struct Tuple {
@@ -78,7 +79,60 @@ static_assert( std::get<2>( *tp1.a ) == -42 );
 static_assert( not daw::json::from_json<NullableTuple>( R"json({})json" ).a );
 #endif
 
+struct TuplePoint {
+	int x;
+	int y;
+};
+
+struct OptionalTuplePoint {
+	std::optional<int> x;
+	int y;
+};
+
+namespace daw::json {
+	template<>
+	struct json_data_contract<TuplePoint> {
+		using type = json_tuple_member_list<int, int>;
+	};
+
+	template<>
+	struct json_data_contract<OptionalTuplePoint> {
+		using type = json_tuple_member_list<
+		  json_number_null_no_name<std::optional<int>>, int>;
+	};
+} // namespace daw::json
+
+#if defined( DAW_USE_EXCEPTIONS )
+template<typename T>
+bool rejects( std::string_view document ) {
+	try {
+		(void)daw::json::from_json<T>( document );
+	} catch( daw::json::json_exception const & ) { return true; }
+	return false;
+}
+
+/// The comma goes between elements, one after the last is allowed
+template<typename T>
+void test_commas( ) {
+	daw_ensure( not rejects<T>( "[1,2]" ) );
+	daw_ensure( not rejects<T>( "[ 1 , 2 ]" ) );
+	daw_ensure( not rejects<T>( "[1,2,]" ) );
+	daw_ensure( rejects<T>( "[,1,2]" ) );
+	daw_ensure( rejects<T>( "[ , 1,2]" ) );
+	daw_ensure( rejects<T>( "[,,1,2]" ) );
+	daw_ensure( rejects<T>( "[1,,2]" ) );
+	daw_ensure( rejects<T>( "[1,2,,]" ) );
+	daw_ensure( rejects<T>( "[,]" ) );
+	daw_ensure( rejects<T>( "[" ) );
+}
+#endif
+
 int main( ) {
+#if defined( DAW_USE_EXCEPTIONS )
+	test_commas<TuplePoint>( );
+	test_commas<OptionalTuplePoint>( );
+	test_commas<std::tuple<int, int>>( );
+#endif
 #if not defined( DAW_HAS_OPTIONAL_CX_COPY )
 	auto tp =
 	  daw::json::from_json<NullableTuple>( R"json({"a":[5,false,-42]})json" );

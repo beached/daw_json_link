@@ -214,7 +214,18 @@ namespace daw::json {
 					    hint != 0 ) {
 						result.reserve( hint );
 					}
-					result.assign( std::move( first ), std::move( last ) );
+					if constexpr( std::is_base_of_v<std::forward_iterator_tag,
+					                                typename std::iterator_traits<
+					                                  Iterator>::iterator_category> ) {
+						result.assign( std::move( first ), std::move( last ) );
+					} else {
+						// The count is unknown, so assign would append them one at a
+						// time too.  libstdc++ uses a general insert for each when there
+						// is capacity
+						for( ; first != last; ++first ) {
+							result.emplace_back( *first );
+						}
+					}
 					return result;
 				}
 			}

@@ -283,6 +283,54 @@ namespace {
 		daw_ensure( ( carry.in_string != 0 ) == ref.ends_in_string );
 	}
 
+	// Fill a small buffer that already has some entries until the document is
+	// indexed, as the from_json_simd reader does
+	template<typename Rng>
+	void check_structural_fill( std::string const &doc, char const *data,
+	                            reference_tokens const &ref, Rng &rng ) {
+		auto expected_offsets = std::vector<std::size_t>{ };
+		for( auto const &event : ref.events ) {
+			expected_offsets.push_back( event.pos );
+		}
+		std::sort( expected_offsets.begin( ), expected_offsets.end( ) );
+
+		constexpr std::uint32_t capacity = 256;
+		constexpr std::uint32_t kept_value = 0xFFFF'FFFFU;
+		auto choose_kept = std::uniform_int_distribution<std::uint32_t>( 0, 128 );
+		auto choose_need = std::uniform_int_distribution<std::uint32_t>( 1, 64 );
+		auto carry = lexer_cursor::chunk_carry{ };
+		auto found = std::size_t{ 0 };
+		for( std::size_t pos = 0; pos < doc.size( ); ) {
+			auto const kept = choose_kept( rng );
+			auto const minimum = kept + choose_need( rng );
+			auto offsets = std::vector<std::uint32_t>(
+			  capacity + lexer_cursor::structural_index_padding, kept_value );
+			auto const filled =
+			  lexer_cursor::fill_structural_index( data,
+			                                       pos,
+			                                       doc.size( ),
+			                                       carry,
+			                                       offsets.data( ),
+			                                       kept,
+			                                       minimum,
+			                                       capacity );
+			daw_ensure( filled.indexed > pos and filled.indexed <= doc.size( ) );
+			daw_ensure( filled.size >= kept and filled.size <= capacity );
+			daw_ensure( filled.size >= minimum or filled.indexed == doc.size( ) );
+			for( std::uint32_t n = 0; n < kept; ++n ) {
+				daw_ensure( offsets[n] == kept_value );
+			}
+			for( std::uint32_t n = kept; n < filled.size; ++n ) {
+				daw_ensure( found < expected_offsets.size( ) );
+				daw_ensure( offsets[n] == expected_offsets[found] );
+				++found;
+			}
+			pos = filled.indexed;
+		}
+		daw_ensure( found == expected_offsets.size( ) );
+		daw_ensure( ( carry.in_string != 0 ) == ref.ends_in_string );
+	}
+
 	// Move first around like a parser.  peek( first ) gives the first event at
 	// or after first, whatever was popped, and peek( ) continues after the
 	// popped events.  A first that is not at a value boundary, just past an
@@ -387,6 +435,7 @@ int main( ) {
 		auto const ref = tokenize( doc );
 		check_structural_index( doc, buffer.get( ), ref );
 		check_structural_chunks( doc, buffer.get( ), ref, rng );
+		check_structural_fill( doc, buffer.get( ), ref, rng );
 		check_all_events( doc, buffer.get( ), ref, 0 );
 		if( not ref.boundaries.empty( ) ) {
 			auto const start =

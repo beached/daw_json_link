@@ -15,8 +15,7 @@ namespace daw::json {
 			/// parse it.  The document is writable when string mutation is allowed
 			template<typename JsonMember, typename CharT, auto... PolicyFlags>
 			[[nodiscard]] auto from_json_simd_dispatch(
-			  daw::span<CharT> doc, bool is_zero_terminated,
-			  daw::not_null<std::pmr::memory_resource *> memory_resource ) {
+			  daw::span<CharT> doc, bool is_zero_terminated ) {
 				static_assert( json_details::has_json_deduced_type_v<JsonMember>,
 				               "The type passed to from_json_simd does not have a "
 				               "json_data_contract and one cannot be deduced" );
@@ -27,41 +26,28 @@ namespace daw::json {
 					  options::parse_flags_t<PolicyFlags...,
 					                         options::ZeroTerminatedString::yes>::value>;
 					static_assert( policy_supports_simd_v<ParseState> );
-					return from_json_simd_impl<member, ParseState>( doc,
-					                                                memory_resource );
+					return from_json_simd_impl<member, ParseState>( doc );
 				}
 				using ParseState =
 				  BasicParsePolicy<options::parse_flags_t<PolicyFlags...>::value>;
 				static_assert( policy_supports_simd_v<ParseState> );
-				return from_json_simd_impl<member, ParseState>( doc, memory_resource );
+				return from_json_simd_impl<member, ParseState>( doc );
 			}
 		} // namespace json_details::simd_parse
 
 		namespace experimental {
+			/// Experimental shared-index parser. Skipped values receive
+			/// structural, not full lexical, validation. See
+			/// reflection_json_parser_design.md.  The index is a fixed size buffer
+			/// on the stack, nothing is allocated for it
 			template<typename JsonMember, typename String, auto... PolicyFlags>
 			DAW_ATTRIB_NOINLINE [[nodiscard]] auto from_json_simd(
-			  String &&document,
-			  daw::not_null<std::pmr::memory_resource *> memory_resource,
-			  options::parse_flags_t<PolicyFlags...> = { } ) {
+			  String &&document, options::parse_flags_t<PolicyFlags...> = { } ) {
 				auto doc = daw::string_view( DAW_FWD( document ) );
 				return json_details::simd_parse::
 				  from_json_simd_dispatch<JsonMember, char const, PolicyFlags...>(
 				    daw::span<char const>( doc.data( ), doc.size( ) ),
-				    static_cast<bool>( doc.is_zero_terminated( ) ),
-				    memory_resource );
-			}
-
-			/// Experimental shared-index parser. Skipped values receive
-			/// structural, not full lexical, validation. See
-			/// reflection_json_parser_design.md.
-			template<typename JsonMember, typename String, auto... PolicyFlags>
-			DAW_ATTRIB_NOINLINE [[nodiscard]] auto from_json_simd(
-			  String &&document,
-			  options::parse_flags_t<PolicyFlags...> policy_flags = { } ) {
-
-				daw::not_null memory_resource = std::pmr::new_delete_resource( );
-				return from_json_simd<JsonMember>(
-				  DAW_FWD( document ), memory_resource, policy_flags );
+				    static_cast<bool>( doc.is_zero_terminated( ) ) );
 			}
 
 			/// As from_json_insitu, parse a writable buffer with string mutation
@@ -70,9 +56,7 @@ namespace daw::json {
 			/// on failure
 			template<typename JsonMember, typename String, auto... PolicyFlags>
 			DAW_ATTRIB_NOINLINE [[nodiscard]] auto from_json_simd_insitu(
-			  String &&document,
-			  daw::not_null<std::pmr::memory_resource *> memory_resource,
-			  options::parse_flags_t<PolicyFlags...> = { } ) {
+			  String &&document, options::parse_flags_t<PolicyFlags...> = { } ) {
 				static_assert(
 				  std::is_same_v<decltype( std::data( document ) ), char *>,
 				  "from_json_simd_insitu requires a mutable character "
@@ -90,17 +74,7 @@ namespace daw::json {
 				  char,
 				  PolicyFlags...,
 				  options::AllowStringMutation::yes>(
-				  doc, is_zero_terminated, memory_resource );
-			}
-
-			template<typename JsonMember, typename String, auto... PolicyFlags>
-			DAW_ATTRIB_NOINLINE [[nodiscard]] auto from_json_simd_insitu(
-			  String &&document,
-			  options::parse_flags_t<PolicyFlags...> policy_flags = { } ) {
-
-				daw::not_null memory_resource = std::pmr::new_delete_resource( );
-				return from_json_simd_insitu<JsonMember>(
-				  DAW_FWD( document ), memory_resource, policy_flags );
+				  doc, is_zero_terminated );
 			}
 		} // namespace experimental
 

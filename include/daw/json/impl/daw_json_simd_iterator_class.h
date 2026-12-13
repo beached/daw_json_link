@@ -386,6 +386,21 @@ namespace daw::json {
 				               "sized arrays.  Use json_array_iterator for these "
 				               "classes" );
 
+				/// How many members, from the first, are mapped as numbers.  Nullable
+				/// and custom members are not counted
+				[[nodiscard]] static DAW_CONSTEVAL std::size_t
+				leading_number_count( ) {
+					bool const is_number[] = {
+					  ( JsonMembers::expected_type == JsonParseTypes::Real or
+					    JsonMembers::expected_type == JsonParseTypes::Signed or
+					    JsonMembers::expected_type == JsonParseTypes::Unsigned )... };
+					std::size_t result = 0;
+					while( result < sizeof...( JsonMembers ) and is_number[result] ) {
+						++result;
+					}
+					return result;
+				}
+
 				template<typename ParseState>
 				using locations_type =
 				  decltype( make_locations_info<ParseState, JsonMembers...>( ) );
@@ -414,6 +429,43 @@ namespace daw::json {
 					// The end event, a ']', fails each of the checks below, which only
 					// look at it to name the error
 					using events_t = simd_class_event_buffer;
+					// Consume the leading numeric members directly from this chunk while
+					// they are in mapped order.  An event must remain after the comma,
+					// so that position stays below size.  What it is gets checked by
+					// the next iteration or the loop below
+					DAW_CPP23_STATIC_LOCAL constexpr std::size_t number_count =
+					  leading_number_count( );
+					if constexpr( number_count != 0U ) {
+						for( std::size_t n = 0;
+						     n < number_count and events.size - events.position > 4U;
+						     ++n ) {
+							auto const offsets = events.offsets + events.position;
+							auto const key = events.chunk_first + offsets[0];
+							auto const colon = events.chunk_first + offsets[1];
+							auto const value = events.chunk_first + offsets[2];
+							auto const delimiter = events.chunk_first + offsets[3];
+							auto const name = locations.name( n );
+							if( *key != '"' or *colon != ':' or
+							    colon - key !=
+							      static_cast<std::ptrdiff_t>( name.size( ) + 2 ) or
+							    colon[-1] != '"' or
+							    not names_equal( daw::string_view( key + 1, name.size( ) ),
+							                     name ) or
+							    ( *value != '-' and parse_digit( *value ) >= 10U ) or
+							    *delimiter != ',' ) {
+								break;
+							}
+							if constexpr( not simd_class_allows_trailing_comma ) {
+								// The loop below reports the trailing comma
+								if( events.chunk_first[offsets[4]] == '}' ) {
+									break;
+								}
+							}
+							locations[n].set_range(
+							  ParseState( value, last, class_first, last ) );
+							events.position += 4U;
+						}
+					}
 					auto event = events.take( );
 					while( true ) {
 						if( *event == '}' ) {
@@ -473,6 +525,23 @@ namespace daw::json {
 				}
 
 			private:
+				/// After a number or literal that is a member's value only the next
+				/// member or the end of the class can come.  The scalar parsers also
+				/// end it at a 0x00, as it can be the end of the data, and one that is
+				/// given away unparsed is not checked by them.  The scan found the
+				/// closing brace, so there is a byte to look at
+				template<typename ParseState>
+				DAW_ATTRIB_INLINE static constexpr void
+				check_member_end( ParseState &parse_state ) {
+					if constexpr( not ParseState::is_unchecked_input ) {
+						parse_state.trim_left( );
+						daw_json_assert_weak( *parse_state.first == ',' or
+						                        *parse_state.first == '}',
+						                      ErrorReason::InvalidEndOfValue,
+						                      parse_state );
+					}
+				}
+
 				template<typename JsonMember, typename ParseState, typename Location>
 				[[nodiscard]] static constexpr json_result_t<JsonMember>
 				parse_member( ParseState &parse_state, Location const &location ) {
@@ -506,7 +575,33 @@ namespace daw::json {
 						                           member_state.class_first,
 						                           member_state.class_last,
 						                           member_state.counter );
-						return parse_value<without_name<JsonMember>, false, type>( state );
+						auto result =
+						  parse_value<without_name<JsonMember>, false, type>( state );
+						check_member_end( state );
+						return result;
+					} else if constexpr( type == JsonParseTypes::Real or
+					                     type == JsonParseTypes::Signed or
+					                     type == JsonParseTypes::Unsigned or
+					                     type == JsonParseTypes::Null or
+					                     type == JsonParseTypes::Variant ) {
+						auto const c = *member_state.first;
+						auto result =
+						  parse_value<without_name<JsonMember>, false, type>( member_state );
+						// The events after the others were checked by the scan
+						if( c != '"' and c != '{' and c != '[' ) {
+							check_member_end( member_state );
+						}
+						return result;
+					} else if constexpr( ( type == JsonParseTypes::Custom or
+					                       type == JsonParseTypes::Unknown ) and
+					                     not ParseState::is_unchecked_input ) {
+						// Before it is parsed, the result may not be movable
+						auto const c = *member_state.first;
+						if( c != '"' and c != '{' and c != '[' ) {
+							auto after = member_state;
+							(void)skip_value<true>( after );
+							check_member_end( after );
+						}
 					}
 					// The value is parsed in place, as the scalar parser does for a
 					// member in order

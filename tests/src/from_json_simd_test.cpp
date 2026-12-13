@@ -1,5 +1,7 @@
 // Copyright (c) Darrell Wright
 // Distributed under the Boost Software License, Version 1.0.
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <daw/daw_ensure.h>
 #include <daw/json/daw_from_json_simd.h>
@@ -8,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <variant>
 #include <vector>
 #if defined( DAW_HAS_SIMD ) and defined( DAW_USE_EXCEPTIONS )
@@ -482,8 +485,174 @@ void test_raw_string_escapes( ) {
 	daw_ensure( rejected );
 }
 
+/// Integers parse as they do with from_json, whatever their size, type,
+/// spelling, position in the document, and the whitespace after them
+template<typename T>
+void test_integers( ) {
+	auto const same_as_scalar = []( std::string const &doc, bool valid ) {
+		auto simd = std::vector<T>{ };
+		auto scalar = std::vector<T>{ };
+		bool simd_rejects = false;
+		bool scalar_rejects = false;
+		try {
+			simd = daw::json::experimental::from_json_simd<std::vector<T>>( doc );
+		} catch( daw::json::json_exception const & ) { simd_rejects = true; }
+		try {
+			scalar = daw::json::from_json<std::vector<T>>( doc );
+		} catch( daw::json::json_exception const & ) { scalar_rejects = true; }
+		daw_ensure( scalar_rejects == not valid );
+		daw_ensure( simd_rejects == scalar_rejects );
+		daw_ensure( simd == scalar );
+	};
+	auto const check_all = [&]( std::string const &number, bool valid ) {
+		for( std::string const after : { "", " ", "\n\t ", "                    " } ) {
+			// At the start of the document, fewer than 16 bytes come before its end
+			same_as_scalar( "[" + number + after + "]", valid );
+			same_as_scalar( "[" + number + after + ",7]", valid );
+			same_as_scalar( "[1234567890123456,1," + number + after + "]", valid );
+			same_as_scalar( "[1234567890123456,1," + number + after + ",7]", valid );
+		}
+	};
+	std::string const digits = "98765432101234567890";
+	for( std::size_t size = 1; size <= digits.size( ); ++size ) {
+		auto const number = digits.substr( 0, size );
+		auto const nines = std::string( size, '9' );
+		auto const power = "1" + std::string( size - 1, '0' );
+		for( auto const &value : { number, nines, power } ) {
+			check_all( value, true );
+			check_all( "-" + value, std::is_signed_v<T> );
+			check_all( "--" + value, false );
+			check_all( "+" + value, false );
+			check_all( "0" + value, false );
+			check_all( "-0" + value, false );
+			check_all( value + "-", false );
+			// The bytes next to the digits in ASCII, and others, in every place
+			for( std::size_t n = 0; n < size; ++n ) {
+				for( char const c : { '/', ';', '.', 'e', 'a', '\x7F', '\xB0' } ) {
+					auto bad = value;
+					bad[n] = c;
+					check_all( bad, false );
+				}
+			}
+		}
+	}
+	check_all( "0", true );
+	check_all( "-0", std::is_signed_v<T> );
+	check_all( "-", false );
+}
+
+/// A byte of a non-ASCII char is not whitespace, so it cannot end a value.
+/// Neither can a 0x00 that is not at the end of the document
+template<typename JsonMember>
+void test_invalid_byte_after( std::string const &value ) {
+	using array_t = daw::json::json_array_no_name<JsonMember>;
+	auto const rejects = []( auto parse ) {
+		try {
+			parse( );
+		} catch( daw::json::json_exception const & ) { return true; }
+		return false;
+	};
+	for( int c = 0; c <= 0xFF; c = c == 0 ? 0x80 : c + 1 ) {
+		auto const bad = value + static_cast<char>( c );
+		for( std::string const &doc : { "[" + bad + "]",
+		                                "[" + bad + " ]",
+		                                "[" + bad + "," + value + "]",
+		                                "[" + value + "," + bad + "]" } ) {
+			daw_ensure( rejects( [&] {
+				(void)daw::json::experimental::from_json_simd<array_t>( doc );
+			} ) );
+			daw_ensure(
+			  rejects( [&] { (void)daw::json::from_json<array_t>( doc ); } ) );
+		}
+		if( c == 0 ) {
+			// After the whole document it ends a zero terminated string
+			continue;
+		}
+		daw_ensure( rejects( [&] {
+			(void)daw::json::experimental::from_json_simd<JsonMember>( bad );
+		} ) );
+		daw_ensure(
+		  rejects( [&] { (void)daw::json::from_json<JsonMember>( bad ); } ) );
+	}
+	daw_ensure( daw::json::experimental::from_json_simd<array_t>( "[" + value +
+	                                                              " ]" )
+	              .size( ) == 1 );
+}
+
+/// The contents of these are given away unparsed, but nothing may be attached
+/// to the end of a number or literal, as with from_json
+template<typename JsonMember>
+void test_unparsed_end( ) {
+	using array_t = daw::json::json_array_no_name<JsonMember>;
+	auto const accepts = []( std::string const &doc ) {
+		try {
+			(void)daw::json::experimental::from_json_simd<array_t>( doc );
+		} catch( daw::json::json_exception const & ) { return false; }
+		return true;
+	};
+	auto const scalar_accepts = []( std::string const &doc ) {
+		try {
+			(void)daw::json::from_json<array_t>( doc );
+		} catch( daw::json::json_exception const & ) { return false; }
+		return true;
+	};
+	for( std::string const value :
+	     { "0", "12", "-12", "1.5", "1.5e10", "1E-5", "true", "false", "null",
+	       "\"a\"", "[1]", "{}" } ) {
+		for( std::string const space : { "", " ", "\n\t" } ) {
+			// JsonCustomTypes::Literal only takes numbers and literals
+			bool const is_literal =
+			  value[0] != '[' and value[0] != '{' and value[0] != '"';
+			for( std::string const &doc :
+			     { "[" + value + space + "]",
+			       "[" + value + space + "," + value + "]" } ) {
+				daw_ensure( accepts( doc ) == scalar_accepts( doc ) );
+				daw_ensure( not is_literal or accepts( doc ) );
+			}
+			for( int c = 0; c <= 0xFF; ++c ) {
+				auto const bad = value + space + static_cast<char>( c );
+				for( std::string const &doc : { "[" + bad + "]",
+				                                "[" + bad + " ]",
+				                                "[" + bad + "7]",
+				                                "[" + bad + "," + value + "]" } ) {
+					daw_ensure( accepts( doc ) == scalar_accepts( doc ) );
+				}
+			}
+		}
+	}
+	daw_ensure( not accepts( "[12x]" ) );
+	daw_ensure( not accepts( "[12-3]" ) );
+	daw_ensure( not accepts( "[12\xB0]" ) );
+	daw_ensure( not accepts( std::string( "[12\0]", 5 ) ) );
+}
+
+template<daw::json::options::JsonCustomTypes CustomType>
+using json_custom_text =
+  daw::json::json_custom_no_name<std::string, scan_fb_any_string,
+                                 scan_fb_any_string,
+                                 daw::json::options::json_custom_opt( CustomType )>;
+
 int main( ) {
 	test_raw_string_escapes( );
+	test_invalid_byte_after<daw::json::json_number_no_name<std::int64_t>>( "12" );
+	test_invalid_byte_after<daw::json::json_number_no_name<unsigned>>( "12" );
+	test_invalid_byte_after<daw::json::json_number_no_name<double>>( "1.5" );
+	test_invalid_byte_after<daw::json::json_bool_no_name<>>( "true" );
+	test_invalid_byte_after<
+	  daw::json::json_number_null_no_name<std::optional<int>>>( "null" );
+	test_invalid_byte_after<daw::json::json_checked_number_no_name<int>>( "12" );
+	test_invalid_byte_after<
+	  daw::json::json_variant_no_name<std::variant<int, std::string>>>( "12" );
+	test_unparsed_end<daw::json::json_raw_no_name<>>( );
+	test_unparsed_end<
+	  json_custom_text<daw::json::options::JsonCustomTypes::Any>>( );
+	test_unparsed_end<
+	  json_custom_text<daw::json::options::JsonCustomTypes::Literal>>( );
+	test_integers<std::int64_t>( );
+	test_integers<std::uint64_t>( );
+	test_integers<std::int32_t>( );
+	test_integers<std::uint16_t>( );
+	test_integers<std::int8_t>( );
 	using daw::json::experimental::from_json_simd;
 	check( from_json_simd<scan_ordered_point>( "[9,7]" ).y == 7 );
 	// Members are parsed in mapping order, as scalar does; one found before

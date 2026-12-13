@@ -1611,6 +1611,12 @@ add_test( NAME daw_json_simd_block_iterator_test
 add_dependencies( ci_tests daw_json_simd_block_iterator_test )
 add_dependencies( full daw_json_simd_block_iterator_test )
 
+add_executable( known_bounds_integer_test src/known_bounds_integer_test.cpp )
+target_link_libraries( known_bounds_integer_test json_test )
+add_test( NAME known_bounds_integer_test COMMAND known_bounds_integer_test )
+add_dependencies( ci_tests known_bounds_integer_test )
+add_dependencies( full known_bounds_integer_test )
+
 add_executable( lexer_cursor_test src/lexer_cursor_test.cpp )
 target_link_libraries( lexer_cursor_test PRIVATE json_test )
 add_test( NAME lexer_cursor_test COMMAND lexer_cursor_test )
@@ -1667,6 +1673,13 @@ add_executable( double_array_iterator_benchmark EXCLUDE_FROM_ALL
 								src/double_array_iterator_benchmark.cpp )
 target_link_libraries( double_array_iterator_benchmark PRIVATE json_test )
 add_dependencies( full double_array_iterator_benchmark )
+
+# e.g. double_parse_benchmark test_data/double_bench.json
+add_executable( double_parse_benchmark EXCLUDE_FROM_ALL
+								src/double_parse_benchmark.cpp )
+target_link_libraries( double_parse_benchmark PRIVATE json_test )
+target_compile_features( double_parse_benchmark PRIVATE cxx_std_20 )
+add_dependencies( full double_parse_benchmark )
 
 add_executable( integer_array_iterator_benchmark EXCLUDE_FROM_ALL
 								src/integer_array_iterator_benchmark.cpp )

@@ -7,7 +7,9 @@
 #include "daw/json/impl/daw_json_lexer_cursor.h"
 #include "daw/json/impl/daw_json_parse_policy.h"
 #include "daw/json/impl/daw_json_parse_value.h"
+#include "daw/json/impl/daw_json_simd_digits.h"
 
+#include <daw/daw_assume.h>
 #include <daw/daw_attributes.h>
 #include <daw/daw_construct_at.h>
 #include <daw/daw_span.h>
@@ -18,7 +20,6 @@
 #include <cstring>
 #include <iterator>
 #include <memory>
-#include <memory_resource>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -29,136 +30,17 @@ namespace daw::json {
 		namespace json_details::simd_parse {
 			using index_type = std::uint32_t;
 
+/// The structural index entries from_json_simd keeps at a time.  They are on the
+/// stack, 4 bytes each
+#if not defined( DAW_JSON_SIMD_INDEX_CAPACITY )
+#define DAW_JSON_SIMD_INDEX_CAPACITY 4096
+#endif
+
 			template<typename ParseState>
 			inline constexpr bool policy_supports_simd_v =
 			  std::is_same_v<typename ParseState::CommentPolicy,
 			                 NoCommentSkippingPolicy> and
 			  not ParseState::has_allocator;
-
-			template<typename T>
-			class unique_array_t {
-				daw::not_null<std::pmr::memory_resource *> m_memory_resource;
-				std::size_t m_size = 0;
-				std::size_t m_capacity = 0;
-				T *m_data = nullptr;
-
-				inline void release( ) noexcept {
-					if( m_data ) {
-						m_memory_resource->deallocate(
-						  m_data, sizeof( T ) * m_capacity, alignof( T ) );
-					}
-				}
-
-			public:
-				explicit unique_array_t(
-				  daw::not_null<std::pmr::memory_resource *> memory_resource )
-				  : m_memory_resource( memory_resource ) {}
-
-				explicit unique_array_t(
-				  daw::not_null<std::pmr::memory_resource *> memory_resource,
-				  std::size_t capacity )
-				  : m_memory_resource( memory_resource )
-				  , m_capacity( capacity )
-				  , m_data( static_cast<T *>( m_memory_resource->allocate(
-				      sizeof( T ) * capacity, alignof( T ) ) ) ) {}
-
-				unique_array_t( unique_array_t &&other ) noexcept
-				  : m_memory_resource( other.m_memory_resource )
-				  , m_size( std::exchange( other.m_size, std::size_t{ } ) )
-				  , m_capacity( std::exchange( other.m_capacity, std::size_t{ } ) )
-				  , m_data( std::exchange( other.m_data, nullptr ) ) {}
-
-				unique_array_t &operator=( unique_array_t &&rhs ) noexcept {
-					if( this != &rhs ) {
-						release( );
-						m_memory_resource = rhs.m_memory_resource;
-						m_size = std::exchange( rhs.m_size, std::size_t{ } );
-						m_capacity = std::exchange( rhs.m_capacity, std::size_t{ } );
-						m_data = std::exchange( rhs.m_data, nullptr );
-					}
-					return *this;
-				}
-
-				~unique_array_t( ) {
-					release( );
-				}
-
-				unique_array_t( unique_array_t const & ) = delete;
-				unique_array_t &operator=( unique_array_t const & ) = delete;
-
-				[[nodiscard]] inline T &operator[]( std::size_t idx ) noexcept {
-					daw_dbg_ensure( m_size < m_capacity );
-					return m_data[idx];
-				}
-
-				[[nodiscard]] inline T const &
-				operator[]( std::size_t idx ) const noexcept {
-					daw_dbg_ensure( m_size < m_capacity );
-					return m_data[idx];
-				}
-
-				template<typename... Args>
-				inline T &construct_at( std::size_t idx, Args &&...args ) {
-					daw_dbg_ensure( m_size < m_capacity );
-					return *daw::construct_at<T>(
-					  m_data + static_cast<std::ptrdiff_t>( idx ), DAW_FWD( args )... );
-				}
-
-				template<typename U>
-				inline T &push_back( U &&value ) {
-					return construct_at( m_size++, DAW_FWD( value ) );
-				}
-
-				template<typename... Args>
-				inline T &emplace_back( Args &&...args ) {
-					return construct_at( m_size++, DAW_FWD( args )... );
-				}
-
-				[[nodiscard]] inline T *data( ) const noexcept {
-					return m_data;
-				}
-
-				[[nodiscard]] std::size_t size( ) const noexcept {
-					return m_size;
-				}
-
-				inline void set_size( std::size_t size ) noexcept {
-					daw_dbg_ensure( size <= m_capacity );
-					m_size = size;
-				}
-
-				[[nodiscard]] std::size_t capacity( ) const noexcept {
-					return m_capacity;
-				}
-			};
-			struct structural_index {
-				struct byte_bounds {
-					char const *first;
-					char const *last;
-				};
-
-				std::string_view doc;
-				unique_array_t<index_type> entries;
-
-				[[nodiscard]] inline index_type size( ) const noexcept {
-					return static_cast<index_type>( entries.size( ) );
-				}
-
-				[[nodiscard]] inline char const *
-				get( index_type token ) const noexcept {
-					return doc.data( ) + entries[token];
-				}
-
-				[[nodiscard]] inline char const *
-				operator[]( index_type token ) const noexcept {
-					return doc.data( ) + entries[token];
-				}
-
-				[[nodiscard]] inline byte_bounds
-				bounds( index_type token ) const noexcept {
-					return { get( token ), get( static_cast<index_type>( token + 1 ) ) };
-				}
-			};
 
 			template<typename State>
 			[[noreturn]] DAW_ATTRIB_NOINLINE inline void
@@ -168,53 +50,42 @@ namespace daw::json {
 				daw_json_error( true, reason, error_state( position, last ) );
 			}
 
-			// Build a minified structural view. Strings occupy one entry at their
-			// opening quote; all other entries are structural
-			// characters or scalar starts. A scalar ends before the next entry.
-			// Scalar validation stays lazy.
-			template<typename ParseState>
-			inline structural_index build_index(
-			  std::string_view doc,
-			  daw::not_null<std::pmr::memory_resource *> memory_resource ) {
+			/// The entries in an index window, which is part of the reader
+			inline constexpr std::size_t index_window_capacity =
+			  DAW_JSON_SIMD_INDEX_CAPACITY;
+			static_assert( index_window_capacity >= 256U );
 
-				if( DAW_UNLIKELY( doc.size( ) > daw::max_value<index_type> ) ) {
-					DAW_UNLIKELY_BRANCH
-					index_error<ParseState>(
-					  doc.data( ), daw::data_end( doc ), ErrorReason::DocumentTooLarge );
-				}
-				// Every offset names a distinct input byte, so document_size is the
-				// maximum possible entry count. Allocate the table once.
-				auto const capacity =
-				  doc.size( ) + lexer_cursor::structural_index_padding;
+			/// The most entries that can be ensured at once
+			inline constexpr std::size_t max_ensured_entries =
+			  index_window_capacity / 4U;
 
-				auto result = structural_index{
-				  doc, unique_array_t<index_type>( memory_resource, capacity ) };
+			/// The entries ensured before an element of a container is read.  The
+			/// grammar between two values, a comma, name, and colon, the next
+			/// value's first entry, and the entry that bounds it all fit
+			inline constexpr index_type entry_headroom = 8;
 
-				auto const built =
-				  lexer_cursor::build_structural_index( doc, result.entries );
-
-				if( DAW_UNLIKELY( built.in_string ) ) {
-					DAW_UNLIKELY_BRANCH
-					index_error<ParseState>( doc.data( ),
-					                         daw::data_end( doc ),
-					                         ErrorReason::UnexpectedEndOfData );
-				}
-				if( DAW_UNLIKELY( built.size == 0 ) ) {
-					DAW_UNLIKELY_BRANCH
-					index_error<ParseState>(
-					  doc.data( ), daw::data_end( doc ), ErrorReason::EmptyJSONDocument );
-				}
-				return result;
-			}
-
-			// A forward cursor over the immutable structural entries. A consumer owns
-			// the grammar for its mapped type and leaves position at the first event
-			// after its value.  The entries and document are held by value, so an
-			// entry is one load from the reader instead of a chain through the index.
-			// The document is the policy's iterator, so a policy allowing string
-			// mutation can decode in-situ strings in place.  The index is complete
-			// before any value is read and a decoded string never grows, so the
-			// entries after it stay valid
+			// A forward cursor over a minified structural view of the document.
+			// Strings occupy one entry at their opening quote; all other entries are
+			// structural characters or scalar starts. A scalar ends before the next
+			// entry. Scalar validation stays lazy.
+			//
+			// Only a window of the entries is kept, filled from the document as they
+			// are consumed, so the memory used does not depend on the document's
+			// size.  Positions count entries from the start of the document and stay
+			// valid over a refill.  Filling only happens in ensure_filled, which the
+			// containers call between their elements, so reading an entry never
+			// checks for it.  A value can be read when its first entry and the one
+			// after it are in the window.
+			//
+			// A consumer owns the grammar for its mapped type and leaves position at
+			// the first event after its value.  The document is the policy's
+			// iterator, so a policy allowing string mutation can decode in-situ
+			// strings in place.  A string is only decoded once the entry after it is
+			// in the window, and a decoded string never grows, so bytes that are not
+			// yet indexed are never changed
+			//
+			// A value behind the window is indexed again from its first byte when it
+			// is read, see seek_value.  Nothing is allocated
 			template<typename ParseState>
 			struct reader {
 				using iterator = typename ParseState::iterator;
@@ -225,23 +96,208 @@ namespace daw::json {
 				};
 
 				iterator document;
-				index_type const *entries;
-				index_type size;
-				iterator last;
+				// The address entry 0 would have.  The window may start after it, so
+				// it is not a pointer
+				std::uintptr_t entries = 0;
+				// One past the last entry in the window
+				index_type size = 0;
 				index_type position = 0;
+				iterator last;
 				bool source_is_zero_terminated = false;
+				// Everything before m_limit is indexed
+				bool finished = false;
 
-				explicit inline reader( structural_index const &input, iterator doc,
-				                        bool is_zero_terminated = false )
+			private:
+				static constexpr index_type no_keep = daw::max_value<index_type>;
+
+				// The first entry a class will come back to.  Refills keep it while
+				// that takes at most half of the window, afterwards it is indexed
+				// again when it is read
+				index_type m_keep = no_keep;
+				// The first entry in the window
+				index_type m_window_first = 0;
+				// Bytes of the document indexed so far
+				index_type m_indexed = 0;
+				// Where indexing stops, the end of the document or of the value that
+				// is indexed again
+				index_type m_limit;
+				lexer_cursor::chunk_carry m_carry{ };
+				// Only [0, size - m_window_first] is read, so it is not initialized
+				index_type m_window[index_window_capacity +
+				                    lexer_cursor::structural_index_padding];
+
+				/// Move the entries still needed to the front and index more, until need are
+				/// in the window from position or m_limit is reached
+				DAW_ATTRIB_NOINLINE void refill( index_type need ) {
+					auto keep = position;
+					if( m_keep < position ) {
+						if( m_keep >= m_window_first and
+						    size - m_keep <= index_window_capacity / 2U ) {
+							keep = m_keep;
+						} else {
+							m_keep = no_keep;
+						}
+					}
+					auto const consumed = static_cast<std::size_t>( position - keep );
+					auto count = static_cast<std::size_t>( size - keep );
+					if( count != 0U ) {
+						std::memmove( m_window,
+						              m_window + ( keep - m_window_first ),
+						              count * sizeof( index_type ) );
+					}
+					auto const filled = lexer_cursor::fill_structural_index(
+					  document,
+					  m_indexed,
+					  m_limit,
+					  m_carry,
+					  m_window,
+					  static_cast<index_type>( count ),
+					  static_cast<index_type>( consumed + need ),
+					  static_cast<index_type>( index_window_capacity ) );
+					count = filled.size;
+					m_indexed = static_cast<index_type>( filled.indexed );
+					m_window_first = keep;
+					size = static_cast<index_type>( keep + count );
+					entries = reinterpret_cast<std::uintptr_t>( &m_window[0] ) -
+					          std::uintptr_t{ keep } * sizeof( index_type );
+					if( m_indexed == m_limit ) {
+						finished = true;
+						// The entry after the last is the end of the indexed bytes
+						m_window[count] = m_limit;
+						if( DAW_UNLIKELY( m_carry.in_string != 0 ) ) {
+							DAW_UNLIKELY_BRANCH
+							index_error<ParseState>(
+							  document, last, ErrorReason::UnexpectedEndOfData );
+						}
+					}
+				}
+
+				/// Index from the entry at token again, which starts at byte first
+				DAW_ATTRIB_NOINLINE void reindex( index_type token, index_type first,
+				                                  index_type limit ) {
+					position = token;
+					size = token;
+					m_window_first = token;
+					m_keep = no_keep;
+					m_indexed = first;
+					m_limit = limit;
+					// No entry starts in a string, escape or other token
+					m_carry = { };
+					finished = false;
+					refill( entry_headroom );
+				}
+
+			public:
+				explicit inline reader(
+				  iterator doc, std::size_t doc_size, bool is_zero_terminated )
 				  : document( doc )
-				  , entries( input.entries.data( ) )
-				  , size( input.size( ) )
-				  , last( doc + input.entries[input.size( )] )
-				  , source_is_zero_terminated( is_zero_terminated ) {}
+				  , last( doc + static_cast<std::ptrdiff_t>( doc_size ) )
+				  , source_is_zero_terminated( is_zero_terminated )
+				  , m_limit( static_cast<index_type>( doc_size ) ) {
+
+					if( DAW_UNLIKELY( doc_size > daw::max_value<index_type> ) ) {
+						DAW_UNLIKELY_BRANCH
+						index_error<ParseState>(
+						  doc, last, ErrorReason::DocumentTooLarge );
+					}
+					refill( entry_headroom );
+					if( DAW_UNLIKELY( size == 0 ) ) {
+						DAW_UNLIKELY_BRANCH
+						index_error<ParseState>(
+						  doc, last, ErrorReason::EmptyJSONDocument );
+					}
+				}
+
+				reader( reader const & ) = delete;
+				reader &operator=( reader const & ) = delete;
+
+				/// Have need entries from position in the window, or all there are
+				DAW_ATTRIB_INLINE void ensure_filled( index_type need ) {
+					if( DAW_UNLIKELY( size - position < need ) and not finished ) {
+						DAW_UNLIKELY_BRANCH
+						refill( need );
+					}
+				}
+
+				/// Try to keep the entries from position until release.  Returns false
+				/// when an enclosing value already does
+				[[nodiscard]] DAW_ATTRIB_INLINE bool keep( ) noexcept {
+					if( m_keep != no_keep ) {
+						return false;
+					}
+					m_keep = position;
+					return true;
+				}
+
+				DAW_ATTRIB_INLINE void release( ) noexcept {
+					m_keep = no_keep;
+				}
+
+				/// What operator[] needs, valid until the next fill
+				struct window_view {
+					iterator document;
+					std::uintptr_t entries;
+
+					[[nodiscard]] DAW_ATTRIB_INLINE iterator
+					operator[]( index_type token ) const noexcept {
+						return document +
+						       *reinterpret_cast<index_type const *>(
+						         entries + std::uintptr_t{ token } * sizeof( index_type ) );
+					}
+				};
+
+				[[nodiscard]] DAW_ATTRIB_INLINE window_view window( ) const noexcept {
+					return { document, entries };
+				}
+
+				/// The byte the entry at token starts at
+				[[nodiscard]] DAW_ATTRIB_INLINE index_type
+				offset( index_type token ) const noexcept {
+					return static_cast<index_type>( ( *this )[token] - document );
+				}
+
+				/// Where indexing stops
+				[[nodiscard]] DAW_ATTRIB_INLINE index_type limit( ) const noexcept {
+					return m_limit;
+				}
+
+				/// Move back to a value that was skipped.  Its first entry is token,
+				/// at byte first, and the entry after it is at byte after.  Only its
+				/// bytes are indexed again, the ones after it may be strings that were
+				/// decoded in place
+				DAW_ATTRIB_INLINE void seek_value( index_type token, index_type first,
+				                                   index_type after ) {
+					if( DAW_LIKELY( token >= m_window_first and token < size ) ) {
+						position = token;
+						return;
+					}
+					reindex( token, first, after < m_limit ? after + 1U : after );
+				}
+
+				/// Move to the entry at token, which starts at byte first, with
+				/// indexing stopping at until
+				DAW_ATTRIB_INLINE void resume( index_type token, index_type first,
+				                               index_type until ) {
+					if( DAW_LIKELY( token >= m_window_first and token < size and
+					                m_limit == until ) ) {
+						position = token;
+						return;
+					}
+					reindex( token, first, until );
+				}
 
 				[[nodiscard]] DAW_ATTRIB_INLINE iterator
 				operator[]( index_type token ) const noexcept {
-					return document + entries[token];
+					daw_dbg_ensure( token >= m_window_first and
+					                ( token < size or
+					                  ( finished and token == size ) ) );
+					auto const result =
+					  document +
+					  *reinterpret_cast<index_type const *>(
+					    entries + std::uintptr_t{ token } * sizeof( index_type ) );
+					// peek uses nullptr for the end, so without this it is tested for
+					DAW_ASSUME( result != nullptr );
+					return result;
 				}
 
 				/// A token's first byte and the first byte of the entry after it
@@ -257,6 +313,7 @@ namespace daw::json {
 				}
 
 				[[nodiscard]] DAW_ATTRIB_INLINE iterator peek( ) const noexcept {
+					daw_dbg_ensure( position < size or finished );
 					return position < size ? ( *this )[position] : nullptr;
 				}
 
@@ -470,8 +527,10 @@ namespace daw::json {
 				}
 			}
 
-			template<typename JsonMember, typename ParseState>
-			inline json_result_t<JsonMember> consume_value( reader<ParseState> &r );
+			/// Ensured is whether opening_entries are already in the window
+			template<typename JsonMember, bool Ensured = false, typename ParseState>
+			inline json_result_t<JsonMember>
+			consume_value( reader<ParseState> &r );
 
 			template<typename T>
 			struct raw_value_slot {
@@ -634,8 +693,29 @@ namespace daw::json {
 				}
 			}
 
+			/// Whether reading this value always consumes exactly one entry
+			template<typename JsonMember>
+			DAW_CONSTEVAL bool is_single_entry( ) {
+				constexpr auto type = JsonMember::expected_type;
+				if constexpr( not forward_supported<JsonMember>( ) ) {
+					return false;
+				} else if constexpr( type == JsonParseTypes::Null ) {
+					return is_single_entry<typename JsonMember::member_type>( );
+				} else {
+					return type == JsonParseTypes::Real or
+					       type == JsonParseTypes::Signed or
+					       type == JsonParseTypes::Unsigned or
+					       type == JsonParseTypes::Bool or
+					       type == JsonParseTypes::StringRaw or
+					       type == JsonParseTypes::StringEscaped or
+					       type == JsonParseTypes::StringInsitu or
+					       type == JsonParseTypes::Date or
+					       type == JsonParseTypes::Custom;
+				}
+			}
+
 			template<typename State>
-			inline daw::string_view consume_member_name( reader<State> &r ) {
+			DAW_ATTRIB_INLINE daw::string_view consume_member_name( reader<State> &r ) {
 				auto const first = r.peek( );
 				if( DAW_UNLIKELY( first == nullptr or *first != '"' or
 				                  r.position + 1 >= r.size or
@@ -682,7 +762,7 @@ namespace daw::json {
 			/// numbers and literals.  A string is one entry and its spelling is not
 			/// checked.  Both are loops, so deep input cannot exhaust the stack.
 			/// CheckGrammar is false when the value is checked after, so only its
-			/// depth is counted
+			/// depth is counted.  entry_headroom entries are ensured after it
 			template<bool CheckGrammar = true, typename State>
 			inline void skip_indexed_value( reader<State> &r ) {
 				auto event = r.peek( );
@@ -696,34 +776,60 @@ namespace daw::json {
 					if constexpr( CheckGrammar and State::strict_skip_checks ) {
 						check_skipped_scalar( r, static_cast<index_type>( r.position - 1U ) );
 					}
+					r.ensure_filled( entry_headroom );
 					return;
 				}
 				if constexpr( not( CheckGrammar and State::strict_skip_checks ) ) {
 					auto depth = std::size_t{ 1 };
-					while( depth != 0U ) {
-						event = r.peek( );
-						if( DAW_UNLIKELY( event == nullptr ) ) {
+					do {
+						if( DAW_UNLIKELY( r.position == r.size ) ) {
 							DAW_UNLIKELY_BRANCH
-							error_at( r, event, ErrorReason::UnexpectedEndOfData );
+							r.ensure_filled( entry_headroom );
+							if( r.position == r.size ) {
+								error_at( r, nullptr, ErrorReason::UnexpectedEndOfData );
+							}
 						}
-						r.pop( );
-						if( *event == '{' or *event == '[' ) {
-							++depth;
-						} else if( *event == '}' or *event == ']' ) {
-							--depth;
-						}
-					}
+						// Nothing is filled while in the window, so its state can stay in
+						// registers
+						auto const window = r.window( );
+						auto position = r.position;
+						auto const size = r.size;
+						// 0 for { and [, 2 for } and ].  Nothing gives 1, no entry starts
+						// with a char that would
+						auto const bracket_at = [window]( index_type token ) {
+							return static_cast<unsigned char>(
+							  ( static_cast<unsigned char>( *window[token] ) & 0xDFU ) -
+							  0x5BU );
+						};
+						do {
+							// Finding the next bracket on its own keeps the depth from
+							// being a dependency of every entry
+							auto bracket = bracket_at( position );
+							++position;
+							while( bracket > 2U and position != size ) {
+								bracket = bracket_at( position );
+								++position;
+							}
+							if( bracket <= 2U ) {
+								depth += std::size_t{ 1 } - bracket;
+							}
+						} while( depth != 0U and position != size );
+						r.position = position;
+					} while( depth != 0U );
+					r.ensure_filled( entry_headroom );
 				} else {
 					auto brackets = strict_skip_brackets{ };
 					(void)brackets.push( *event == '{' );
 					// After an opening bracket or a comma, where the close may come
 					auto item_start = true;
 					for( ;; ) {
+						r.ensure_filled( entry_headroom );
 						event = r.peek( );
 						auto const in_class = brackets.in_class( );
 						if( event != nullptr and *event == ( in_class ? '}' : ']' ) ) {
 							r.pop( );
 							if( brackets.pop( ) ) {
+								r.ensure_filled( entry_headroom );
 								return;
 							}
 							item_start = false;
@@ -845,7 +951,43 @@ namespace daw::json {
 				bool reader_at_frontier = true;
 				bool first = true;
 				bool closed = false;
+				// This class had the reader keep its recorded values
+				bool keeping = false;
+				// The bytes that the recorded values and the entries after them start
+				// at, for when they are no longer in the window.  Only set for the
+				// values that were skipped
+				std::array<index_type, N> value_first;
+				std::array<index_type, N> value_after;
+				// As above for the frontier, and where indexing stopped there
+				index_type frontier_first;
+				index_type frontier_limit;
+
+				// Not an aggregate, that would zero the arrays above
+				DAW_ATTRIB_INLINE explicit class_locations(
+				  char const *class_opening ) noexcept
+				  : opening( class_opening ) {}
 			};
+
+			/// Whether the entries of all the members can be ensured at once.  When
+			/// they cannot they are ensured before each member
+			template<typename Members>
+			inline constexpr bool class_is_batched =
+			  4U * Members::size + entry_headroom <= max_ensured_entries;
+
+			/// The entries ensured before member I is looked for, so that the rest
+			/// can be read without checking again while each is the next one in the
+			/// input and a single entry: a comma, name, colon and value
+			template<typename Members, std::size_t I>
+			inline constexpr index_type class_entries =
+			  static_cast<index_type>(
+			    4U * ( class_is_batched<Members> ? Members::size - I : 1U ) ) +
+			  entry_headroom;
+
+			template<typename Members, std::size_t I>
+			DAW_CONSTEVAL bool member_is_single_entry( ) {
+				return is_single_entry<
+				  without_name<typename Members::template member<I>>>( );
+			}
 
 			/// Move to the next member name from the frontier, or close the class.
 			/// Returns false when the class is closed
@@ -899,10 +1041,18 @@ namespace daw::json {
 					if( known ) {
 						locs.value_at[found] = r.position;
 						if( found == I ) {
+							r.ensure_filled( class_entries<Members, I> );
 							return true;
 						}
+						if( not locs.keeping ) {
+							locs.keeping = r.keep( );
+						}
+						locs.value_first[found] = r.offset( r.position );
+						skip_indexed_value( r );
+						locs.value_after[found] = r.offset( r.position );
+					} else {
+						skip_indexed_value( r );
 					}
-					skip_indexed_value( r );
 				}
 				return false;
 			}
@@ -955,6 +1105,14 @@ namespace daw::json {
 				return true;
 			}
 
+			/// Go back to the frontier after reading a recorded value
+			template<typename State, typename Locations>
+			DAW_ATTRIB_INLINE void resume_at_frontier( reader<State> &r,
+			                                           Locations &locs ) {
+				r.resume( locs.frontier, locs.frontier_first, locs.frontier_limit );
+				locs.reader_at_frontier = true;
+			}
+
 			// A missing member is reported at the opening brace of its class
 			template<typename Members, std::size_t I, typename State,
 			         typename Locations, std::size_t... Is>
@@ -968,13 +1126,20 @@ namespace daw::json {
 					if( locs.reader_at_frontier ) {
 						locs.frontier = r.position;
 						locs.reader_at_frontier = false;
+						locs.frontier_first = r.offset( r.position );
+						locs.frontier_limit = r.limit( );
 					}
-					r.position = at;
+					r.seek_value( at, locs.value_first[I], locs.value_after[I] );
 					return consume_value<value>( r );
 				}
 				if( not locs.reader_at_frontier ) {
-					r.position = locs.frontier;
-					locs.reader_at_frontier = true;
+					resume_at_frontier( r, locs );
+					r.ensure_filled( class_entries<Members, I> );
+				} else if constexpr( I != 0 ) {
+					if constexpr( not class_is_batched<Members> or
+					              not member_is_single_entry<Members, I - 1U>( ) ) {
+						r.ensure_filled( class_entries<Members, I> );
+					}
 				}
 				if( DAW_LIKELY( at_expected_member<member>( r, locs ) ) ) {
 					locs.value_at[I] = r.position;
@@ -1001,13 +1166,22 @@ namespace daw::json {
 			inline void finish_class( reader<State> &r, Locations &locs,
 			                          std::index_sequence<Is...> indices ) {
 				if( not locs.reader_at_frontier ) {
-					r.position = locs.frontier;
+					resume_at_frontier( r, locs );
+					r.ensure_filled( entry_headroom );
+				} else if constexpr( not class_is_batched<Members> or
+				                     not member_is_single_entry<
+				                       Members, Members::size - 1U>( ) ) {
+					r.ensure_filled( entry_headroom );
 				}
 				(void)scan_to_member<Members, Members::size, Locations::exact>(
 				  r, locs, indices );
+				if( locs.keeping ) {
+					r.release( );
+				}
 			}
 
-			template<typename Member, typename State, std::size_t... Is>
+			template<typename Member, bool Ensured, typename State,
+			         std::size_t... Is>
 			inline json_result_t<Member>
 			consume_class( reader<State> &r, std::index_sequence<Is...> indices ) {
 				using members = class_members<Member>;
@@ -1028,9 +1202,12 @@ namespace daw::json {
 					error_at( r, opening, ErrorReason::InvalidClassStart );
 				}
 				r.pop( );
+				if constexpr( not Ensured ) {
+					r.ensure_filled( class_entries<members, 0> );
+				}
 				auto locs =
 				  class_locations<members::size,
-				                  all_json_members_must_exist_v<T, State>>{ opening };
+				                  all_json_members_must_exist_v<T, State>>( opening );
 				if constexpr( should_construct_explicitly_v<Constructor, T, State> ) {
 					auto result =
 					  T{ consume_class_member<members, Is>( r, locs, indices )... };
@@ -1047,6 +1224,39 @@ namespace daw::json {
 				}
 			}
 
+			/// As class_is_batched
+			template<typename Members>
+			inline constexpr bool tuple_is_batched =
+			  2U * std::tuple_size_v<Members> + entry_headroom <= max_ensured_entries;
+
+			/// As class_entries, for a value and comma per element
+			template<typename Members, std::size_t I>
+			inline constexpr index_type tuple_entries =
+			  static_cast<index_type>(
+			    2U * ( tuple_is_batched<Members> ? std::tuple_size_v<Members> - I
+			                                     : 1U ) ) +
+			  entry_headroom;
+
+			/// The entries that opening this value ensures, with its first.  0 when
+			/// it does not ensure any
+			template<typename JsonMember>
+			DAW_CONSTEVAL index_type opening_entries( ) {
+				if constexpr( not forward_supported<JsonMember>( ) ) {
+					return 0;
+				} else if constexpr( is_walkable_tuple<JsonMember>( ) ) {
+					return 1U +
+					       tuple_entries<typename tuple_members<JsonMember>::types, 0>;
+				} else if constexpr( is_json_class_mapping_v<JsonMember> ) {
+					if constexpr( is_type_alias_class_v<JsonMember> ) {
+						return 0;
+					} else {
+						return 1U + class_entries<class_members<JsonMember>, 0>;
+					}
+				} else {
+					return 0;
+				}
+			}
+
 			template<typename Element, typename State>
 			struct forward_array_iterator {
 				using iterator_category = std::input_iterator_tag;
@@ -1056,10 +1266,15 @@ namespace daw::json {
 				using pointer = arrow_proxy<value_type>;
 				using difference_type = std::ptrdiff_t;
 				reader<State> *r = nullptr;
+				// A comma and all that the element ensures when it is opened, so
+				// that each element is checked for once
+				static constexpr index_type element_entries =
+				  entry_headroom + opening_entries<Element>( );
 
 				forward_array_iterator( ) = default;
 				explicit forward_array_iterator( reader<State> &input )
 				  : r( &input ) {
+					r->ensure_filled( element_entries );
 					if( auto event = r->peek( ); event != nullptr and *event == ']' ) {
 						r->pop( );
 						r = nullptr;
@@ -1067,10 +1282,11 @@ namespace daw::json {
 				}
 
 				value_type operator*( ) const {
-					return consume_value<Element>( *r );
+					return consume_value<Element, true>( *r );
 				}
 
-				forward_array_iterator &operator++( ) {
+				DAW_ATTRIB_INLINE forward_array_iterator &operator++( ) {
+					r->ensure_filled( element_entries );
 					auto event = r->peek( );
 					if( event != nullptr and *event == ']' ) {
 						r->pop( );
@@ -1130,6 +1346,7 @@ namespace daw::json {
 				forward_kv_iterator( ) = default;
 				explicit forward_kv_iterator( reader<State> &input )
 				  : r( &input ) {
+					r->ensure_filled( entry_headroom );
 					if( auto event = r->peek( ); event != nullptr and *event == '}' ) {
 						r->pop( );
 						r = nullptr;
@@ -1143,6 +1360,9 @@ namespace daw::json {
 						error_at( *r, name, ErrorReason::MissingMemberNameOrEndOfClass );
 					}
 					auto key = consume_value<key_t>( *r );
+					if constexpr( not is_single_entry<key_t>( ) ) {
+						r->ensure_filled( entry_headroom );
+					}
 					auto const colon = r->peek( );
 					if( DAW_UNLIKELY( colon == nullptr or *colon != ':' ) ) {
 						DAW_UNLIKELY_BRANCH
@@ -1154,7 +1374,8 @@ namespace daw::json {
 					  std::move( key ), consume_value<value_t>( *r ) );
 				}
 
-				forward_kv_iterator &operator++( ) {
+				DAW_ATTRIB_INLINE forward_kv_iterator &operator++( ) {
+					r->ensure_filled( entry_headroom );
 					auto event = r->peek( );
 					if( event != nullptr and *event == '}' ) {
 						r->pop( );
@@ -1316,9 +1537,45 @@ namespace daw::json {
 				error_at( r, first, ErrorReason::InvalidStartOfValue );
 			}
 
-			/// A json_raw/json_value is parsed, not skipped, so as
-			/// parse_value_unknown does, the scalar skip checks the value and gives
-			/// its bytes.  The index skip only moves the reader past it
+			/// The scalar parsers end a value at a 0x00, as it can be the end of the
+			/// document.  Before the next entry, at next, it is not
+			template<typename State>
+			DAW_ATTRIB_INLINE void check_value_end( reader<State> const &r,
+			                                       char const *position,
+			                                       char const *next ) {
+				if constexpr( not State::is_unchecked_input ) {
+					if( DAW_UNLIKELY( position < next ) and *position == '\0' and
+					    next != r.end( ) ) {
+						DAW_UNLIKELY_BRANCH
+						error_at( r, position, ErrorReason::InvalidEndOfValue );
+					}
+				}
+			}
+
+			/// For a value whose contents are given away unparsed.  The skip that
+			/// moves past the number or literal at first must end at the next
+			/// entry, at next, or there is something else attached to it.  Other
+			/// values have their own entries after them.  At the end of the
+			/// document it is the caller's to check, as with the scalar parser
+			template<typename State>
+			DAW_ATTRIB_INLINE void check_unparsed_end( reader<State> const &r,
+			                                           typename State::iterator first,
+			                                           typename State::iterator next ) {
+				if constexpr( not State::is_unchecked_input ) {
+					if( *first == '{' or *first == '[' or *first == '"' or
+					    next == r.end( ) ) {
+						return;
+					}
+					auto state = r.state_at( first, next );
+					(void)skip_value<true>( state );
+					state.trim_left( );
+					if( DAW_UNLIKELY( state.first != next ) ) {
+						DAW_UNLIKELY_BRANCH
+						error_at( r, state.first, ErrorReason::InvalidEndOfValue );
+					}
+				}
+			}
+
 			template<typename Member, typename State>
 			inline json_result_t<Member> consume_raw( reader<State> &r ) {
 				using Constructor = json_constructor_t<Member>;
@@ -1330,6 +1587,15 @@ namespace daw::json {
 				auto state = r.state_at( first, r.end( ) );
 				auto value = skip_value<true>( state );
 				skip_indexed_value( r );
+				if constexpr( not State::is_unchecked_input ) {
+					// As check_unparsed_end, with the skip above
+					auto const next = r.peek( );
+					state.trim_left( );
+					if( DAW_UNLIKELY( next != nullptr and state.first != next ) ) {
+						DAW_UNLIKELY_BRANCH
+						error_at( r, state.first, ErrorReason::InvalidEndOfValue );
+					}
+				}
 				return construct_value<json_result_t<Member>, Constructor>(
 				  state, std::data( value ), std::size( value ) );
 			}
@@ -1345,8 +1611,9 @@ namespace daw::json {
 					error_at( r, first, ErrorReason::UnexpectedEndOfData );
 				}
 				skip_indexed_value<false>( r );
-				auto state =
-				  r.state_at( first, r.peek( ) == nullptr ? r.end( ) : r.peek( ) );
+				auto const next = r.peek( ) == nullptr ? r.end( ) : r.peek( );
+				check_unparsed_end( r, first, next );
+				auto state = r.state_at( first, next );
 				return parse_value<Member, false, Member::expected_type>( state );
 			}
 
@@ -1381,7 +1648,8 @@ namespace daw::json {
 				}
 			}
 
-			template<typename Member, typename State, std::size_t... Is>
+			template<typename Member, bool Ensured, typename State,
+			         std::size_t... Is>
 			inline json_result_t<Member>
 			consume_tuple( reader<State> &r, std::index_sequence<Is...> indices ) {
 				using members = typename tuple_members<Member>::types;
@@ -1394,6 +1662,7 @@ namespace daw::json {
 					error_at( r, opening, ErrorReason::InvalidArrayStart );
 				}
 				r.pop( );
+				r.ensure_filled( entry_headroom );
 				auto slots = slots_t{ };
 				auto member = std::size_t{ 0 };
 				if( auto first_event = r.peek( );
@@ -1409,6 +1678,7 @@ namespace daw::json {
 							}
 							skip_indexed_value( r );
 						}
+						r.ensure_filled( entry_headroom );
 						auto event = r.peek( );
 						if( event != nullptr and *event == ']' ) {
 							r.pop( );
@@ -1478,6 +1748,7 @@ namespace daw::json {
 				     n < tuple_position<Members, I>( ) and not c.closed;
 				     ++n ) {
 					skip_indexed_value( r );
+					r.ensure_filled( tuple_entries<Members, I> );
 					end_tuple_element( r, c );
 				}
 				if( c.closed ) {
@@ -1489,6 +1760,10 @@ namespace daw::json {
 					}
 				}
 				auto result = consume_value<value>( r );
+				if constexpr( not tuple_is_batched<Members> or
+				              not is_single_entry<value>( ) ) {
+					r.ensure_filled( tuple_entries<Members, I> );
+				}
 				end_tuple_element( r, c );
 				return result;
 			}
@@ -1508,7 +1783,8 @@ namespace daw::json {
 			/// The members are read in mapping order, which is array order, straight
 			/// into the result's construction.  The elements of a braced list are
 			/// evaluated in order
-			template<typename Member, typename State, std::size_t... Is>
+			template<typename Member, bool Ensured, typename State,
+			         std::size_t... Is>
 			inline json_result_t<Member> consume_tuple( reader<State> &r,
 			                                            std::index_sequence<Is...> ) {
 				using members = typename tuple_members<Member>::types;
@@ -1520,6 +1796,9 @@ namespace daw::json {
 					error_at( r, opening, ErrorReason::InvalidArrayStart );
 				}
 				r.pop( );
+				if constexpr( not Ensured ) {
+					r.ensure_filled( tuple_entries<members, 0> );
+				}
 				auto c = tuple_cursor{ opening };
 				if( auto const first_event = r.peek( );
 				    first_event != nullptr and *first_event == ']' ) {
@@ -1592,8 +1871,70 @@ namespace daw::json {
 				}
 			}
 
+			/// An integer that try_whole_integer can parse: at most 64 bits, not
+			/// range checked, and never in a string
+			template<typename JsonMember>
+			[[nodiscard]] DAW_CONSTEVAL bool is_whole_integer_member( ) {
+				if constexpr( JsonMember::expected_type == JsonParseTypes::Signed or
+				              JsonMember::expected_type == JsonParseTypes::Unsigned ) {
+					using integer_t = json_base_type_t<JsonMember>;
+					return std::is_integral_v<integer_t> and
+					       sizeof( integer_t ) <= sizeof( std::uint64_t ) and
+					       JsonMember::range_check == options::JsonRangeCheck::Never and
+					       JsonMember::literal_as_string ==
+					         options::LiteralAsStringOpt::Never;
+				} else {
+					return false;
+				}
+			}
+
+			/// When [first, last) is all of an integer with at most 16 digits, set
+			/// value to it and return true.  The entry after the integer gives last,
+			/// so its digits do not have to be searched for their end.  Anything
+			/// else returns false, e.g. an invalid number, or whitespace before
+			/// last.  Only bytes of the document are read
+			template<bool IsSigned>
+			[[nodiscard]] DAW_ATTRIB_INLINE bool
+			try_whole_integer( char const *document, char const *first,
+			                   char const *last, std::uint64_t &value ) noexcept {
+				bool const is_negative = IsSigned and *first == '-';
+				first += static_cast<std::ptrdiff_t>( is_negative );
+				// size - 1 wraps when there are no digits
+				auto const size = static_cast<std::size_t>( last - first );
+				if( DAW_UNLIKELY( size - 1U >= 16U or last - document < 16 ) or
+				    ( *first == '0' and size != 1U ) or
+				    not simd_try_parse_last_digits( last, size, value ) ) {
+					return false;
+				}
+				if( is_negative ) {
+					value = std::uint64_t{ 0 } - value;
+				}
+				return true;
+			}
+
+			/// The integers try_whole_integer does not parse, and all the errors.
+			/// Out of line, inline it has the common case save registers for it
 			template<typename JsonMember, typename ParseState>
-			inline json_result_t<JsonMember> consume_value( reader<ParseState> &r ) {
+			[[nodiscard]] DAW_ATTRIB_NOINLINE json_result_t<JsonMember>
+			consume_bounded_integer( reader<ParseState> const &r,
+			                         index_type token ) {
+				constexpr auto type = JsonMember::expected_type;
+				auto const bounds = r.bounds( token );
+				// See the numbers in consume_value
+				if( bounds.last != r.end( ) or r.source_is_zero_terminated ) {
+					auto state = json_details::zstring_policy_t<ParseState>(
+					  bounds.first, bounds.last );
+					auto result = parse_value<JsonMember, false, type>( state );
+					check_value_end( r, state.first, bounds.last );
+					return result;
+				}
+				auto state = ParseState( bounds.first, bounds.last );
+				return parse_value<JsonMember, false, type>( state );
+			}
+
+			template<typename JsonMember, bool Ensured, typename ParseState>
+			inline json_result_t<JsonMember>
+			consume_value( reader<ParseState> &r ) {
 				constexpr auto type = JsonMember::expected_type;
 				if constexpr( not forward_supported<JsonMember>( ) ) {
 					return consume_scalar<JsonMember>( r );
@@ -1607,18 +1948,23 @@ namespace daw::json {
 						auto const token = r.position++;
 						auto bounds = r.bounds( token );
 						auto state = ParseState( bounds.first, bounds.last );
-						return parse_value<JsonMember, false, type>( state );
+						auto result = parse_value<JsonMember, false, type>( state );
+						check_value_end( r, state.first, bounds.last );
+						return result;
 					}
 					using base_member = typename JsonMember::member_type;
 					using constructor = json_constructor_t<JsonMember>;
 					auto value = consume_value<base_member>( r );
+					if constexpr( not is_single_entry<base_member>( ) ) {
+						r.ensure_filled( entry_headroom );
+					}
 					auto state =
 					  r.state_at( first, r.peek( ) == nullptr ? r.end( ) : r.peek( ) );
 					return construct_value<base_member, constructor>(
 					  state, std::move( value ) );
 				} else if constexpr( is_walkable_tuple<JsonMember>( ) ) {
 					using members = typename tuple_members<JsonMember>::types;
-					return consume_tuple<JsonMember>(
+					return consume_tuple<JsonMember, Ensured>(
 					  r, std::make_index_sequence<std::tuple_size_v<members>>{ } );
 				} else if constexpr( type == JsonParseTypes::Class and
 				                     is_type_alias_class_v<JsonMember> ) {
@@ -1626,6 +1972,7 @@ namespace daw::json {
 					// from the aliased member's
 					auto const first = r.peek( );
 					auto value = consume_value<aliased_member_t<JsonMember>>( r );
+					r.ensure_filled( entry_headroom );
 					auto state =
 					  r.state_at( first, r.peek( ) == nullptr ? r.end( ) : r.peek( ) );
 					return construct_value<JsonMember,
@@ -1633,7 +1980,7 @@ namespace daw::json {
 					  state, std::move( value ) );
 				} else if constexpr( is_json_class_mapping_v<JsonMember> ) {
 					using members = class_members<JsonMember>;
-					return consume_class<JsonMember>(
+					return consume_class<JsonMember, Ensured>(
 					  r, std::make_index_sequence<members::size>{ } );
 				} else if constexpr( type == JsonParseTypes::Array ) {
 					return consume_array<JsonMember>( r );
@@ -1652,6 +1999,17 @@ namespace daw::json {
 					}
 					auto const token = r.position++;
 					auto bounds = r.bounds( token );
+					if constexpr( is_whole_integer_member<JsonMember>( ) ) {
+						std::uint64_t value = 0;
+						if( DAW_LIKELY( try_whole_integer<type == JsonParseTypes::Signed>(
+						      r.document, bounds.first, bounds.last, value ) ) ) {
+							auto state = ParseState( bounds.last, bounds.last );
+							return construct_value<json_result_t<JsonMember>,
+							                       json_constructor_t<JsonMember>>(
+							  state, static_cast<json_base_type_t<JsonMember>>( value ) );
+						}
+						return consume_bounded_integer<JsonMember>( r, token );
+					}
 					if constexpr( type == JsonParseTypes::Real or
 					              type == JsonParseTypes::Signed or
 					              type == JsonParseTypes::Unsigned ) {
@@ -1661,8 +2019,38 @@ namespace daw::json {
 						// end at the document sentinel and still needs bounded parsing.
 						if( bounds.last != r.end( ) or r.source_is_zero_terminated ) {
 							using number_state = json_details::zstring_policy_t<ParseState>;
-							auto state = number_state( bounds.first, bounds.last );
-							return parse_value<JsonMember, false, type>( state );
+							if constexpr( type == JsonParseTypes::Real and
+							              JsonMember::literal_as_string ==
+							                options::LiteralAsStringOpt::Never and
+							              std::is_same_v<typename ParseState::CommentPolicy,
+							                             NoCommentSkippingPolicy> ) {
+								// The digit runs may read up to the end of the document,
+								// so that a run shorter than 8 digits is still converted
+								// in one step.  The end of value check is parse_value's,
+								// with the token bound: a number usually ends exactly at
+								// it, otherwise the next byte must end the value
+								auto state = number_state( bounds.first, r.end( ) );
+								daw_json_assert_weak(
+								  parse_policy_details::is_number_start( *state.first ),
+								  ErrorReason::InvalidNumberStart, state );
+								auto result = construct_value<json_result_t<JsonMember>,
+								                              json_constructor_t<JsonMember>>(
+								  state,
+								  parse_real<json_base_type_t<JsonMember>, false>( state ) );
+								if( DAW_UNLIKELY( state.first != bounds.last ) and
+								    not parse_policy_details::at_end_of_item(
+								      *state.first ) ) {
+									DAW_UNLIKELY_BRANCH
+									error_at( r, state.first, ErrorReason::InvalidEndOfValue );
+								}
+								check_value_end( r, state.first, bounds.last );
+								return result;
+							} else {
+								auto state = number_state( bounds.first, bounds.last );
+								auto result = parse_value<JsonMember, false, type>( state );
+								check_value_end( r, state.first, bounds.last );
+								return result;
+							}
 						}
 					}
 					auto state = ParseState( bounds.first, bounds.last );
@@ -1697,7 +2085,14 @@ namespace daw::json {
 							    : static_cast<std::size_t>( slash - state.first );
 						}
 						return parse_value<JsonMember, true, type>( state );
+					} else if constexpr( type == JsonParseTypes::Bool ) {
+						auto result = parse_value<JsonMember, false, type>( state );
+						check_value_end( r, state.first, bounds.last );
+						return result;
 					} else {
+						if constexpr( type == JsonParseTypes::Custom ) {
+							check_unparsed_end( r, bounds.first, bounds.last );
+						}
 						return parse_value<JsonMember, false, type>( state );
 					}
 				}
@@ -1731,8 +2126,7 @@ namespace daw::json {
 
 			template<typename JsonMember, typename ParseState>
 			inline json_result_t<JsonMember> from_json_simd_impl(
-			  document_span_t<ParseState> doc,
-			  daw::not_null<std::pmr::memory_resource *> memory_resource ) {
+			  document_span_t<ParseState> doc ) {
 				// A root json_raw/json_value would only be given the whole document
 				if constexpr( not forward_supported<JsonMember>( ) or
 				              JsonMember::expected_type == JsonParseTypes::Unknown ) {
@@ -1741,13 +2135,12 @@ namespace daw::json {
 					using indexed_state = json_details::apply_policy_option_t<
 					  ParseState,
 					  options::ZeroTerminatedString::no>;
-					auto index = build_index<indexed_state>(
-					  std::string_view( doc.data( ), doc.size( ) ), memory_resource );
 					auto r = reader<indexed_state>(
-					  index, doc.data( ), ParseState::is_zero_terminated_string );
+					  doc.data( ), doc.size( ), ParseState::is_zero_terminated_string );
 					auto result = consume_value<JsonMember>( r );
 					if constexpr( ParseState::must_verify_end_of_data_is_valid ) {
-						if( DAW_UNLIKELY( r.position != index.size( ) ) ) {
+						r.ensure_filled( 1 );
+						if( DAW_UNLIKELY( r.position != r.size ) ) {
 							DAW_UNLIKELY_BRANCH
 							error_at( r, r.peek( ), ErrorReason::InvalidEndOfValue );
 						}

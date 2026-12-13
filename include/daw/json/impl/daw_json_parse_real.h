@@ -17,6 +17,7 @@
 #include "daw/json/impl/daw_json_parse_real_eisellemire.h"
 #include "daw/json/impl/daw_json_parse_real_power10.h"
 #include "daw/json/impl/daw_json_parse_unsigned_int.h"
+#include "daw/json/impl/daw_json_simd_digits.h"
 #include "daw/json/impl/daw_json_skip.h"
 #include "daw/json/impl/daw_json_type_options.h"
 
@@ -33,19 +34,6 @@
 #include <cstring>
 #include <limits>
 #include <type_traits>
-
-// The digit tail of a known bounds number is read with one 8 byte load that
-// can extend past the number.  It never crosses a page so it cannot fault, but
-// sanitizers report the bytes outside the number.  Under a sanitizer only the
-// digits are copied
-#if defined( __SANITIZE_ADDRESS__ ) or defined( __SANITIZE_HWADDRESS__ )
-#define DAW_JSON_NO_OVERREAD 1
-#elif defined( __has_feature )
-#if __has_feature( address_sanitizer ) or \
-  __has_feature( hwaddress_sanitizer ) or __has_feature( memory_sanitizer )
-#define DAW_JSON_NO_OVERREAD 1
-#endif
-#endif
 
 namespace daw::json {
 	inline namespace DAW_JSON_VER {
@@ -129,6 +117,29 @@ namespace daw::json {
 				                 Accumulator &value ) {
 					std::uint32_t eight = 0;
 					auto num_runs = static_cast<std::size_t>( last - first ) / 8U;
+#if defined( DAW_HAS_SIMD )
+					// The block that fails also converts a tail of 2 to 7 digits from
+					// its non digit mask, instead of the digit loop
+					if constexpr( std::is_same_v<Accumulator, std::uint64_t> ) {
+						if( not use_constexpr_exec_mode<ExecTag>( ) ) {
+							while( num_runs-- > 0 ) {
+								auto const n = simd_parse_8_digits_or_tail( &*first, eight );
+								if( n == 8U ) {
+									value = value * 100'000'000U + eight;
+									first += 8;
+									continue;
+								}
+								if( n != 0U ) {
+									// The byte after the n digits is not a digit
+									value = value * daw::cxmath::pow10( n ) + eight;
+									return first + n;
+								}
+								break;
+							}
+							num_runs = 0;
+						}
+					}
+#endif
 					while( num_runs-- > 0 and try_parse_8_digits<ExecTag>( first, eight ) ) {
 						value = value * static_cast<Accumulator>( 100'000'000U ) +
 						        static_cast<Accumulator>( eight );
@@ -188,15 +199,24 @@ namespace daw::json {
 					whole_first =
 					  parse_digit_run<false, ExecTag>( whole_first, whole_kept_last, result.mantissa );
 					result.exponent += whole_count - whole_kept;
-					for( ; whole_first < whole_last; ++whole_first ) {
-						result.discarded_nonzero |= parse_digit( *whole_first ) != 0;
-					}
 					auto const fract_kept_last = fract_first + fract_kept;
 					fract_first =
 					  parse_digit_run<false, ExecTag>( fract_first, fract_kept_last, result.mantissa );
 					result.exponent -= fract_kept;
+
+					// The rounding check only needs to know whether any discarded
+					// digit is nonzero.
+					for( ; whole_first < whole_last; ++whole_first ) {
+						if( *whole_first != '0' ) {
+							result.discarded_nonzero = true;
+							return result;
+						}
+					}
 					for( ; fract_first < fract_last; ++fract_first ) {
-						result.discarded_nonzero |= parse_digit( *fract_first ) != 0;
+						if( *fract_first != '0' ) {
+							result.discarded_nonzero = true;
+							break;
+						}
 					}
 					return result;
 				}
@@ -446,21 +466,11 @@ namespace daw::json {
 					daw_json_assert_weak( skip_end_check or first < last,
 					                      ErrorReason::UnexpectedEndOfData,
 					                      parse_state.copy( first ) );
-					bool negative_exponent = false;
-					switch( *first ) {
-					case '-':
-						negative_exponent = true;
-						[[fallthrough]];
-					case '+':
-						++first;
-						daw_json_assert_weak( ( skip_end_check or first < last ) and
-						                        parse_digit( *first ) < 10U,
-						                      ErrorReason::InvalidNumber );
-						break;
-					default:
-						daw_json_assert_weak( parse_policy_details::is_number( *first ),
-						                      ErrorReason::InvalidNumber );
-					}
+					bool const negative_exponent = *first == '-';
+					first += static_cast<int>( negative_exponent or *first == '+' );
+					daw_json_assert_weak( ( skip_end_check or first < last ) and
+					                        parse_digit( *first ) < 10U,
+					                      ErrorReason::InvalidNumber );
 					while( skip_end_check or first < last ) {
 						auto const digit = parse_digit( *first );
 						if( digit >= 10U ) {
