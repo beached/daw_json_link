@@ -114,10 +114,38 @@ namespace daw::json {
 			  options::FPOutputFormat::Auto;
 		} // namespace json_details
 
+		namespace options {
+			/// @brief How a floating point negative zero is serialized.  It applies
+			/// to the decimal value after any rounding to a precision, so a small
+			/// negative value rounded to zero is written the same way.  Positive
+			/// zero is always 0, or 0.0 in Decimal format
+			enum class NegativeZeroOutput : unsigned {
+				/// -0.0, the sign kept and the value written as a real number.  A
+				/// Decimal format precision gives the fraction digits, e.g. -0.000
+				MinusZeroPointZero,
+				/// 0, the sign dropped
+				Zero,
+				/// -0, the sign kept with the same digits as positive zero
+				MinusZero
+			};
+		} // namespace options
+
+		namespace json_details {
+			template<>
+			inline constexpr unsigned
+			  json_option_bits_width<options::NegativeZeroOutput> = 2;
+
+			template<>
+			inline constexpr auto
+			  default_json_option_value<options::NegativeZeroOutput> =
+			    options::NegativeZeroOutput::MinusZeroPointZero;
+		} // namespace json_details
+
 		// json_number
 		using number_opts_t = json_details::JsonOptionList<
 		  options::LiteralAsStringOpt, options::JsonRangeCheck,
-		  options::JsonNumberErrors, options::FPOutputFormat>;
+		  options::JsonNumberErrors, options::FPOutputFormat,
+		  options::NegativeZeroOutput>;
 
 		inline constexpr auto number_opts = number_opts_t{ };
 		inline constexpr json_options_t number_opts_def =
@@ -131,9 +159,9 @@ namespace daw::json {
 		} // namespace options
 
 		// json_fp
-		using fp_opts_t = json_details::JsonOptionList<options::LiteralAsStringOpt,
-		                                               options::JsonRangeCheck,
-		                                               options::JsonNumberErrors>;
+		using fp_opts_t = json_details::JsonOptionList<
+		  options::LiteralAsStringOpt, options::JsonRangeCheck,
+		  options::JsonNumberErrors, options::NegativeZeroOutput>;
 
 		inline constexpr auto fp_opts = fp_opts_t{ };
 		inline constexpr json_options_t fp_opts_def =

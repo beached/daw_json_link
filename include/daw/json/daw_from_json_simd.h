@@ -14,8 +14,8 @@ namespace daw::json {
 			/// Pick the policy for whether the document is zero terminated and
 			/// parse it.  The document is writable when string mutation is allowed
 			template<typename JsonMember, typename CharT, auto... PolicyFlags>
-			[[nodiscard]] auto from_json_simd_dispatch(
-			  daw::span<CharT> doc, bool is_zero_terminated ) {
+			[[nodiscard]] auto from_json_simd_dispatch( daw::span<CharT> doc,
+			                                            bool is_zero_terminated ) {
 				static_assert( json_details::has_json_deduced_type_v<JsonMember>,
 				               "The type passed to from_json_simd does not have a "
 				               "json_data_contract and one cannot be deduced" );
@@ -24,7 +24,7 @@ namespace daw::json {
 				if( is_zero_terminated ) {
 					using ParseState = BasicParsePolicy<
 					  options::parse_flags_t<PolicyFlags...,
-					                         options::ZeroTerminatedString::yes>::value>;
+						                       options::ZeroTerminatedString::yes>::value>;
 					static_assert( policy_supports_simd_v<ParseState> );
 					return from_json_simd_impl<member, ParseState>( doc );
 				}
@@ -41,8 +41,9 @@ namespace daw::json {
 			/// reflection_json_parser_design.md.  The index is a fixed size buffer
 			/// on the stack, nothing is allocated for it
 			template<typename JsonMember, typename String, auto... PolicyFlags>
-			DAW_ATTRIB_NOINLINE [[nodiscard]] auto from_json_simd(
-			  String &&document, options::parse_flags_t<PolicyFlags...> = { } ) {
+			DAW_ATTRIB_NOINLINE [[nodiscard]] auto
+			from_json_simd( String &&document,
+			                options::parse_flags_t<PolicyFlags...> = { } ) {
 				auto doc = daw::string_view( DAW_FWD( document ) );
 				return json_details::simd_parse::
 				  from_json_simd_dispatch<JsonMember, char const, PolicyFlags...>(
@@ -55,8 +56,9 @@ namespace daw::json {
 			/// borrowed results are used.  Parsing may modify the buffer, including
 			/// on failure
 			template<typename JsonMember, typename String, auto... PolicyFlags>
-			DAW_ATTRIB_NOINLINE [[nodiscard]] auto from_json_simd_insitu(
-			  String &&document, options::parse_flags_t<PolicyFlags...> = { } ) {
+			DAW_ATTRIB_NOINLINE [[nodiscard]] auto
+			from_json_simd_insitu( String &&document,
+			                       options::parse_flags_t<PolicyFlags...> = { } ) {
 				static_assert(
 				  std::is_same_v<decltype( std::data( document ) ), char *>,
 				  "from_json_simd_insitu requires a mutable character "
@@ -73,8 +75,7 @@ namespace daw::json {
 				  JsonMember,
 				  char,
 				  PolicyFlags...,
-				  options::AllowStringMutation::yes>(
-				  doc, is_zero_terminated );
+				  options::AllowStringMutation::yes>( doc, is_zero_terminated );
 			}
 		} // namespace experimental
 

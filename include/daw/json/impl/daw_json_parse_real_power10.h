@@ -10,6 +10,7 @@
 
 #include "daw/json/impl/version.h"
 
+#include "daw/json/impl/daw_fp_fallback.h"
 #include "daw/json/impl/daw_json_exec_modes.h"
 #include "daw/json/impl/daw_json_parse_real_eisellemire.h"
 
@@ -122,7 +123,7 @@ namespace daw::json {
 					if constexpr( std::is_floating_point_v<Result> ) {
 						if( DAW_UNLIKELY( p >
 						                  daw::numeric_limits<Result>::max_exponent ) ) {
-							return std::numeric_limits<Result>::infinity( );
+							return daw::numeric_limits<Result>::infinity( );
 						}
 					}
 					Result exp2 = max_v;
@@ -207,7 +208,7 @@ namespace daw::json {
 			template<typename Result>
 			[[nodiscard]] constexpr Result power10_by_squaring( Result result,
 			                                                    std::int64_t p ) {
-				using limits = std::numeric_limits<Result>;
+				using limits = daw::numeric_limits<Result>;
 				// Apply at most 10^chunk at a time so the power itself cannot overflow
 				// when result * 10^p is still representable
 				DAW_CPP23_STATIC_LOCAL constexpr std::uint32_t chunk =
@@ -490,20 +491,20 @@ namespace daw::json {
 				inline constexpr bool is_std_float128_v = false;
 #endif
 
-				/// Built in floating point types may convert through either binary128
-				/// type.  Class types only convert through std::float128_t, the
-				/// standard type that libraries implement conversions for.  Others can
-				/// report a conversion that does not instantiate, e.g. Boost
-				/// multiprecision with __float128 on clang
+				/// Built in floating point types, __float128 included, may convert
+				/// through either binary128 type.  Class types only convert through
+				/// std::float128_t, the standard type that libraries implement
+				/// conversions for.  Others can report a conversion that does not
+				/// instantiate, e.g. Boost multiprecision with __float128 on clang
 				template<typename Result, typename F>
 				inline constexpr bool converts_from_v =
-				  std::is_floating_point_v<F> and std::is_constructible_v<Result, F> and
-				  ( std::is_floating_point_v<Result> or is_std_float128_v<F> );
+				  is_builtin_float_v<F> and std::is_constructible_v<Result, F> and
+				  ( is_builtin_float_v<Result> or is_std_float128_v<F> );
 
 				template<typename Result, typename F>
 				inline constexpr bool converts_to_v =
-				  std::is_floating_point_v<F> and std::is_constructible_v<F, Result> and
-				  ( std::is_floating_point_v<Result> or is_std_float128_v<F> );
+				  is_builtin_float_v<F> and std::is_constructible_v<F, Result> and
+				  ( is_builtin_float_v<Result> or is_std_float128_v<F> );
 
 				template<typename Result>
 				inline constexpr bool converts_from_float128_v =
@@ -522,13 +523,13 @@ namespace daw::json {
 				/// cpp_bin_float_quad; results there go through binary128 subnormals
 				template<typename Result>
 				inline constexpr bool uses_float128_v =
-				  ( std::numeric_limits<Result>::radix == 2 ) and
-				  ( std::numeric_limits<Result>::digits >
+				  ( daw::numeric_limits<Result>::radix == 2 ) and
+				  ( daw::numeric_limits<Result>::digits >
 				    std::numeric_limits<double>::digits ) and
-				  ( std::numeric_limits<Result>::digits <= float128_digits ) and
-				  ( std::numeric_limits<Result>::max_exponent <=
+				  ( daw::numeric_limits<Result>::digits <= float128_digits ) and
+				  ( daw::numeric_limits<Result>::max_exponent <=
 				    float128_max_exponent ) and
-				  ( std::numeric_limits<Result>::min_exponent >=
+				  ( daw::numeric_limits<Result>::min_exponent >=
 				    float128_min_exponent - 1 ) and
 				  converts_from_float128_v<Result> and converts_to_float128_v<Result>;
 
@@ -567,7 +568,7 @@ namespace daw::json {
 					if( DAW_LIKELY( power10_details::scale_float128( value, p ) ) ) {
 						return power10_details::from_float128<Result>( value );
 					}
-					using limits = std::numeric_limits<Result>;
+					using limits = daw::numeric_limits<Result>;
 					if constexpr( limits::has_infinity ) {
 						return limits::infinity( );
 					} else {

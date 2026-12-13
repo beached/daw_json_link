@@ -33,6 +33,7 @@
 #include <daw/daw_utility.h>
 #include <daw/daw_visit.h>
 #include <daw/third_party/dragonbox/dragonbox.h>
+#include <daw/third_party/ryu/ryu_generic_128.h>
 #include <daw/traits/daw_traits_is_explicitly_convertible.h>
 
 #include <array>
@@ -67,8 +68,10 @@ namespace daw::json {
 	inline namespace DAW_JSON_VER {
 		namespace json_details {
 			template<options::FPOutputFormat fp_output_format,
-			         unsigned Precision = daw::max_value<unsigned>, typename Real,
-			         typename WriteableType>
+			         unsigned Precision = daw::max_value<unsigned>,
+			         options::NegativeZeroOutput negative_zero =
+			           options::NegativeZeroOutput::MinusZeroPointZero,
+			         typename Real, typename WriteableType>
 			constexpr WriteableType to_chars( Real const &value,
 			                                  WriteableType out_it );
 		} // namespace json_details
@@ -921,6 +924,56 @@ namespace daw::json {
 
 			DAW_JSON_MAKE_REQ_TRAIT( has_fp_precision_v, T::precision );
 
+			/// The member's NegativeZeroOutput, or the default for mappings that do
+			/// not have one
+			template<typename JsonMember, typename = void>
+			inline constexpr options::NegativeZeroOutput negative_zero_output_v =
+			  options::NegativeZeroOutput::MinusZeroPointZero;
+
+			template<typename JsonMember>
+			inline constexpr options::NegativeZeroOutput negative_zero_output_v<
+			  JsonMember, std::void_t<decltype( JsonMember::negative_zero_output )>> =
+			  JsonMember::negative_zero_output;
+
+			/// std::float16_t and std::bfloat16_t, which Dragonbox converts.  They
+			/// do not need daw::uint128_t
+			template<typename Real>
+			inline constexpr bool is_16bit_fp_v =
+#if defined( __STDCPP_FLOAT16_T__ )
+			  std::is_same_v<Real, std::float16_t> or
+#endif
+#if defined( __STDCPP_BFLOAT16_T__ )
+			  std::is_same_v<Real, std::bfloat16_t> or
+#endif
+			  false;
+
+			/// A floating point type other than the standard ones that to_chars
+			/// converts: the 16 bit types, and the wide ones Ryu generic 128
+			/// converts where daw::uint128_t exists
+			template<typename Real>
+			inline constexpr bool is_extended_fp_v =
+			  is_16bit_fp_v<Real> or daw::ryu_generic_128::is_supported_v<Real>;
+
+			/// NaN and infinity tests.  The 16 bit types test their bits: without
+			/// hardware support their comparisons are library calls
+			template<typename Real>
+			DAW_ATTRIB_INLINE constexpr bool fp_is_nan( Real const &value ) {
+				if constexpr( is_16bit_fp_v<Real> ) {
+					return daw::jkj::dragonbox::ieee754_bits( value ).is_nan( );
+				} else {
+					return daw::cxmath::is_nan( value );
+				}
+			}
+
+			template<typename Real>
+			DAW_ATTRIB_INLINE constexpr bool fp_is_inf( Real const &value ) {
+				if constexpr( is_16bit_fp_v<Real> ) {
+					return daw::jkj::dragonbox::ieee754_bits( value ).is_infinity( );
+				} else {
+					return daw::cxmath::is_inf( value );
+				}
+			}
+
 			template<typename JsonMember, typename WriteableType, typename parse_to_t>
 			[[nodiscard]] static constexpr WriteableType
 			to_json_string_real( WriteableType it, parse_to_t const &value ) {
@@ -929,8 +982,9 @@ namespace daw::json {
 				  std::is_convertible_v<parse_to_t, json_result_t<JsonMember>>,
 				  "value must be convertible to specified type in class contract" );
 
-				if constexpr( std::is_floating_point_v<json_result_t<JsonMember>> ) {
-					if( daw::cxmath::is_nan( value ) ) {
+				if constexpr( std::is_floating_point_v<json_result_t<JsonMember>> or
+				              is_extended_fp_v<json_result_t<JsonMember>> ) {
+					if( fp_is_nan( value ) ) {
 						if constexpr( JsonMember::literal_as_string ==
 						                options::LiteralAsStringOpt::Never or
 						              JsonMember::allow_number_errors ==
@@ -942,7 +996,7 @@ namespace daw::json {
 							it.write( "\"NaN\"" );
 							return it;
 						}
-					} else if( daw::cxmath::is_inf( value ) ) {
+					} else if( fp_is_inf( value ) ) {
 						if constexpr( JsonMember::literal_as_string ==
 						                options::LiteralAsStringOpt::Never or
 						              JsonMember::allow_number_errors ==
@@ -965,13 +1019,15 @@ namespace daw::json {
 				              options::LiteralAsStringOpt::Always ) {
 					it.put( '"' );
 				}
-				if constexpr( daw::is_floating_point_v<parse_to_t> ) {
-					static_assert( sizeof( parse_to_t ) <= sizeof( double ) );
+				if constexpr( daw::is_floating_point_v<parse_to_t> or
+				              is_extended_fp_v<parse_to_t> ) {
+					constexpr auto negative_zero = negative_zero_output_v<JsonMember>;
 					if constexpr( has_fp_precision_v<JsonMember> ) {
-						it = to_chars<JsonMember::fp_output_format, JsonMember::precision>(
-						  value, it );
+						it = to_chars<JsonMember::fp_output_format, JsonMember::precision,
+						              negative_zero>( value, it );
 					} else {
-						it = to_chars<JsonMember::fp_output_format>( value, it );
+						it = to_chars<JsonMember::fp_output_format,
+						              daw::max_value<unsigned>, negative_zero>( value, it );
 					}
 				} else {
 					using std::to_string;
@@ -1164,7 +1220,9 @@ namespace daw::json {
 			}
 
 			/// Write the exponent of scientific notation, 'e', a '-' when negative
-			/// and the digits without leading zeroes, as dragonbox does
+			/// and the digits without leading zeroes, as dragonbox does.
+			/// FourDigits is for x87 and binary128, whose exponents reach 4966
+			template<bool FourDigits = false>
 			DAW_ATTRIB_INLINE constexpr char *write_exponent_text( char *p,
 			                                                       std::int32_t e ) {
 				*p++ = 'e';
@@ -1173,6 +1231,17 @@ namespace daw::json {
 					e = -e;
 				}
 				auto const ue = static_cast<std::uint32_t>( e );
+				if constexpr( FourDigits ) {
+					if( ue >= 1000U ) {
+						auto const hi = ue / 100U;
+						auto const lo = ue % 100U;
+						p[0] = digits100[hi][1];
+						p[1] = digits100[hi][0];
+						p[2] = digits100[lo][1];
+						p[3] = digits100[lo][0];
+						return p + 4;
+					}
+				}
 				if( ue >= 100U ) {
 					*p++ = static_cast<char>( '0' + static_cast<char>( ue / 100U ) );
 					auto const pair = ue % 100U;
@@ -2386,6 +2455,25 @@ namespace daw::json {
 			template<typename UInt>
 			DAW_ATTRIB_INLINE constexpr void
 			write_significand_digits( char *last, UInt value ) {
+				if constexpr( sizeof( UInt ) > sizeof( std::uint64_t ) ) {
+					// Up to 36 digits for binary128.  Take 16 digits at a time with
+					// one 128 bit division, then finish in 64 bits
+					auto const ten16 = static_cast<UInt>( 10'000'000'000'000'000ULL );
+					auto const max64 =
+					  static_cast<UInt>( daw::numeric_limits<std::uint64_t>::max( ) );
+					while( value > max64 ) {
+						auto const q = value / ten16;
+						auto const low16 = static_cast<std::uint64_t>( value - q * ten16 );
+						auto const hi8 = low16 / 100'000'000U;
+						last -= 16;
+						write_8_digits( last, static_cast<std::uint32_t>( hi8 ) );
+						write_8_digits(
+						  last + 8, static_cast<std::uint32_t>( low16 - hi8 * 100'000'000U ) );
+						value = q;
+					}
+					write_significand_digits( last, static_cast<std::uint64_t>( value ) );
+					return;
+				}
 				// A float significand can have 9 digits, so 32 bit values can
 				// need a second block too
 				while( value >= 100'000'000U ) {
@@ -2528,6 +2616,29 @@ namespace daw::json {
 			}
 #endif
 
+			/// Build the text of `significand * 10^sci_exponent` in scientific
+			/// notation, as dragonbox does: d[.ddd]e[-]x, for to_chars_ryu's
+			/// requested precision path.  It starts at first and
+			/// the end is returned.  The digits are written ending at
+			/// first + 1 + digit_values, then the first one moves left of the
+			/// point.  The blocks of 8 put up to 7 leading zeroes before them, so
+			/// first needs 8 bytes of room before it, and 9 to put a '-' at
+			/// first[-1]; first + digit_values + 8 bytes after it holds the rest
+			template<typename UInt>
+			DAW_ATTRIB_INLINE constexpr char *
+			write_scientific_text( char *first, UInt significand,
+			                       std::int32_t sci_exponent, unsigned digit_values ) {
+				write_significand_digits( first + 1 + digit_values, significand );
+				first[0] = first[1];
+				char *last = first + 1;
+				if( digit_values > 1U ) {
+					first[1] = '.';
+					last = first + 1 + digit_values;
+				}
+				return write_exponent_text<( sizeof( UInt ) > sizeof( std::uint64_t ) )>(
+				  last, sci_exponent );
+			}
+
 			/// Write `significand * 10^exponent` in scientific notation without a
 			/// requested precision, as dragonbox does: d[.ddd]e[-]x, with a
 			/// leading '-' when negative is true
@@ -2569,7 +2680,8 @@ namespace daw::json {
 					first[1] = '.';
 					last = first + 1 + digit_values;
 				}
-				last = write_exponent_text( last, sci_exponent );
+				last = write_exponent_text<( sizeof( UInt ) > sizeof( std::uint64_t ) )>(
+				  last, sci_exponent );
 				first[-1] = '-';
 				out_it.copy_buffer( negative ? first - 1 : first, last );
 				return out_it;
@@ -2633,10 +2745,13 @@ namespace daw::json {
 #endif
 				// The digits end at digits_last, with room for leading zeroes
 				// before them and for the fixed size copies after
-				constexpr std::size_t digit_copy = 24;
+				// A binary128 significand has up to 36 digits
+				constexpr bool wide = sizeof( UInt ) > sizeof( std::uint64_t );
+				constexpr std::size_t digit_copy = wide ? 40 : 24;
 				constexpr std::size_t zero_copy = 8;
-				char digits[64]{ };
-				char *const digits_last = digits + 32;
+				constexpr std::size_t digits_room = wide ? 48 : 32;
+				char digits[digits_room + digit_copy + 8]{ };
+				char *const digits_last = digits + digits_room;
 				write_significand_digits( digits_last, significand );
 				char const *const digits_first = digits_last - digit_values;
 
@@ -2781,20 +2896,162 @@ namespace daw::json {
 			/// NaN and infinity are rejected or serialized by the caller before
 			/// this function is invoked.
 
+			/// Number of decimal digits in a significand, 1 for 0
+			template<typename UInt>
+			DAW_ATTRIB_INLINE constexpr unsigned significand_length( UInt v ) {
+#if defined( DAW_HAS_INT128 )
+				if constexpr( sizeof( UInt ) > sizeof( std::uint64_t ) ) {
+					return daw::ryu_generic_128::decimal_length( v );
+				} else
+#endif
+				{
+					return daw::jkj::dragonbox::to_chars_detail::decimal_length( v );
+				}
+			}
+
+			/// 10^n as UInt; n must fit
+			template<typename UInt>
+			constexpr UInt pow10_as( unsigned n ) {
+				if constexpr( sizeof( UInt ) > sizeof( std::uint64_t ) ) {
+					auto result = static_cast<UInt>( 1U );
+					auto const ten = static_cast<UInt>( 10U );
+					for( ; n > 0; --n ) {
+						result *= ten;
+					}
+					return result;
+				} else {
+					return static_cast<UInt>( daw::cxmath::pow10( n ) );
+				}
+			}
+
+			/// Real is a binary32 or binary64 type other than float and double,
+			/// e.g. std::float32_t, or long double where it is double.  to_chars
+			/// converts these as float or double
+			template<typename Real>
+			inline constexpr bool is_dragonbox_alias_v =
+			  not std::is_same_v<Real, float> and not std::is_same_v<Real, double> and
+			  ( daw::ryu_generic_128::format_v<Real> ==
+			      daw::ryu_generic_128::real_format::binary32 or
+			    daw::ryu_generic_128::format_v<Real> ==
+			      daw::ryu_generic_128::real_format::binary64 );
+
+			/// Real is binary16, bfloat16, x87 extended or binary128, which
+			/// to_chars converts with Ryu generic 128
+			template<typename Real>
+			inline constexpr bool is_ryu_format_v =
+			  daw::ryu_generic_128::format_v<Real> !=
+			    daw::ryu_generic_128::real_format::unsupported and
+			  not std::is_same_v<Real, float> and not std::is_same_v<Real, double> and
+			  not is_dragonbox_alias_v<Real>;
+
+			/// The float or double that to_chars converts Real as
+			template<typename Real>
+			using dragonbox_alias_t = daw::conditional_t<
+			  daw::ryu_generic_128::format_v<Real> ==
+			    daw::ryu_generic_128::real_format::binary32,
+			  float, double>;
+
+			/// The unsigned integer holding a significand of a 16 bit or Ryu
+			/// converted Real's shortest decimal
+			template<typename Real>
+			struct fp_carrier {
+				static constexpr unsigned max_digits =
+				  daw::ryu_generic_128::max_digits10_v<Real>;
+#if defined( DAW_HAS_INT128 )
+				using wide_type = daw::uint128_t;
+#else
+				using wide_type = void;
+#endif
+				using type = daw::conditional_t<
+				  ( max_digits <= 9U ), std::uint32_t,
+				  daw::conditional_t<( max_digits <= 19U ), std::uint64_t,
+				                     wide_type>>;
+			};
+
+			/// Write a zero decimal value.  Positive zero is 0, or in Decimal format
+			/// 0.0 or 0 with decimal_places zeroes.  A negative one is written as
+			/// negative_zero says.  negative comes from the bits, so it is also set
+			/// for negative values that rounded to zero at a precision
 			template<options::FPOutputFormat fp_output_format, unsigned Precision,
-			         typename Real, typename WriteableType>
-			constexpr WriteableType to_chars( Real const &value,
-			                                  WriteableType out_it ) {
-				daw::jkj::dragonbox::unsigned_fp_t<Real> dec =
-				  daw::jkj::dragonbox::to_decimal(
-				    value, daw::jkj::dragonbox::policy::sign::ignore );
-				auto const original_digits =
-				  daw::jkj::dragonbox::to_chars_detail::decimal_length(
-				    dec.significand );
-				static_assert(
-				  daw::max_digits10<Real> < daw::digits10<std::uintmax_t>,
-				  "The integer pow10 table must cover every Dragonbox significand "
-				  "digit" );
+			         options::NegativeZeroOutput negative_zero,
+			         typename WriteableType>
+			constexpr WriteableType write_zero( WriteableType out_it,
+			                                    unsigned decimal_places,
+			                                    bool negative ) {
+				if constexpr( negative_zero == options::NegativeZeroOutput::Zero ) {
+					negative = false;
+				}
+				if( negative ) {
+					out_it.put( '-' );
+				}
+				out_it.put( '0' );
+				if constexpr( fp_output_format == options::FPOutputFormat::Decimal ) {
+					if constexpr( Precision != daw::max_value<unsigned> ) {
+						// The precision decides the fraction, for either sign
+						if( decimal_places != 0 ) {
+							out_it.put( '.' );
+							for( unsigned n = 0; n < decimal_places; ++n ) {
+								out_it.put( '0' );
+							}
+						}
+					} else {
+						out_it.write( ".0" );
+					}
+				} else if constexpr( negative_zero ==
+				                     options::NegativeZeroOutput::MinusZeroPointZero ) {
+					if( negative ) {
+						out_it.write( ".0" );
+					}
+				}
+				return out_it;
+			}
+
+			/// Convert a finite std::float16_t, std::bfloat16_t, x87 long double or
+			/// binary128 value: the 16 bit types with Dragonbox, the others with
+			/// Ryu generic 128.  The same steps as to_chars for float and double,
+			/// with a significand of up to 36 digits
+			template<options::FPOutputFormat fp_output_format, unsigned Precision,
+			         options::NegativeZeroOutput negative_zero, typename Real,
+			         typename WriteableType>
+			constexpr WriteableType to_chars_ryu( Real const &value,
+			                                      WriteableType out_it ) {
+				using carrier_t = typename fp_carrier<Real>::type;
+				constexpr unsigned max_digits = fp_carrier<Real>::max_digits;
+				static_assert( max_digits <
+				                 ( sizeof( carrier_t ) > sizeof( std::uint64_t )
+				                     ? 38U
+				                     : unsigned{ daw::digits10<std::uintmax_t> } ),
+				               "The significand carrier must hold every significand "
+				               "digit" );
+				struct decimal_t {
+					carrier_t significand;
+					std::int32_t exponent;
+				};
+				// The sign comes from the bits, so negative zero is seen as
+				// negative
+				bool negative = false;
+				decimal_t dec = [&] {
+					if constexpr( is_16bit_fp_v<Real> ) {
+						// float16_t and bfloat16_t: Dragonbox runs them through
+						// binary32's arithmetic, about 6 times faster than Ryu.  The
+						// sign comes from the bits, as for float
+						auto const fd = daw::jkj::dragonbox::to_decimal( value );
+						negative = daw::jkj::dragonbox::ieee754_bits( value ).is_negative( );
+						return decimal_t{ static_cast<carrier_t>( fd.significand ),
+						                  fd.exponent };
+					} else {
+#if defined( DAW_HAS_INT128 )
+						auto const fd = daw::ryu_generic_128::to_decimal( value );
+						negative = fd.negative;
+						return decimal_t{ static_cast<carrier_t>( fd.significand ),
+						                  fd.exponent };
+#else
+						// to_chars only calls this for the 16 bit types here
+						return decimal_t{ };
+#endif
+					}
+				}( );
+				auto const original_digits = significand_length( dec.significand );
 				unsigned decimal_places = 0;
 				unsigned scientific_places = 0;
 				// Round a decimal significand to a requested number of significant
@@ -2808,9 +3065,7 @@ namespace daw::json {
 						return;
 					}
 					auto const remove = original_digits - digits;
-					using carrier_t = decltype( dec.significand );
-					auto const divisor =
-					  static_cast<carrier_t>( daw::cxmath::pow10( remove ) );
+					auto const divisor = pow10_as<carrier_t>( remove );
 					auto quotient = dec.significand / divisor;
 					auto const remainder = dec.significand % divisor;
 					auto const halfway = divisor / 2;
@@ -2820,8 +3075,7 @@ namespace daw::json {
 					}
 					dec.significand = quotient;
 					dec.exponent += static_cast<int>( remove );
-					if( daw::jkj::dragonbox::to_chars_detail::decimal_length(
-					      dec.significand ) > digits ) {
+					if( significand_length( dec.significand ) > digits ) {
 						// Rounding 9.99 to two digits, for example, produces 10.
 						dec.significand /= 10;
 						++dec.exponent;
@@ -2837,7 +3091,6 @@ namespace daw::json {
 						// fixed width/padded to Precisioin in Decimal notation
 						decimal_places = Precision;
 						if( dec.exponent < -static_cast<int>( Precision ) ) {
-							using carrier_t = decltype( dec.significand );
 							auto const remove = static_cast<unsigned>(
 							  -static_cast<long long>( dec.exponent ) - Precision );
 							if( remove > original_digits ) {
@@ -2847,8 +3100,7 @@ namespace daw::json {
 								// constructing a power of ten that cannot fit in carrier_t.
 								dec.significand = 0;
 							} else {
-								auto const divisor =
-								  static_cast<carrier_t>( daw::cxmath::pow10( remove ) );
+								auto const divisor = pow10_as<carrier_t>( remove );
 								auto quotient = dec.significand / divisor;
 								auto const remainder = dec.significand % divisor;
 								auto const halfway = divisor / 2;
@@ -2870,10 +3122,8 @@ namespace daw::json {
 						// the digits decimal_length accepts, max_digits10.  The output
 						// pads the rest with zeroes
 						unsigned const wanted = Precision + 1;
-						unsigned current =
-						  daw::jkj::dragonbox::to_chars_detail::decimal_length(
-						    dec.significand );
-						while( current < wanted and current < daw::max_digits10<Real> ) {
+						unsigned current = significand_length( dec.significand );
+						while( current < wanted and current < max_digits ) {
 							dec.significand *= 10;
 							--dec.exponent;
 							++current;
@@ -2884,37 +3134,11 @@ namespace daw::json {
 						round_significand( Precision );
 					}
 				}
-				auto const digit_values =
-				  daw::jkj::dragonbox::to_chars_detail::decimal_length(
-				    dec.significand );
-
-				auto const br = [&] {
-					if constexpr( std::is_same_v<Real, float> ) {
-						return daw::jkj::dragonbox::ieee754_bits( value );
-					} else {
-						return daw::jkj::dragonbox::ieee754_bits(
-						  static_cast<double>( value ) );
-					}
-				}( );
+				auto const digit_values = significand_length( dec.significand );
 				if( dec.significand == 0 ) {
-					if( fp_output_format == options::FPOutputFormat::Decimal ) {
-						out_it.put( '0' );
-						if constexpr( Precision != daw::max_value<unsigned> ) {
-							if( decimal_places != 0 ) {
-								out_it.put( '.' );
-								for( unsigned n = 0; n < decimal_places; ++n ) {
-									out_it.put( '0' );
-								}
-							}
-						} else {
-							out_it.write( ".0" );
-						}
-					} else {
-						out_it.put( '0' );
-					}
-					return out_it;
+					return write_zero<fp_output_format, Precision, negative_zero>(
+					  out_it, decimal_places, negative );
 				}
-				bool const negative = br.is_negative( );
 				if constexpr( fp_output_format ==
 				              options::FPOutputFormat::Scientific ) {
 					if constexpr( Precision == daw::max_value<unsigned> ) {
@@ -2924,10 +3148,12 @@ namespace daw::json {
 						if( negative ) {
 							out_it.put( '-' );
 						}
-						char buff[50]{ };
-						char *ptr = buff;
-						ptr = daw::jkj::dragonbox::to_chars_detail::to_chars(
-						  dec, ptr, digit_values );
+						char text[64]{ };
+						char *const buff = text + 9;
+						char *const ptr = write_scientific_text(
+						  buff, dec.significand,
+						  dec.exponent + static_cast<std::int32_t>( digit_values ) - 1,
+						  digit_values );
 						if( scientific_places == 0 ) {
 							out_it.copy_buffer( buff, ptr );
 						} else {
@@ -2972,6 +3198,203 @@ namespace daw::json {
 					  out_it, dec.significand, dec.exponent, digit_values,
 					  decimal_places, negative );
 				}
+			}
+
+			template<options::FPOutputFormat fp_output_format, unsigned Precision,
+			         options::NegativeZeroOutput negative_zero, typename Real,
+			         typename WriteableType>
+			constexpr WriteableType to_chars( Real const &value,
+			                                  WriteableType out_it ) {
+				if constexpr( is_dragonbox_alias_v<Real> ) {
+					return to_chars<fp_output_format, Precision, negative_zero>(
+					  static_cast<dragonbox_alias_t<Real>>( value ), out_it );
+				} else if constexpr( is_ryu_format_v<Real> ) {
+#if not defined( DAW_HAS_INT128 )
+					if constexpr( not is_16bit_fp_v<Real> ) {
+						static_assert( daw::deduced_false_v<Real>,
+						               "Serializing this floating point type needs "
+						               "daw::uint128_t" );
+						return out_it;
+					} else
+#endif
+					{
+						return to_chars_ryu<fp_output_format, Precision, negative_zero>(
+						  value, out_it );
+					}
+				} else {
+					daw::jkj::dragonbox::unsigned_fp_t<Real> dec =
+					  daw::jkj::dragonbox::to_decimal( value );
+					auto const original_digits =
+					  daw::jkj::dragonbox::to_chars_detail::decimal_length(
+					    dec.significand );
+					static_assert(
+					  daw::max_digits10<Real> < daw::digits10<std::uintmax_t>,
+					  "The integer pow10 table must cover every Dragonbox significand "
+					  "digit" );
+					unsigned decimal_places = 0;
+					unsigned scientific_places = 0;
+					// Round a decimal significand to a requested number of significant
+					// digits.  Dragonbox gives us the exact shortest decimal, so doing
+					// this here avoids a second (and potentially lossy) conversion.
+					auto round_significand = [&]( unsigned digits ) constexpr {
+						if( digits == 0 ) {
+							digits = 1;
+						}
+						if( original_digits <= digits ) {
+							return;
+						}
+						auto const remove = original_digits - digits;
+						using carrier_t = decltype( dec.significand );
+						auto const divisor =
+						  static_cast<carrier_t>( daw::cxmath::pow10( remove ) );
+						auto quotient = dec.significand / divisor;
+						auto const remainder = dec.significand % divisor;
+						auto const halfway = divisor / 2;
+						if( remainder > halfway or
+						    ( remainder == halfway and ( quotient & 1U ) != 0U ) ) {
+							++quotient;
+						}
+						dec.significand = quotient;
+						dec.exponent += static_cast<int>( remove );
+						if( daw::jkj::dragonbox::to_chars_detail::decimal_length(
+						      dec.significand ) > digits ) {
+							// Rounding 9.99 to two digits, for example, produces 10.
+							dec.significand /= 10;
+							++dec.exponent;
+						}
+					};
+					if constexpr( Precision != daw::max_value<unsigned> ) {
+						if constexpr( fp_output_format == options::FPOutputFormat::Auto ) {
+							// trim sig digits to at most precision and adjust exponent as
+							// needed auto chosen decimal/scientific
+							round_significand( Precision );
+						} else if constexpr( fp_output_format ==
+						                     options::FPOutputFormat::Decimal ) {
+							// fixed width/padded to Precisioin in Decimal notation
+							decimal_places = Precision;
+							if( dec.exponent < -static_cast<int>( Precision ) ) {
+								using carrier_t = decltype( dec.significand );
+								auto const remove = static_cast<unsigned>(
+								  -static_cast<long long>( dec.exponent ) - Precision );
+								if( remove > original_digits ) {
+									// The discarded power of ten is larger than the entire
+									// significand, so the value is strictly below half of the
+									// least retained decimal place.  It rounds to zero without
+									// constructing a power of ten that cannot fit in carrier_t.
+									dec.significand = 0;
+								} else {
+									auto const divisor =
+									  static_cast<carrier_t>( daw::cxmath::pow10( remove ) );
+									auto quotient = dec.significand / divisor;
+									auto const remainder = dec.significand % divisor;
+									auto const halfway = divisor / 2;
+									if( remainder > halfway or
+									    ( remainder == halfway and ( quotient & 1U ) != 0U ) ) {
+										++quotient;
+									}
+									dec.significand = quotient;
+								}
+								dec.exponent = -static_cast<int>( Precision );
+							}
+						} else if constexpr( fp_output_format ==
+						                     options::FPOutputFormat::Scientific ) {
+							// fixed width/padded to Precisioin in Scientific
+							scientific_places = Precision;
+							round_significand( Precision + 1 );
+							// Scientific output requires exactly Precision digits after
+							// the point.  Add insignificant zeroes to the significand, up to
+							// the digits decimal_length accepts, max_digits10.  The output
+							// pads the rest with zeroes
+							unsigned const wanted = Precision + 1;
+							unsigned current =
+							  daw::jkj::dragonbox::to_chars_detail::decimal_length(
+							    dec.significand );
+							while( current < wanted and current < daw::max_digits10<Real> ) {
+								dec.significand *= 10;
+								--dec.exponent;
+								++current;
+							}
+						} else if constexpr( fp_output_format ==
+						                     options::FPOutputFormat::Minimum ) {
+							// trim to at most Precision significant digits.  Use smallest rep
+							round_significand( Precision );
+						}
+					}
+					auto const digit_values =
+					  daw::jkj::dragonbox::to_chars_detail::decimal_length(
+					    dec.significand );
+
+					auto const br = [&] {
+						if constexpr( std::is_same_v<Real, float> ) {
+							return daw::jkj::dragonbox::ieee754_bits( value );
+						} else {
+							return daw::jkj::dragonbox::ieee754_bits(
+							  static_cast<double>( value ) );
+						}
+					}( );
+					if( dec.significand == 0 ) {
+						return write_zero<fp_output_format, Precision, negative_zero>(
+						  out_it, decimal_places, br.is_negative( ) );
+					}
+					bool const negative = br.is_negative( );
+					if constexpr( fp_output_format ==
+					              options::FPOutputFormat::Scientific ) {
+						if constexpr( Precision == daw::max_value<unsigned> ) {
+							return write_scientific( out_it, dec.significand, dec.exponent,
+							                         digit_values, negative );
+						} else {
+							if( negative ) {
+								out_it.put( '-' );
+							}
+							char buff[50]{ };
+							char *ptr = buff;
+							ptr = daw::jkj::dragonbox::to_chars_detail::to_chars(
+							  dec, ptr, digit_values );
+							if( scientific_places == 0 ) {
+								out_it.copy_buffer( buff, ptr );
+							} else {
+								char const *epos = buff;
+								while( epos != ptr and *epos != 'e' ) {
+									++epos;
+								}
+								char const *dot = buff;
+								while( dot != epos and *dot != '.' ) {
+									++dot;
+								}
+								if( dot == epos ) {
+									out_it.copy_buffer( buff, epos );
+									out_it.put( '.' );
+								} else {
+									out_it.copy_buffer( buff, dot + 1 );
+									out_it.copy_buffer( dot + 1, epos );
+								}
+								unsigned count =
+								  dot == epos ? 0U : static_cast<unsigned>( epos - dot - 1 );
+								while( count < scientific_places ) {
+									out_it.put( '0' );
+									++count;
+								}
+								out_it.copy_buffer( epos, ptr );
+							}
+							return out_it;
+						}
+					} else if constexpr( fp_output_format ==
+					                     options::FPOutputFormat::Auto ) {
+						auto const whole_dig =
+						  static_cast<std::int32_t>( digit_values ) + dec.exponent;
+						if( ( whole_dig < -4 ) | ( whole_dig > 6 ) ) {
+							return write_scientific_noinline( out_it, dec.significand, dec.exponent,
+							                         digit_values, negative );
+						}
+						return write_fixed_notation_noinline<fp_output_format, Precision>(
+						  out_it, dec.significand, dec.exponent, digit_values,
+						  decimal_places, negative );
+					} else {
+						return write_fixed_notation<fp_output_format, Precision>(
+						  out_it, dec.significand, dec.exponent, digit_values,
+						  decimal_places, negative );
+					}
+							}
 			}
 		} // namespace json_details
 	} // namespace DAW_JSON_VER

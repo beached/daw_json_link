@@ -457,6 +457,10 @@ namespace daw::json {
 				  json_details::get_bits_for<options::FPOutputFormat>( number_opts,
 				                                                       Options );
 
+				static constexpr options::NegativeZeroOutput negative_zero_output =
+				  json_details::get_bits_for<options::NegativeZeroOutput>( number_opts,
+				                                                           Options );
+
 				static constexpr options::JsonNumberErrors allow_number_errors =
 				  json_details::get_bits_for<options::JsonNumberErrors>( number_opts,
 				                                                         Options );
@@ -591,6 +595,10 @@ namespace daw::json {
 
 				static constexpr options::FPOutputFormat fp_output_format = Format;
 				static constexpr unsigned precision = Precision;
+
+				static constexpr options::NegativeZeroOutput negative_zero_output =
+				  json_details::get_bits_for<options::NegativeZeroOutput>( fp_opts,
+				                                                           Options );
 
 				static constexpr options::JsonNumberErrors allow_number_errors =
 				  json_details::get_bits_for<options::JsonNumberErrors>( fp_opts,
