@@ -72,11 +72,12 @@ namespace daw::json {
 							parse_state.remove_prefix( 5 );
 						}
 						parse_state.trim_left( );
-						daw_json_assert_weak(
-						  not parse_state.has_more( ) or
-						    parse_policy_details::at_end_of_item( parse_state.front( ) ),
-						  ErrorReason::InvalidEndOfValue,
-						  parse_state );
+						// Only a separator of the array can come after it.  The grammar
+						// check reports an array that has not ended
+						daw_json_assert_weak( not parse_state.has_more( ) or
+						                        parse_state.is_at_next_array_element( ),
+						                      ErrorReason::InvalidEndOfValue,
+						                      parse_state );
 					}
 				}
 

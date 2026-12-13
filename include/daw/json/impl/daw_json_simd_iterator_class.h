@@ -525,6 +525,23 @@ namespace daw::json {
 				}
 
 			private:
+				/// After a number or literal that is a member's value only the next
+				/// member or the end of the class can come.  The scalar parsers also
+				/// end it at a 0x00, as it can be the end of the data, and one that is
+				/// given away unparsed is not checked by them.  The scan found the
+				/// closing brace, so there is a byte to look at
+				template<typename ParseState>
+				DAW_ATTRIB_INLINE static constexpr void
+				check_member_end( ParseState &parse_state ) {
+					if constexpr( not ParseState::is_unchecked_input ) {
+						parse_state.trim_left( );
+						daw_json_assert_weak( *parse_state.first == ',' or
+						                        *parse_state.first == '}',
+						                      ErrorReason::InvalidEndOfValue,
+						                      parse_state );
+					}
+				}
+
 				template<typename JsonMember, typename ParseState, typename Location>
 				[[nodiscard]] static constexpr json_result_t<JsonMember>
 				parse_member( ParseState &parse_state, Location const &location ) {
@@ -558,7 +575,33 @@ namespace daw::json {
 						                           member_state.class_first,
 						                           member_state.class_last,
 						                           member_state.counter );
-						return parse_value<without_name<JsonMember>, false, type>( state );
+						auto result =
+						  parse_value<without_name<JsonMember>, false, type>( state );
+						check_member_end( state );
+						return result;
+					} else if constexpr( type == JsonParseTypes::Real or
+					                     type == JsonParseTypes::Signed or
+					                     type == JsonParseTypes::Unsigned or
+					                     type == JsonParseTypes::Null or
+					                     type == JsonParseTypes::Variant ) {
+						auto const c = *member_state.first;
+						auto result =
+						  parse_value<without_name<JsonMember>, false, type>( member_state );
+						// The events after the others were checked by the scan
+						if( c != '"' and c != '{' and c != '[' ) {
+							check_member_end( member_state );
+						}
+						return result;
+					} else if constexpr( ( type == JsonParseTypes::Custom or
+					                       type == JsonParseTypes::Unknown ) and
+					                     not ParseState::is_unchecked_input ) {
+						// Before it is parsed, the result may not be movable
+						auto const c = *member_state.first;
+						if( c != '"' and c != '{' and c != '[' ) {
+							auto after = member_state;
+							(void)skip_value<true>( after );
+							check_member_end( after );
+						}
 					}
 					// The value is parsed in place, as the scalar parser does for a
 					// member in order

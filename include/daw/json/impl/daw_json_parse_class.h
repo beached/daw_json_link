@@ -524,6 +524,11 @@ namespace daw::json {
 				parse_state.set_class_position( );
 				parse_state.remove_prefix( );
 				parse_state.trim_left( );
+				// Each member moves past the comma before it, the first has none
+				daw_json_assert_weak( not parse_state.has_more( ) or
+				                        parse_state.front( ) != ',',
+				                      ErrorReason::InvalidStartOfValue,
+				                      parse_state );
 
 				std::size_t current_idx = 0;
 

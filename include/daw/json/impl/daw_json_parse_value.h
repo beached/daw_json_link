@@ -1393,7 +1393,11 @@ namespace daw::json {
 				auto const old_class_pos = parse_state.get_class_position( );
 				parse_state.set_class_position( );
 				parse_state.remove_prefix( );
-				parse_state.move_next_member_or_end( );
+				parse_state.trim_left( );
+				daw_json_assert_weak( not parse_state.has_more( ) or
+				                        parse_state.front( ) != ',',
+				                      ErrorReason::InvalidStartOfValue,
+				                      parse_state );
 				using tuple_t = json_base_type_t<JsonMember>;
 				using tuple_members = typename JsonMember::sub_member_list;
 

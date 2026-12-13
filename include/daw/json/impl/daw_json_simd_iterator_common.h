@@ -260,8 +260,12 @@ namespace daw::json {
 			public:
 				using state_type = simd_json_classifier_state;
 
+				/// 0x01 to 0x20, as in the scalar parser and the lexer_cursor stage 1.
+				/// Either bound keeps out the bytes of non-ASCII chars, depending on
+				/// whether char is signed
 				static DAW_SIMD_CONSTEXPR auto is_whitespace( simd_type input ) {
-					return simd_details::one_of<' ', '\t', '\n', '\r'>( input );
+					return ( input >= simd_details::splat<simd_type>( '\x01' ) ) &
+					       ( input <= simd_details::splat<simd_type>( ' ' ) );
 				}
 
 				template<JsonParseTypes NumberType, bool ValidateStart = true,
@@ -300,10 +304,11 @@ namespace daw::json {
 							return not( whitespace | operators );
 						} else {
 							// Unchecked parsing assumes valid JSON. All JSON whitespace is
-							// at or below space, so the four whitespace comparisons
-							// collapse to one while retaining array separators.
+							// at or below space, so the whitespace comparisons collapse to
+							// one while retaining array separators.
 							auto const separators =
-							  simd_details::one_of<' ', ']', ','>( input );
+							  ( input <= simd_details::splat<simd_type>( ' ' ) ) |
+							  simd_details::one_of<']', ','>( input );
 							return not separators;
 						}
 					}( );
