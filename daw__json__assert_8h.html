@@ -114,6 +114,8 @@ Macros</h2></td></tr>
 <tr class="memitem:a016f343abfeeeb48a039e5f572048528" id="r_a016f343abfeeeb48a039e5f572048528"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a016f343abfeeeb48a039e5f572048528">daw_json_dbg_ensure</a>(Bool, ...)</td></tr>
 <tr class="memitem:aa08d5b456f511ea5d387f849f8764643" id="r_aa08d5b456f511ea5d387f849f8764643"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa08d5b456f511ea5d387f849f8764643">daw_json_ensure</a>(Bool, ...)</td></tr>
 <tr class="memdesc:aa08d5b456f511ea5d387f849f8764643"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ensure that Bool is true. If false pass rest of args to daw_json_error.  <br /></td></tr>
+<tr class="memitem:a7d86a10a7b0998b718f3e6983683c6e6" id="r_a7d86a10a7b0998b718f3e6983683c6e6"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7d86a10a7b0998b718f3e6983683c6e6">daw_json_ensure_at</a>(Bool,  Reason,  Reader,  Position)</td></tr>
+<tr class="memdesc:a7d86a10a7b0998b718f3e6983683c6e6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ensure that Bool is true. If false report Reason at Position in the document of Reader, a from_json_simd reader. A null Position reports the end of the document.  <br /></td></tr>
 <tr class="memitem:ae4b7ee6eaa293bb4bf26f05b8c5b4174" id="r_ae4b7ee6eaa293bb4bf26f05b8c5b4174"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae4b7ee6eaa293bb4bf26f05b8c5b4174">daw_json_error_weak</a>(...)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
@@ -170,7 +172,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p>Assert that Bool is true when in Checked Input mode If false pass rest of args to daw_json_error. </p>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__assert_8h_source.html#l00256">256</a> of file <a class="el" href="daw__json__assert_8h_source.html">daw_json_assert.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__assert_8h_source.html#l00269">269</a> of file <a class="el" href="daw__json__assert_8h_source.html">daw_json_assert.h</a>.</p>
 
 </div>
 </div>
@@ -200,7 +202,7 @@ Variables</h2></td></tr>
 <div class="line">    }                                                                      \</div>
 <div class="line">  } <span class="keywordflow">while</span>( <span class="keyword">false</span> )</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="daw__json__assert_8h_source.html#l00275">275</a> of file <a class="el" href="daw__json__assert_8h_source.html">daw_json_assert.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__assert_8h_source.html#l00288">288</a> of file <a class="el" href="daw__json__assert_8h_source.html">daw_json_assert.h</a>.</p>
 
 </div>
 </div>
@@ -236,6 +238,49 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a7d86a10a7b0998b718f3e6983683c6e6" name="a7d86a10a7b0998b718f3e6983683c6e6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7d86a10a7b0998b718f3e6983683c6e6">&#9670;&#160;</a></span>daw_json_ensure_at</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define daw_json_ensure_at</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>Bool</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>Reason</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>Reader</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>Position</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Value:</b><div class="fragment"><div class="line">  <span class="keywordflow">do</span> {                                                                     \</div>
+<div class="line">    if( DAW_UNLIKELY( not( Bool ) ) ) DAW_UNLIKELY_BRANCH {                \</div>
+<div class="line">      daw_static_warn_if( not( Bool ),                                     \</div>
+<div class="line">                          <span class="stringliteral">&quot;Error handler will always be called: &quot;</span> #Bool ); \</div>
+<div class="line">      ::daw::json::json_details::simd_parse::error_at(                      \</div>
+<div class="line">        ( Reader ), ( Position ), ( Reason ) );                              \</div>
+<div class="line">    }                                                                      \</div>
+<div class="line">  } <span class="keywordflow">while</span>( <span class="keyword">false</span> )</div>
+</div><!-- fragment -->
+<p>Ensure that Bool is true. If false report Reason at Position in the document of Reader, a from_json_simd reader. A null Position reports the end of the document. </p>
+
+<p class="definition">Definition at line <a class="el" href="daw__json__assert_8h_source.html#l00201">201</a> of file <a class="el" href="daw__json__assert_8h_source.html">daw_json_assert.h</a>.</p>
+
+</div>
+</div>
 <a id="ae4b7ee6eaa293bb4bf26f05b8c5b4174" name="ae4b7ee6eaa293bb4bf26f05b8c5b4174"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae4b7ee6eaa293bb4bf26f05b8c5b4174">&#9670;&#160;</a></span>daw_json_error_weak</h2>
 
@@ -256,7 +301,7 @@ Variables</h2></td></tr>
 <div class="line">    }                                                    \</div>
 <div class="line">  } <span class="keywordflow">while</span>( <span class="keyword">false</span> )</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="daw__json__assert_8h_source.html#l00266">266</a> of file <a class="el" href="daw__json__assert_8h_source.html">daw_json_assert.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__assert_8h_source.html#l00279">279</a> of file <a class="el" href="daw__json__assert_8h_source.html">daw_json_assert.h</a>.</p>
 
 </div>
 </div>
