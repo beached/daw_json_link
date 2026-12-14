@@ -7,18 +7,25 @@
 //
 // Parsing of the std floating point types other than float/double/long double
 // (std::float16_t, std::bfloat16_t, std::float32_t, std::float64_t and
-// std::float128_t), and float values that are not exact in the power10 path
+// std::float128_t), and float values that are not exact in the power10 path.
+// Also classes mixing floating point types, mapped explicitly and by deduction
 
 #include "defines.h"
 
 #include <daw/daw_bit_cast.h>
+#include <daw/json/daw_from_json_simd.h>
 #include <daw/json/daw_json_link.h>
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 #if __has_include( <stdfloat>)
 #include <stdfloat>
@@ -37,10 +44,62 @@ namespace daw::json {
 	};
 } // namespace daw::json
 
+/// Several floating point types as members of one class, mapped with
+/// json_number
+template<typename A, typename B, typename C>
+struct Mixed {
+	A a;
+	B b;
+	C c;
+};
+
+/// The same members, with the mappings deduced from the member types
+template<typename A, typename B, typename C>
+struct MixedDeduced {
+	A a;
+	B b;
+	C c;
+};
+
+namespace daw::json {
+	template<typename A, typename B, typename C>
+	struct json_data_contract<Mixed<A, B, C>> {
+		static constexpr char const a[] = "a";
+		static constexpr char const b[] = "b";
+		static constexpr char const c[] = "c";
+		using type = json_member_list<json_number<a, A>, json_number<b, B>,
+		                              json_number<c, C>>;
+
+		static constexpr auto to_json_data( Mixed<A, B, C> const &v ) {
+			return std::forward_as_tuple( v.a, v.b, v.c );
+		}
+	};
+
+	template<typename A, typename B, typename C>
+	struct json_data_contract<MixedDeduced<A, B, C>> {
+		static constexpr char const a[] = "a";
+		static constexpr char const b[] = "b";
+		static constexpr char const c[] = "c";
+		using type =
+		  json_member_list<json_link<a, A>, json_link<b, B>, json_link<c, C>>;
+
+		static constexpr auto to_json_data( MixedDeduced<A, B, C> const &v ) {
+			return std::forward_as_tuple( v.a, v.b, v.c );
+		}
+	};
+} // namespace daw::json
+
+/// The bytes holding the value; x87 long double has 6 padding bytes
+template<typename T>
+inline constexpr std::size_t value_bytes =
+  std::is_same_v<T, long double> and
+      std::numeric_limits<long double>::digits == 64
+    ? 10
+    : sizeof( T );
+
 template<typename T>
 static bool same_bits( T lhs, T rhs ) {
-	using bytes_t = std::array<std::uint8_t, sizeof( T )>;
-	return DAW_BIT_CAST( bytes_t, lhs ) == DAW_BIT_CAST( bytes_t, rhs );
+	return std::memcmp( &lhs, &rhs, value_bytes<T> ) == 0;
 }
 
 template<typename T>
@@ -76,6 +135,76 @@ static void check_bits( std::string_view number, std::uint16_t bits ) {
 	check<Type>( #Literal, Literal##Suffix )
 
 namespace dj = daw::json::json_details;
+
+/// A member's JSON text and the correctly rounded value it parses to
+template<typename T>
+struct Member {
+	std::string text;
+	T value;
+};
+
+/// The members parse in and out of order, checked and unchecked, in arrays,
+/// with from_json_simd, and round trip through to_json
+template<template<typename...> class Class, typename A, typename B,
+         typename C>
+static void check_class_with( Member<A> const &a, Member<B> const &b,
+                              Member<C> const &c ) {
+	using class_t = Class<A, B, C>;
+	auto const ensure_members = [&]( class_t const &v, std::string what ) {
+		if( not( same_bits( v.a, a.value ) and same_bits( v.b, b.value ) and
+		         same_bits( v.c, c.value ) ) ) {
+			daw_ensure_error( true, "Unexpected members, " + what + ", parsing " +
+			                          a.text + ", " + b.text + ", " + c.text );
+		}
+	};
+	auto const in_order = R"({"a":)" + a.text + R"(,"b":)" + b.text +
+	                      R"(,"c":)" + c.text + "}";
+	auto const out_of_order = R"({ "c" : )" + c.text + R"( , "a" : )" +
+	                          a.text + R"( , "b" : )" + b.text + " }";
+
+	ensure_members( daw::json::from_json<class_t>( in_order ), "in order" );
+	ensure_members( daw::json::from_json<class_t>( out_of_order ),
+	                "out of order" );
+	ensure_members(
+	  daw::json::from_json<class_t>(
+	    in_order, daw::json::options::parse_flags<
+	                daw::json::options::CheckedParseMode::no> ),
+	  "unchecked" );
+
+	auto const array_text = "[" + in_order + "," + out_of_order + "]";
+	auto const array = daw::json::from_json_array<class_t>( array_text );
+	daw_ensure( array.size( ) == 2 );
+	ensure_members( array[0], "array element in order" );
+	ensure_members( array[1], "array element out of order" );
+
+#if defined( DAW_HAS_SIMD )
+	using daw::json::experimental::from_json_simd;
+	ensure_members( from_json_simd<class_t>( in_order ), "simd in order" );
+	ensure_members( from_json_simd<class_t>( out_of_order ),
+	                "simd out of order" );
+	auto const simd_array = from_json_simd<std::vector<class_t>>( array_text );
+	daw_ensure( simd_array.size( ) == 2 );
+	ensure_members( simd_array[0], "simd array element in order" );
+	ensure_members( simd_array[1], "simd array element out of order" );
+#endif
+
+	auto const out =
+	  daw::json::to_json( class_t{ a.value, b.value, c.value } );
+	ensure_members( daw::json::from_json<class_t>( out ),
+	                "round trip of " + out );
+}
+
+template<typename A, typename B, typename C>
+static void check_class( Member<A> const &a, Member<B> const &b,
+                         Member<C> const &c ) {
+	check_class_with<Mixed>( a, b, c );
+	check_class_with<MixedDeduced>( a, b, c );
+}
+
+template<typename T>
+static Member<T> member_bits( std::string text, std::uint16_t bits ) {
+	return Member<T>{ std::move( text ), DAW_BIT_CAST( T, bits ) };
+}
 
 int main( ) {
 	// Exponent outside of the range float can represent 10^p exactly
@@ -166,5 +295,58 @@ int main( ) {
 	       "123456789012345678901234567890123456789012345678901234567890" } ) {
 		check<__float128>( number, strtof128( number, nullptr ) );
 	}
+#endif
+
+	// Classes mixing the floating point types
+	check_class( Member<float>{ "975.382e-18", 975.382e-18f },
+	             Member<double>{ "65.613616999999977", 65.613616999999977 },
+	             Member<long double>{ "-0.1", -0.1L } );
+
+#if defined( __STDCPP_FLOAT16_T__ )
+	check_class( member_bits<std::float16_t>( "1.5", 0x3E00U ),
+	             Member<double>{ "2.2250738585072014e-308",
+	                             2.2250738585072014e-308 },
+	             Member<float>{ "84.46022e17", 84.46022e17f } );
+	check_class( member_bits<std::float16_t>( "0.00001", 0x00A8U ),
+	             member_bits<std::float16_t>( "-65504", 0xFBFFU ),
+	             Member<long double>{ "1e300", 1e300L } );
+#endif
+
+#if defined( __STDCPP_FLOAT16_T__ ) and defined( __STDCPP_BFLOAT16_T__ )
+	check_class( member_bits<std::bfloat16_t>( "-1.00390625", 0xBF80U ),
+	             member_bits<std::float16_t>( "2051", 0x6802U ),
+	             member_bits<std::bfloat16_t>( "100000", 0x47C3U ) );
+#endif
+
+#if defined( __STDCPP_BFLOAT16_T__ )
+	check_class( Member<double>{ "1.5", 1.5 },
+	             member_bits<std::bfloat16_t>( "0.00001", 0x3728U ),
+	             Member<float>{ "1.17549435e-38", 1.17549435e-38f } );
+#endif
+
+#if defined( __STDCPP_FLOAT32_T__ ) and defined( __STDCPP_FLOAT64_T__ )
+	check_class( Member<std::float32_t>{ "84.46022e17", 84.46022e17f32 },
+	             Member<std::float64_t>{ "65.613616999999977",
+	                                     65.613616999999977f64 },
+	             Member<float>{ "1.5", 1.5f } );
+#endif
+
+#if defined( __STDCPP_FLOAT128_T__ ) and defined( __STDCPP_FLOAT16_T__ )
+	if constexpr( dj::has_precise_fallback_v<std::float128_t> ) {
+		check_class(
+		  Member<std::float128_t>{ "3.14159265358979323846264338327950288",
+		                           3.14159265358979323846264338327950288f128 },
+		  member_bits<std::float16_t>( "6.103515625e-5", 0x0400U ),
+		  Member<double>{ "0.1", 0.1 } );
+	}
+#endif
+
+#if defined( DAW_JSON_HAS_STRTOF128 )
+	check_class( Member<__float128>{ "0.1", strtof128( "0.1", nullptr ) },
+	             Member<long double>{ "1e-30", 1e-30L },
+	             Member<__float128>{
+	               "1.189731495357231765085759326628007016e4932",
+	               strtof128( "1.189731495357231765085759326628007016e4932",
+	                          nullptr ) } );
 #endif
 }
