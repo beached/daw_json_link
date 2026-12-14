@@ -38,6 +38,7 @@
   * [Installing/Using](#installingusing)
   * [Performance considerations](#performance-considerations)
   * [Benchmarks](#benchmarks)
+  * [Floating point support](#floating-point-support)
   * [Escaping/Unescaping of member names](#escapingunescaping-of-member-names)
   * [Differences between C++17 and C++20](#differences-between-c17-and-c20)
     * [C++ 17 Naming of members](#naming-of-json-members)
@@ -260,6 +261,27 @@ The order of the members in the data structures should generally match that of t
 * [Kostya results](docs/kostya_benchmark_results.md) using [test_dawjsonlink.cpp](tests/src/test_dawjsonlink.cpp) See [Kostya Benchmarks](https://github.com/kostya/benchmarks#json) for latest results.
 
 ![chart describing Kostya benchmark results](docs/images/kostya_bench_chart_2021_04_03.png)
+
+## Floating point support
+###### [Top](#content)
+
+All of the floating point types the compiler supports (GCC/Clang/MSVC) can be parsed and serialized, and they round trip: serializing a value and parsing it back gives the same bits. This includes `float`, `double`, `long double` (64 bit, x87 80 bit, or 128 bit depending on the platform), the C++23 `<stdfloat>` types `std::float16_t`, `std::bfloat16_t`, `std::float32_t`, `std::float64_t`, `std::float128_t`, and GCC/Clang's `__float128`.
+
+### Parsing
+* Numbers are correctly rounded by default(`IEEE754Precise::yes`). A fast power of 10 path handles most values, Eisel-Lemire handles the rest, and the rare cases neither can resolve fall back to `std::from_chars`/`strtod`(`strtof128` for `__float128`)
+* `std::float16_t` and `std::bfloat16_t` are parsed as `float` and then narrowed
+* `IEEE754Precise::no` in the parse options trades exactness for speed, results can be off by 0-2ulp
+* `-0`, `-0.0` and `-0e0` all parse as negative zero
+* NaN and Infinity are not JSON numbers. They can be parsed and serialized as the strings `"NaN"`, `"Infinity"` and `"-Infinity"` by setting `LiteralAsStringOpt` and `JsonNumberErrors`. See [Member Options](docs/cookbook/member_options.md)
+
+### Serialization
+* By default the shortest representation that round trips is written
+* `float` and `double` use [Dragonbox](https://github.com/jk-jeon/dragonbox), as do `std::float16_t` and `std::bfloat16_t`
+* x87 `long double`, binary128 `long double`, `std::float128_t` and `__float128` use Ryu generic 128
+* The output format and precision can be chosen per member with `FPOutputFormat` (`Auto`, `Scientific`, `Decimal`, `Minimum`) and a precision, e.g. `json_fp<"amount", double, FPOutputFormat::Decimal, 2>`. Rounding is nearest-even
+* `NegativeZeroOutput` controls whether negative zero is written as `-0.0`(default), `-0`, or `0`
+
+See [Numbers](docs/cookbook/numbers.md) and [Member Options](docs/cookbook/member_options.md) for more.
 
 ## Escaping/Unescaping of member names
 ###### [Top](#content)
