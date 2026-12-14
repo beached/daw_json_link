@@ -30,8 +30,8 @@ namespace daw::json {
 		namespace json_details::simd_parse {
 			using index_type = std::uint32_t;
 
-/// The structural index entries from_json_simd keeps at a time.  They are on the
-/// stack, 4 bytes each
+/// The structural index entries from_json_simd keeps at a time.  They are on
+/// the stack, 4 bytes each
 #if not defined( DAW_JSON_SIMD_INDEX_CAPACITY )
 #define DAW_JSON_SIMD_INDEX_CAPACITY 4096
 #endif
@@ -39,7 +39,7 @@ namespace daw::json {
 			template<typename ParseState>
 			inline constexpr bool policy_supports_simd_v =
 			  std::is_same_v<typename ParseState::CommentPolicy,
-			                 NoCommentSkippingPolicy> and
+				               NoCommentSkippingPolicy> and
 			  not ParseState::has_allocator;
 
 			template<typename State>
@@ -126,8 +126,8 @@ namespace daw::json {
 				index_type m_window[index_window_capacity +
 				                    lexer_cursor::structural_index_padding];
 
-				/// Move the entries still needed to the front and index more, until need are
-				/// in the window from position or m_limit is reached
+				/// Move the entries still needed to the front and index more, until
+				/// need are in the window from position or m_limit is reached
 				DAW_ATTRIB_NOINLINE void refill( index_type need ) {
 					auto keep = position;
 					if( m_keep < position ) {
@@ -188,8 +188,8 @@ namespace daw::json {
 				}
 
 			public:
-				explicit inline reader(
-				  iterator doc, std::size_t doc_size, bool is_zero_terminated )
+				explicit inline reader( iterator doc, std::size_t doc_size,
+				                        bool is_zero_terminated )
 				  : document( doc )
 				  , last( doc + static_cast<std::ptrdiff_t>( doc_size ) )
 				  , source_is_zero_terminated( is_zero_terminated )
@@ -197,8 +197,7 @@ namespace daw::json {
 
 					if( DAW_UNLIKELY( doc_size > daw::max_value<index_type> ) ) {
 						DAW_UNLIKELY_BRANCH
-						index_error<ParseState>(
-						  doc, last, ErrorReason::DocumentTooLarge );
+						index_error<ParseState>( doc, last, ErrorReason::DocumentTooLarge );
 					}
 					refill( entry_headroom );
 					if( DAW_UNLIKELY( size == 0 ) ) {
@@ -289,12 +288,10 @@ namespace daw::json {
 				[[nodiscard]] DAW_ATTRIB_INLINE iterator
 				operator[]( index_type token ) const noexcept {
 					daw_dbg_ensure( token >= m_window_first and
-					                ( token < size or
-					                  ( finished and token == size ) ) );
-					auto const result =
-					  document +
-					  *reinterpret_cast<index_type const *>(
-					    entries + std::uintptr_t{ token } * sizeof( index_type ) );
+					                ( token < size or ( finished and token == size ) ) );
+					auto const result = document + *reinterpret_cast<index_type const *>(
+					                                 entries + std::uintptr_t{ token } *
+					                                             sizeof( index_type ) );
 					// peek uses nullptr for the end, so without this it is tested for
 					DAW_ASSUME( result != nullptr );
 					return result;
@@ -373,9 +370,10 @@ namespace daw::json {
 			};
 
 			template<typename JsonMember>
-			struct DAW_ATTRIB_HIDDEN class_members<JsonMember,
-			                     std::void_t<typename JsonMember::wrapped_type,
-			                                 json_class_member_list_t<JsonMember>>>
+			struct DAW_ATTRIB_HIDDEN
+			  class_members<JsonMember,
+				              std::void_t<typename JsonMember::wrapped_type,
+				                          json_class_member_list_t<JsonMember>>>
 			  : member_list_of<json_class_member_list_t<JsonMember>> {};
 
 			/// A class whose json_data_contract is a json_type_alias, it parses as
@@ -434,7 +432,7 @@ namespace daw::json {
 				std::size_t result = sizeof...( Is );
 				(void)( ( matches_member<typename Members::template member<Is>>( name )
 				            ? ( static_cast<void>( result = Is ), true )
-				            : false ) or
+										: false ) or
 				        ... );
 				return result;
 			}
@@ -476,7 +474,7 @@ namespace daw::json {
 			DAW_CONSTEVAL bool independent_tuple( std::index_sequence<Is...> ) {
 				return (
 				  ( not is_an_ordered_member_v<std::tuple_element_t<Is, Members>> and
-				    not has_class_dependent_v<std::tuple_element_t<Is, Members>> ) and
+					  not has_class_dependent_v<std::tuple_element_t<Is, Members>> ) and
 				  ... );
 			}
 #else
@@ -511,7 +509,7 @@ namespace daw::json {
 				return (
 				  ( not has_class_dependent_v<
 				      ordered_member_subtype_t<std::tuple_element_t<Is, Members>>> and
-				    tuple_position<Members, Is>( ) >= tuple_start<Members, Is>( ) ) and
+					  tuple_position<Members, Is>( ) >= tuple_start<Members, Is>( ) ) and
 				  ... );
 			}
 #endif
@@ -529,8 +527,7 @@ namespace daw::json {
 
 			/// Ensured is whether opening_entries are already in the window
 			template<typename JsonMember, bool Ensured = false, typename ParseState>
-			inline json_result_t<JsonMember>
-			consume_value( reader<ParseState> &r );
+			inline json_result_t<JsonMember> consume_value( reader<ParseState> &r );
 
 			template<typename T>
 			struct raw_value_slot {
@@ -554,7 +551,7 @@ namespace daw::json {
 				void destroy_all( std::index_sequence<Is...> ) noexcept {
 					( ( built<Is>( )
 					      ? ( std::destroy_at( std::get<Is>( m_slots ).get( ) ), void( ) )
-					      : void( ) ),
+								: void( ) ),
 					  ... );
 				}
 
@@ -629,17 +626,17 @@ namespace daw::json {
 
 			template<typename Members, std::size_t... Is>
 			DAW_CONSTEVAL bool forward_class_members( std::index_sequence<Is...> ) {
-				return (
-				  walkable_member_v<
-				    without_name<typename Members::template member<Is>>> and
-				  ... );
+				return ( walkable_member_v<
+				           without_name<typename Members::template member<Is>>> and
+				         ... );
 			}
 
 			template<typename Members, std::size_t... Is>
 			DAW_CONSTEVAL bool forward_tuple_members( std::index_sequence<Is...> ) {
-				return ( walkable_member_v<
-				           ordered_member_subtype_t<std::tuple_element_t<Is, Members>>> and
-				         ... );
+				return (
+				  walkable_member_v<
+				    ordered_member_subtype_t<std::tuple_element_t<Is, Members>>> and
+				  ... );
 			}
 
 			template<typename JsonMember>
@@ -674,8 +671,7 @@ namespace daw::json {
 					}
 				} else if constexpr( type == JsonParseTypes::Custom ) {
 					// A JsonCustomTypes::Any value may be a class or array
-					return JsonMember::custom_json_type !=
-					       options::JsonCustomTypes::Any;
+					return JsonMember::custom_json_type != options::JsonCustomTypes::Any;
 				} else {
 					return type == JsonParseTypes::Real or
 					       type == JsonParseTypes::Signed or
@@ -709,30 +705,30 @@ namespace daw::json {
 					       type == JsonParseTypes::StringRaw or
 					       type == JsonParseTypes::StringEscaped or
 					       type == JsonParseTypes::StringInsitu or
-					       type == JsonParseTypes::Date or
-					       type == JsonParseTypes::Custom;
+					       type == JsonParseTypes::Date or type == JsonParseTypes::Custom;
 				}
 			}
 
 			template<typename State>
-			DAW_ATTRIB_INLINE daw::string_view consume_member_name( reader<State> &r ) {
+			DAW_ATTRIB_INLINE daw::string_view
+			consume_member_name( reader<State> &r ) {
 				auto const first = r.peek( );
-				if( DAW_UNLIKELY( first == nullptr or *first != '"' or
-				                  r.position + 1 >= r.size or
-				                  *r[r.position + 1] != ':' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, first, ErrorReason::MissingMemberNameOrEndOfClass );
-				}
+				daw_json_ensure_at( first != nullptr and *first == '"' and
+				                      r.position + 1 < r.size and
+				                      *r[r.position + 1] == ':',
+				                    ErrorReason::MissingMemberNameOrEndOfClass,
+				                    r,
+				                    first );
 				auto const colon = r[r.position + 1];
 				auto last = colon;
 				while( last > first and
 				       static_cast<unsigned char>( last[-1] ) - 1U < 0x20U ) {
 					--last;
 				}
-				if( DAW_UNLIKELY( last <= first + 1 or last[-1] != '"' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, first, ErrorReason::InvalidMemberName );
-				}
+				daw_json_ensure_at( last > first + 1 and last[-1] == '"',
+				                    ErrorReason::InvalidMemberName,
+				                    r,
+				                    first );
 				r.position = static_cast<index_type>( r.position + 2 );
 				return daw::string_view( first + 1,
 				                         static_cast<std::size_t>( last - first - 2 ) );
@@ -744,7 +740,7 @@ namespace daw::json {
 			/// whitespace is between them.  A string is not checked
 			template<typename State>
 			DAW_ATTRIB_INLINE void check_skipped_scalar( reader<State> const &r,
-			                                            index_type token ) {
+			                                             index_type token ) {
 				auto const bounds = r.bounds( token );
 				if( *bounds.first == '"' ) {
 					return;
@@ -766,15 +762,16 @@ namespace daw::json {
 			template<bool CheckGrammar = true, typename State>
 			inline void skip_indexed_value( reader<State> &r ) {
 				auto event = r.peek( );
-				if( DAW_UNLIKELY( event == nullptr or *event == ',' or *event == ':' or
-				                  *event == '}' or *event == ']' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, event, ErrorReason::InvalidStartOfValue );
-				}
+				daw_json_ensure_at( event != nullptr and *event != ',' and
+				                      *event != ':' and *event != '}' and *event != ']',
+				                    ErrorReason::InvalidStartOfValue,
+				                    r,
+				                    event );
 				r.pop( );
 				if( *event != '{' and *event != '[' ) {
 					if constexpr( CheckGrammar and State::strict_skip_checks ) {
-						check_skipped_scalar( r, static_cast<index_type>( r.position - 1U ) );
+						check_skipped_scalar( r,
+						                      static_cast<index_type>( r.position - 1U ) );
 					}
 					r.ensure_filled( entry_headroom );
 					return;
@@ -785,9 +782,10 @@ namespace daw::json {
 						if( DAW_UNLIKELY( r.position == r.size ) ) {
 							DAW_UNLIKELY_BRANCH
 							r.ensure_filled( entry_headroom );
-							if( r.position == r.size ) {
-								error_at( r, nullptr, ErrorReason::UnexpectedEndOfData );
-							}
+							daw_json_ensure_at( r.position != r.size,
+							                    ErrorReason::UnexpectedEndOfData,
+							                    r,
+							                    nullptr );
 						}
 						// Nothing is filled while in the window, so its state can stay in
 						// registers
@@ -836,10 +834,10 @@ namespace daw::json {
 							continue;
 						}
 						if( not item_start ) {
-							if( DAW_UNLIKELY( event == nullptr or *event != ',' ) ) {
-								DAW_UNLIKELY_BRANCH
-								error_at( r, event, ErrorReason::InvalidEndOfValue );
-							}
+							daw_json_ensure_at( event != nullptr and *event == ',',
+							                    ErrorReason::InvalidEndOfValue,
+							                    r,
+							                    event );
 							r.pop( );
 							item_start = true;
 							continue;
@@ -848,16 +846,17 @@ namespace daw::json {
 							(void)consume_member_name( r );
 							event = r.peek( );
 						}
-						if( DAW_UNLIKELY( event == nullptr or *event == ',' or
-						                  *event == ':' or *event == '}' or
-						                  *event == ']' ) ) {
-							DAW_UNLIKELY_BRANCH
-							error_at( r, event, ErrorReason::InvalidStartOfValue );
-						}
+						daw_json_ensure_at( event != nullptr and *event != ',' and
+						                      *event != ':' and *event != '}' and
+						                      *event != ']',
+						                    ErrorReason::InvalidStartOfValue,
+						                    r,
+						                    event );
 						r.pop( );
 						item_start = *event == '{' or *event == '[';
 						if( not item_start ) {
-							check_skipped_scalar( r, static_cast<index_type>( r.position - 1U ) );
+							check_skipped_scalar(
+							  r, static_cast<index_type>( r.position - 1U ) );
 						}
 						if( item_start and
 						    DAW_UNLIKELY( not brackets.push( *event == '{' ) ) ) {
@@ -877,7 +876,7 @@ namespace daw::json {
 				              matches_member<typename Members::template member<Is>>(
 				                name )
 				            ? ( static_cast<void>( found = Is ), true )
-				            : false ) or
+										: false ) or
 				        ... );
 				if( found == Members::size ) {
 					found =
@@ -892,10 +891,10 @@ namespace daw::json {
 			[[nodiscard]] DAW_CONSTEVAL std::size_t
 			longest_member_name( std::index_sequence<Is...> ) {
 				std::size_t result = 0;
-				(void)( ( result = std::size( Members::template member<Is>::name ) >
-				                       result
-				                     ? std::size( Members::template member<Is>::name )
-				                     : result ),
+				(void)( ( result =
+				            std::size( Members::template member<Is>::name ) > result
+				              ? std::size( Members::template member<Is>::name )
+				              : result ),
 				        ... );
 				return result;
 			}
@@ -904,19 +903,19 @@ namespace daw::json {
 			/// are decoded text, so the name is decoded before it is compared, into
 			/// a buffer the size of the longest mapped name
 			template<typename Members, typename State, std::size_t... Is>
-			[[nodiscard]] DAW_ATTRIB_NOINLINE std::size_t
-			find_escaped_forward_member( reader<State> const &r,
-			                             char const *name_event,
-			                             daw::string_view raw, std::size_t expected,
-			                             std::index_sequence<Is...> indices ) {
-				auto buffer = json_details::name::name_buffer<
-				  longest_member_name<Members>( indices )>{ };
+			[[nodiscard]] DAW_ATTRIB_NOINLINE std::size_t find_escaped_forward_member(
+			  reader<State> const &r, char const *name_event, daw::string_view raw,
+			  std::size_t expected, std::index_sequence<Is...> indices ) {
+				auto buffer =
+				  json_details::name::name_buffer<longest_member_name<Members>(
+				    indices )>{ };
 				if( not json_details::name::decode_name(
 				      raw, buffer, error_state_at( r, name_event ) ) ) {
 					// Longer than any mapped name
 					return Members::size;
 				}
-				return find_forward_member<Members>( buffer.view( ), expected, indices );
+				return find_forward_member<Members>(
+				  buffer.view( ), expected, indices );
 			}
 
 			/// The member named raw, decoding it first when names can have escapes
@@ -1002,10 +1001,10 @@ namespace daw::json {
 						locs.closed = true;
 						return false;
 					}
-					if( DAW_UNLIKELY( event == nullptr or *event != ',' ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( r, event, ErrorReason::InvalidEndOfValue );
-					}
+					daw_json_ensure_at( event != nullptr and *event == ',',
+					                    ErrorReason::InvalidEndOfValue,
+					                    r,
+					                    event );
 					r.pop( );
 					event = r.peek( );
 				}
@@ -1028,15 +1027,13 @@ namespace daw::json {
 				while( not locs.closed and next_member( r, locs ) ) {
 					auto const name_event = r.peek( );
 					auto const name = consume_member_name( r );
-					auto const found = find_named_member<Members>(
-					  r, name_event, name, I, indices );
+					auto const found =
+					  find_named_member<Members>( r, name_event, name, I, indices );
 					bool const known =
 					  found < Members::size and locs.value_at[found] == 0;
 					if constexpr( Exact ) {
-						if( DAW_UNLIKELY( not known ) ) {
-							DAW_UNLIKELY_BRANCH
-							error_at( r, name_event, ErrorReason::UnknownMember );
-						}
+						daw_json_ensure_at(
+						  known, ErrorReason::UnknownMember, r, name_event );
 					}
 					if( known ) {
 						locs.value_at[found] = r.position;
@@ -1119,7 +1116,7 @@ namespace daw::json {
 			DAW_ATTRIB_INLINE
 			  json_result_t<without_name<typename Members::template member<I>>>
 			  consume_class_member( reader<State> &r, Locations &locs,
-			                        std::index_sequence<Is...> indices ) {
+				                      std::index_sequence<Is...> indices ) {
 				using member = typename Members::template member<I>;
 				using value = without_name<member>;
 				if( auto const at = locs.value_at[I]; at != 0 ) {
@@ -1169,8 +1166,9 @@ namespace daw::json {
 					resume_at_frontier( r, locs );
 					r.ensure_filled( entry_headroom );
 				} else if constexpr( not class_is_batched<Members> or
-				                     not member_is_single_entry<
-				                       Members, Members::size - 1U>( ) ) {
+				                     not member_is_single_entry<Members,
+				                                                Members::size -
+				                                                  1U>( ) ) {
 					r.ensure_filled( entry_headroom );
 				}
 				(void)scan_to_member<Members, Members::size, Locations::exact>(
@@ -1180,8 +1178,7 @@ namespace daw::json {
 				}
 			}
 
-			template<typename Member, bool Ensured, typename State,
-			         std::size_t... Is>
+			template<typename Member, bool Ensured, typename State, std::size_t... Is>
 			inline json_result_t<Member>
 			consume_class( reader<State> &r, std::index_sequence<Is...> indices ) {
 				using members = class_members<Member>;
@@ -1192,22 +1189,22 @@ namespace daw::json {
 				    not( name_needs_escaping( daw::string_view(
 				           std::data( members::template member<Is>::name ),
 				           std::size( members::template member<Is>::name ) ) ) or
-				         ... ),
+						     ... ),
 				  "A member name has a \", \\ or control char, which JSON input must "
 				  "escape.  Names are only decoded before they are compared when "
 				  "parsing with options::AllowEscapedNames::yes" );
 				auto const opening = r.peek( );
-				if( DAW_UNLIKELY( opening == nullptr or *opening != '{' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, opening, ErrorReason::InvalidClassStart );
-				}
+				daw_json_ensure_at( opening != nullptr and *opening == '{',
+				                    ErrorReason::InvalidClassStart,
+				                    r,
+				                    opening );
 				r.pop( );
 				if constexpr( not Ensured ) {
 					r.ensure_filled( class_entries<members, 0> );
 				}
 				auto locs =
 				  class_locations<members::size,
-				                  all_json_members_must_exist_v<T, State>>( opening );
+					                all_json_members_must_exist_v<T, State>>( opening );
 				if constexpr( should_construct_explicitly_v<Constructor, T, State> ) {
 					auto result =
 					  T{ consume_class_member<members, Is>( r, locs, indices )... };
@@ -1232,9 +1229,9 @@ namespace daw::json {
 			/// As class_entries, for a value and comma per element
 			template<typename Members, std::size_t I>
 			inline constexpr index_type tuple_entries =
-			  static_cast<index_type>(
-			    2U * ( tuple_is_batched<Members> ? std::tuple_size_v<Members> - I
-			                                     : 1U ) ) +
+			  static_cast<index_type>( 2U * ( tuple_is_batched<Members>
+			                                    ? std::tuple_size_v<Members> - I
+			                                    : 1U ) ) +
 			  entry_headroom;
 
 			/// The entries that opening this value ensures, with its first.  0 when
@@ -1293,10 +1290,10 @@ namespace daw::json {
 						r = nullptr;
 						return *this;
 					}
-					if( DAW_UNLIKELY( event == nullptr or *event != ',' ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( *r, event, ErrorReason::InvalidEndOfValue );
-					}
+					daw_json_ensure_at( event != nullptr and *event == ',',
+					                    ErrorReason::InvalidEndOfValue,
+					                    *r,
+					                    event );
 					r->pop( );
 					event = r->peek( );
 					if( event != nullptr and *event == ']' ) {
@@ -1337,7 +1334,7 @@ namespace daw::json {
 				using iterator_concept = std::input_iterator_tag;
 				using value_type =
 				  kv_class_iter_impl::container_value_type_or<Member,
-				                                              json_base_type_t<Member>>;
+					                                            json_base_type_t<Member>>;
 				using reference = value_type;
 				using pointer = arrow_proxy<value_type>;
 				using difference_type = std::ptrdiff_t;
@@ -1355,19 +1352,19 @@ namespace daw::json {
 
 				value_type operator*( ) const {
 					auto const name = r->peek( );
-					if( DAW_UNLIKELY( name == nullptr or *name != '"' ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( *r, name, ErrorReason::MissingMemberNameOrEndOfClass );
-					}
+					daw_json_ensure_at( name != nullptr and *name == '"',
+					                    ErrorReason::MissingMemberNameOrEndOfClass,
+					                    *r,
+					                    name );
 					auto key = consume_value<key_t>( *r );
 					if constexpr( not is_single_entry<key_t>( ) ) {
 						r->ensure_filled( entry_headroom );
 					}
 					auto const colon = r->peek( );
-					if( DAW_UNLIKELY( colon == nullptr or *colon != ':' ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( *r, name, ErrorReason::InvalidMemberName );
-					}
+					daw_json_ensure_at( colon != nullptr and *colon == ':',
+					                    ErrorReason::InvalidMemberName,
+					                    *r,
+					                    name );
 					r->pop( );
 					return json_class_constructor<value_type,
 					                              default_constructor<value_type>>(
@@ -1382,10 +1379,10 @@ namespace daw::json {
 						r = nullptr;
 						return *this;
 					}
-					if( DAW_UNLIKELY( event == nullptr or *event != ',' ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( *r, event, ErrorReason::InvalidEndOfValue );
-					}
+					daw_json_ensure_at( event != nullptr and *event == ',',
+					                    ErrorReason::InvalidEndOfValue,
+					                    *r,
+					                    event );
 					r->pop( );
 					event = r->peek( );
 					if( event != nullptr and *event == '}' ) {
@@ -1414,10 +1411,10 @@ namespace daw::json {
 			inline json_result_t<Member> consume_array( reader<State> &r ) {
 				using Constructor = json_constructor_t<Member>;
 				auto const opening = r.peek( );
-				if( DAW_UNLIKELY( opening == nullptr or *opening != '[' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, opening, ErrorReason::InvalidArrayStart );
-				}
+				daw_json_ensure_at( opening != nullptr and *opening == '[',
+				                    ErrorReason::InvalidArrayStart,
+				                    r,
+				                    opening );
 				r.pop( );
 				auto state = r.state_at( opening, r.end( ) );
 				using iterator =
@@ -1430,10 +1427,10 @@ namespace daw::json {
 			inline json_result_t<Member> consume_kv( reader<State> &r ) {
 				using Constructor = json_constructor_t<Member>;
 				auto const opening = r.peek( );
-				if( DAW_UNLIKELY( opening == nullptr or *opening != '{' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, opening, ErrorReason::ExpectedKeyValueToStartWithBrace );
-				}
+				daw_json_ensure_at( opening != nullptr and *opening == '{',
+				                    ErrorReason::ExpectedKeyValueToStartWithBrace,
+				                    r,
+				                    opening );
 				r.pop( );
 				auto state = r.state_at( opening, r.end( ) );
 				using iterator = forward_kv_iterator<Member, State>;
@@ -1451,7 +1448,7 @@ namespace daw::json {
 				  forward_array_iterator<typename Member::json_class_t, State>;
 				using value_type =
 				  std::pair<json_result_t<typename Member::json_key_t> const,
-				            json_result_t<typename Member::json_value_t>>;
+					          json_result_t<typename Member::json_value_t>>;
 				using reference = value_type;
 				using pointer = arrow_proxy<value_type>;
 
@@ -1477,11 +1474,11 @@ namespace daw::json {
 			inline json_result_t<Member> consume_kv_array( reader<State> &r ) {
 				using Constructor = json_constructor_t<Member>;
 				auto const opening = r.peek( );
-				if( DAW_UNLIKELY( opening == nullptr or *opening != '[' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at(
-					  r, opening, ErrorReason::ExpectedKeyValueArrayToStartWithBracket );
-				}
+				daw_json_ensure_at(
+				  opening != nullptr and *opening == '[',
+				  ErrorReason::ExpectedKeyValueArrayToStartWithBracket,
+				  r,
+				  opening );
 				r.pop( );
 				auto state = r.state_at( opening, r.end( ) );
 				using iterator = forward_kv_array_iterator<Member, State>;
@@ -1506,10 +1503,8 @@ namespace daw::json {
 			template<typename Member, typename State>
 			inline json_result_t<Member> consume_variant( reader<State> &r ) {
 				auto const first = r.peek( );
-				if( DAW_UNLIKELY( first == nullptr ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, first, ErrorReason::UnexpectedEndOfData );
-				}
+				daw_json_ensure_at(
+				  first != nullptr, ErrorReason::UnexpectedEndOfData, r, first );
 				switch( *first ) {
 				case '{':
 					return consume_variant_value<JsonBaseParseTypes::Class, Member>( r );
@@ -1541,14 +1536,14 @@ namespace daw::json {
 			/// document.  Before the next entry, at next, it is not
 			template<typename State>
 			DAW_ATTRIB_INLINE void check_value_end( reader<State> const &r,
-			                                       char const *position,
-			                                       char const *next ) {
+			                                        char const *position,
+			                                        char const *next ) {
 				if constexpr( not State::is_unchecked_input ) {
-					if( DAW_UNLIKELY( position < next ) and *position == '\0' and
-					    next != r.end( ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( r, position, ErrorReason::InvalidEndOfValue );
-					}
+					daw_json_ensure_at( position >= next or *position != '\0' or
+					                      next == r.end( ),
+					                    ErrorReason::InvalidEndOfValue,
+					                    r,
+					                    position );
 				}
 			}
 
@@ -1558,9 +1553,10 @@ namespace daw::json {
 			/// values have their own entries after them.  At the end of the
 			/// document it is the caller's to check, as with the scalar parser
 			template<typename State>
-			DAW_ATTRIB_INLINE void check_unparsed_end( reader<State> const &r,
-			                                           typename State::iterator first,
-			                                           typename State::iterator next ) {
+			DAW_ATTRIB_INLINE void
+			check_unparsed_end( reader<State> const &r,
+			                    typename State::iterator first,
+			                    typename State::iterator next ) {
 				if constexpr( not State::is_unchecked_input ) {
 					if( *first == '{' or *first == '[' or *first == '"' or
 					    next == r.end( ) ) {
@@ -1569,10 +1565,10 @@ namespace daw::json {
 					auto state = r.state_at( first, next );
 					(void)skip_value<true>( state );
 					state.trim_left( );
-					if( DAW_UNLIKELY( state.first != next ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( r, state.first, ErrorReason::InvalidEndOfValue );
-					}
+					daw_json_ensure_at( state.first == next,
+					                    ErrorReason::InvalidEndOfValue,
+					                    r,
+					                    state.first );
 				}
 			}
 
@@ -1580,10 +1576,8 @@ namespace daw::json {
 			inline json_result_t<Member> consume_raw( reader<State> &r ) {
 				using Constructor = json_constructor_t<Member>;
 				auto const first = r.peek( );
-				if( DAW_UNLIKELY( first == nullptr ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, first, ErrorReason::UnexpectedEndOfData );
-				}
+				daw_json_ensure_at(
+				  first != nullptr, ErrorReason::UnexpectedEndOfData, r, first );
 				auto state = r.state_at( first, r.end( ) );
 				auto value = skip_value<true>( state );
 				skip_indexed_value( r );
@@ -1591,10 +1585,10 @@ namespace daw::json {
 					// As check_unparsed_end, with the skip above
 					auto const next = r.peek( );
 					state.trim_left( );
-					if( DAW_UNLIKELY( next != nullptr and state.first != next ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( r, state.first, ErrorReason::InvalidEndOfValue );
-					}
+					daw_json_ensure_at( next == nullptr or state.first == next,
+					                    ErrorReason::InvalidEndOfValue,
+					                    r,
+					                    state.first );
 				}
 				return construct_value<json_result_t<Member>, Constructor>(
 				  state, std::data( value ), std::size( value ) );
@@ -1606,10 +1600,8 @@ namespace daw::json {
 			template<typename Member, typename State>
 			inline json_result_t<Member> consume_scalar( reader<State> &r ) {
 				auto const first = r.peek( );
-				if( DAW_UNLIKELY( first == nullptr ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, first, ErrorReason::UnexpectedEndOfData );
-				}
+				daw_json_ensure_at(
+				  first != nullptr, ErrorReason::UnexpectedEndOfData, r, first );
 				skip_indexed_value<false>( r );
 				auto const next = r.peek( ) == nullptr ? r.end( ) : r.peek( );
 				check_unparsed_end( r, first, next );
@@ -1627,8 +1619,8 @@ namespace daw::json {
 				            ? ( slots.template emplace<Is>(
 				                  consume_value<std::tuple_element_t<Is, Members>>(
 				                    r ) ),
-				                true )
-				            : false ) or
+										    true )
+										: false ) or
 				        ... );
 			}
 
@@ -1648,8 +1640,7 @@ namespace daw::json {
 				}
 			}
 
-			template<typename Member, bool Ensured, typename State,
-			         std::size_t... Is>
+			template<typename Member, bool Ensured, typename State, std::size_t... Is>
 			inline json_result_t<Member>
 			consume_tuple( reader<State> &r, std::index_sequence<Is...> indices ) {
 				using members = typename tuple_members<Member>::types;
@@ -1657,10 +1648,10 @@ namespace daw::json {
 				using Constructor = json_constructor_t<Member>;
 				using slots_t = decltype( make_tuple_slots<members>( indices ) );
 				auto const opening = r.peek( );
-				if( DAW_UNLIKELY( opening == nullptr or *opening != '[' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, opening, ErrorReason::InvalidArrayStart );
-				}
+				daw_json_ensure_at( opening != nullptr and *opening == '[',
+				                    ErrorReason::InvalidArrayStart,
+				                    r,
+				                    opening );
 				r.pop( );
 				r.ensure_filled( entry_headroom );
 				auto slots = slots_t{ };
@@ -1684,10 +1675,10 @@ namespace daw::json {
 							r.pop( );
 							break;
 						}
-						if( DAW_UNLIKELY( event == nullptr or *event != ',' ) ) {
-							DAW_UNLIKELY_BRANCH
-							error_at( r, event, ErrorReason::InvalidEndOfValue );
-						}
+						daw_json_ensure_at( event != nullptr and *event == ',',
+						                    ErrorReason::InvalidEndOfValue,
+						                    r,
+						                    event );
 						r.pop( );
 						event = r.peek( );
 						if( event != nullptr and *event == ']' ) {
@@ -1723,10 +1714,10 @@ namespace daw::json {
 					c.closed = true;
 					return;
 				}
-				if( DAW_UNLIKELY( event == nullptr or *event != ',' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, event, ErrorReason::InvalidEndOfValue );
-				}
+				daw_json_ensure_at( event != nullptr and *event == ',',
+				                    ErrorReason::InvalidEndOfValue,
+				                    r,
+				                    event );
 				r.pop( );
 				event = r.peek( );
 				if( event != nullptr and *event == ']' ) {
@@ -1783,18 +1774,17 @@ namespace daw::json {
 			/// The members are read in mapping order, which is array order, straight
 			/// into the result's construction.  The elements of a braced list are
 			/// evaluated in order
-			template<typename Member, bool Ensured, typename State,
-			         std::size_t... Is>
+			template<typename Member, bool Ensured, typename State, std::size_t... Is>
 			inline json_result_t<Member> consume_tuple( reader<State> &r,
 			                                            std::index_sequence<Is...> ) {
 				using members = typename tuple_members<Member>::types;
 				using T = json_base_type_t<Member>;
 				using Constructor = json_constructor_t<Member>;
 				auto const opening = r.peek( );
-				if( DAW_UNLIKELY( opening == nullptr or *opening != '[' ) ) {
-					DAW_UNLIKELY_BRANCH
-					error_at( r, opening, ErrorReason::InvalidArrayStart );
-				}
+				daw_json_ensure_at( opening != nullptr and *opening == '[',
+				                    ErrorReason::InvalidArrayStart,
+				                    r,
+				                    opening );
 				r.pop( );
 				if constexpr( not Ensured ) {
 					r.ensure_filled( tuple_entries<members, 0> );
@@ -1824,12 +1814,12 @@ namespace daw::json {
 			/// byte to report
 			template<typename State>
 			DAW_ATTRIB_INLINE void check_no_control_chars( reader<State> const &r,
-			                                              char const *first,
-			                                              char const *const last ) {
+			                                               char const *first,
+			                                               char const *const last ) {
 				unsigned found = 0;
 				for( auto p = first; p < last; ++p ) {
-					found |= static_cast<unsigned>( static_cast<unsigned char>( *p ) <
-					                                0x20U );
+					found |=
+					  static_cast<unsigned>( static_cast<unsigned char>( *p ) < 0x20U );
 				}
 				if( DAW_UNLIKELY( found != 0 ) ) {
 					DAW_UNLIKELY_BRANCH
@@ -1916,8 +1906,7 @@ namespace daw::json {
 			/// Out of line, inline it has the common case save registers for it
 			template<typename JsonMember, typename ParseState>
 			[[nodiscard]] DAW_ATTRIB_NOINLINE json_result_t<JsonMember>
-			consume_bounded_integer( reader<ParseState> const &r,
-			                         index_type token ) {
+			consume_bounded_integer( reader<ParseState> const &r, index_type token ) {
 				constexpr auto type = JsonMember::expected_type;
 				auto const bounds = r.bounds( token );
 				// See the numbers in consume_value
@@ -1933,17 +1922,14 @@ namespace daw::json {
 			}
 
 			template<typename JsonMember, bool Ensured, typename ParseState>
-			inline json_result_t<JsonMember>
-			consume_value( reader<ParseState> &r ) {
+			inline json_result_t<JsonMember> consume_value( reader<ParseState> &r ) {
 				constexpr auto type = JsonMember::expected_type;
 				if constexpr( not forward_supported<JsonMember>( ) ) {
 					return consume_scalar<JsonMember>( r );
 				} else if constexpr( type == JsonParseTypes::Null ) {
 					auto const first = r.peek( );
-					if( DAW_UNLIKELY( first == nullptr ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( r, first, ErrorReason::UnexpectedEndOfData );
-					}
+					daw_json_ensure_at(
+					  first != nullptr, ErrorReason::UnexpectedEndOfData, r, first );
 					if( *first == 'n' ) {
 						auto const token = r.position++;
 						auto bounds = r.bounds( token );
@@ -1993,10 +1979,10 @@ namespace daw::json {
 				} else if constexpr( type == JsonParseTypes::Unknown ) {
 					return consume_raw<JsonMember>( r );
 				} else {
-					if( DAW_UNLIKELY( r.peek( ) == nullptr ) ) {
-						DAW_UNLIKELY_BRANCH
-						error_at( r, nullptr, ErrorReason::UnexpectedEndOfData );
-					}
+					daw_json_ensure_at( r.peek( ) != nullptr,
+					                    ErrorReason::UnexpectedEndOfData,
+					                    r,
+					                    nullptr );
 					auto const token = r.position++;
 					auto bounds = r.bounds( token );
 					if constexpr( is_whole_integer_member<JsonMember>( ) ) {
@@ -2032,17 +2018,18 @@ namespace daw::json {
 								auto state = number_state( bounds.first, r.end( ) );
 								daw_json_assert_weak(
 								  parse_policy_details::is_number_start( *state.first ),
-								  ErrorReason::InvalidNumberStart, state );
+								  ErrorReason::InvalidNumberStart,
+								  state );
 								auto result = construct_value<json_result_t<JsonMember>,
 								                              json_constructor_t<JsonMember>>(
 								  state,
 								  parse_real<json_base_type_t<JsonMember>, false>( state ) );
-								if( DAW_UNLIKELY( state.first != bounds.last ) and
-								    not parse_policy_details::at_end_of_item(
-								      *state.first ) ) {
-									DAW_UNLIKELY_BRANCH
-									error_at( r, state.first, ErrorReason::InvalidEndOfValue );
-								}
+								daw_json_ensure_at(
+								  state.first == bounds.last or
+								    parse_policy_details::at_end_of_item( *state.first ),
+								  ErrorReason::InvalidEndOfValue,
+								  r,
+								  state.first );
 								check_value_end( r, state.first, bounds.last );
 								return result;
 							} else {
@@ -2125,8 +2112,8 @@ namespace daw::json {
 			}
 
 			template<typename JsonMember, typename ParseState>
-			inline json_result_t<JsonMember> from_json_simd_impl(
-			  document_span_t<ParseState> doc ) {
+			inline json_result_t<JsonMember>
+			from_json_simd_impl( document_span_t<ParseState> doc ) {
 				// A root json_raw/json_value would only be given the whole document
 				if constexpr( not forward_supported<JsonMember>( ) or
 				              JsonMember::expected_type == JsonParseTypes::Unknown ) {
@@ -2140,10 +2127,10 @@ namespace daw::json {
 					auto result = consume_value<JsonMember>( r );
 					if constexpr( ParseState::must_verify_end_of_data_is_valid ) {
 						r.ensure_filled( 1 );
-						if( DAW_UNLIKELY( r.position != r.size ) ) {
-							DAW_UNLIKELY_BRANCH
-							error_at( r, r.peek( ), ErrorReason::InvalidEndOfValue );
-						}
+						daw_json_ensure_at( r.position == r.size,
+						                    ErrorReason::InvalidEndOfValue,
+						                    r,
+						                    r.peek( ) );
 					}
 					return result;
 				}

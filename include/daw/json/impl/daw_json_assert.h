@@ -195,6 +195,19 @@ namespace daw::json {
 		}                                                                      \
 	} while( false )
 
+/// @brief Ensure that Bool is true. If false report Reason at Position in the
+/// document of Reader, a from_json_simd reader. A null Position reports the
+/// end of the document.
+#define daw_json_ensure_at( Bool, Reason, Reader, Position )               \
+	do {                                                                     \
+		if( DAW_UNLIKELY( not( Bool ) ) ) DAW_UNLIKELY_BRANCH {                \
+			daw_static_warn_if( not( Bool ),                                     \
+			                    "Error handler will always be called: " #Bool ); \
+			::daw::json::json_details::simd_parse::error_at(                      \
+			  ( Reader ), ( Position ), ( Reason ) );                              \
+		}                                                                      \
+	} while( false )
+
 /// @brief Assert that Bool is true when in Checked Input mode If false pass
 /// rest of args to daw_json_error
 #if defined( DAW_HAS_IF_CONSTEVAL )
