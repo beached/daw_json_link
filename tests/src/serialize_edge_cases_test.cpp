@@ -66,7 +66,7 @@ namespace daw::json {
 	};
 
 	template<>
-	struct json_data_contract<Containers> {
+	struct json_data_contract<::Containers> {
 		static constexpr char arr[] = "arr";
 		static constexpr char kv[] = "kv";
 		static constexpr char none[] = "none";
@@ -76,7 +76,7 @@ namespace daw::json {
 		  json_key_value<kv, std::map<std::string, int>, int>,
 		  json_tuple<none, std::tuple<>>, json_tuple<pair, std::tuple<int, bool>>>;
 
-		static auto to_json_data( Containers const &v ) {
+		static auto to_json_data( ::Containers const &v ) {
 			return std::forward_as_tuple( v.arr, v.kv, v.none, v.pair );
 		}
 	};
