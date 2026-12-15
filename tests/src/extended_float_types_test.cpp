@@ -136,6 +136,16 @@ static void check_bits( std::string_view number, std::uint16_t bits ) {
 
 namespace dj = daw::json::json_details;
 
+/// to_json needs daw::uint128_t for the types Ryu serializes, other than the
+/// 16 bit ones
+template<typename T>
+inline constexpr bool can_serialize_v =
+#if defined( DAW_HAS_INT128 )
+  true;
+#else
+  not dj::is_ryu_format_v<T> or dj::is_16bit_fp_v<T>;
+#endif
+
 /// A member's JSON text and the correctly rounded value it parses to
 template<typename T>
 struct Member {
@@ -188,10 +198,13 @@ static void check_class_with( Member<A> const &a, Member<B> const &b,
 	ensure_members( simd_array[1], "simd array element out of order" );
 #endif
 
-	auto const out =
-	  daw::json::to_json( class_t{ a.value, b.value, c.value } );
-	ensure_members( daw::json::from_json<class_t>( out ),
-	                "round trip of " + out );
+	if constexpr( can_serialize_v<A> and can_serialize_v<B> and
+	              can_serialize_v<C> ) {
+		auto const out =
+		  daw::json::to_json( class_t{ a.value, b.value, c.value } );
+		ensure_members( daw::json::from_json<class_t>( out ),
+		                "round trip of " + out );
+	}
 }
 
 template<typename A, typename B, typename C>
