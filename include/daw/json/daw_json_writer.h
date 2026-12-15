@@ -316,13 +316,9 @@ namespace daw::json {
 				  ErrorReason::OutputError );
 
 				write_item_prefix( );
-				if constexpr( iterator_t::allow_escaped_names ) {
-					m_writer.put( '"' );
-					m_writer = json_details::encode_name( m_writer, name );
-					m_writer.write( "\":", m_writer.space );
-				} else {
-					m_writer.write( '"', name, "\":", m_writer.space );
-				}
+				m_writer.put( '"' );
+				m_writer = json_details::encode_name( m_writer, name );
+				m_writer.write( "\":", m_writer.space );
 				m_is_key_written = true;
 			}
 

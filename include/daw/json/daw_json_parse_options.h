@@ -96,10 +96,30 @@ namespace daw::json {
 				enum class MinifiedDocument : unsigned { no, yes }; // 1 bit
 
 				///
-				///@brief Allow the escape character '\' in names.  This forces a slower
-				/// parser and is generally not needed.  The default is no, and the end
-				/// of string matching only needs to look for a `"`, not skip `\"` in
-				/// names.
+				///@brief Allow escapes in the document's member names.
+				///
+				/// Parsing, no: member names are compared as written, byte for byte,
+				/// and a name is read up to its first `"`.  A name with an escaped
+				/// quote in it is an error when the parser reads that name while
+				/// looking for a mapped member, and with CheckedParseMode::no it is
+				/// misread.  Members after the last mapped one are skipped as JSON, so
+				/// their names are not checked.  Other escapes are not errors, but the
+				/// name is compared as written, so a u escape for "v" does not match
+				/// the mapped name v.  A mapped name with a `"`, a backslash or a
+				/// control char does not compile, as it could never match.
+				///
+				/// Parsing, yes: the end of a name skips escaped quotes, and a name
+				/// with a backslash is decoded before it is compared with the mapped
+				/// names.  Mapped names are the decoded text, so the mapped name a"b
+				/// matches the document name with its quote escaped, and the mapped
+				/// name a matches one spelled with a u escape.  Names without a
+				/// backslash are compared as written.  JSON paths, as in
+				/// from_json( json, path ), compare their components with the decoded
+				/// names too.  Invalid escapes in names are errors.  json_value's
+				/// find_member, find_class_member and operator[] always compare as
+				/// written, find_member_decoded and find_class_member_decoded decode.
+				///
+				/// Output: no effect, member names are always escaped.
 				///
 				/// default: no
 				///

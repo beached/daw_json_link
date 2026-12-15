@@ -344,13 +344,13 @@ writer.write_value<char_ptr_strings>( ptrs ); // ["A\"da",null]
 
 See [Containers of character pointers](strings.md#containers-of-character-pointers).
 
-Member names are written as-is by default. To escape them, construct the
-writer with `daw::json::options::AllowEscapedNames::yes`:
+Member names are always escaped, so the output is valid JSON whatever a name
+holds:
 
 ```cpp
 auto result = std::string{ };
 {
-  auto writer = daw::json::json_writer<daw::json::options::AllowEscapedNames::yes>( result );
+  auto writer = daw::json::json_writer( result );
   writer.open_object( );
   writer.write_key_value( "na\"me", "A\"da" );
   writer.close_object( );
@@ -362,9 +362,6 @@ The result is:
 ```json
 {"na\"me":"A\"da"}
 ```
-
-Without `AllowEscapedNames::yes`, the same calls produce `{"na"me":"A\"da"}`,
-which is not valid JSON.
 
 ## Pretty Output
 

@@ -52,7 +52,7 @@ namespace daw::json {
 	};
 
 	template<>
-	struct json_data_contract<Containers> {
+	struct json_data_contract<::Containers> {
 		static constexpr char m[] = "m";
 		static constexpr char t[] = "t";
 		static constexpr char pairs[] = "pairs";

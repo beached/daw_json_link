@@ -992,6 +992,14 @@ namespace daw::json {
 			template<typename JsonMember, bool KnownBounds, typename ParseState>
 			[[nodiscard]] static constexpr json_result_t<JsonMember>
 			parse_value_sz_array( ParseState &parse_state ) {
+				// Class mappings give a sized array its size through
+				// sized_array_parser.  This is only reached when one is parsed on
+				// its own, e.g. from_json<json_sized_array_no_name<...>>, json_value
+				// as, or as an array/tuple element.  There is no class to find the
+				// size member in then, so it could never succeed
+				static_assert( daw::deduced_false_v<JsonMember>,
+				               "A sized array must be a member of a class mapping, its "
+				               "size member is looked up in that class" );
 
 				using size_member = dependent_member_t<JsonMember>;
 

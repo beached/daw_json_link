@@ -22,6 +22,10 @@
 #include <utility>
 #include <vector>
 
+#if __has_include( <stdfloat>)
+#include <stdfloat>
+#endif
+
 using daw::json::reflect;
 
 struct X {
@@ -87,6 +91,102 @@ struct daw::json::json_data_contract<NoRefl> {
 		return std::tuple{ nr.x * 2 };
 	}
 };
+
+// Floating point members, each type alone and mixed in one class.  The
+// expected values are literals of the member's type; rounding at the edges
+// is tested in extended_float_types_test
+struct[[= reflect]] OneFloat {
+	float v;
+	bool operator==( OneFloat const & ) const = default;
+};
+
+struct[[= reflect]] OneDouble {
+	double v;
+	bool operator==( OneDouble const & ) const = default;
+};
+
+struct[[= reflect]] OneLongDouble {
+	long double v;
+	bool operator==( OneLongDouble const & ) const = default;
+};
+
+struct[[= reflect]] Reals {
+	float f;
+	double d;
+	long double ld;
+	bool operator==( Reals const & ) const = default;
+};
+
+#if defined( __STDCPP_FLOAT16_T__ )
+struct[[= reflect]] OneFloat16 {
+	std::float16_t v;
+	bool operator==( OneFloat16 const & ) const = default;
+};
+
+struct[[= reflect]] HalfAndDouble {
+	std::float16_t x;
+	double y;
+	bool operator==( HalfAndDouble const & ) const = default;
+};
+#endif
+
+#if defined( __STDCPP_BFLOAT16_T__ )
+struct[[= reflect]] OneBFloat16 {
+	std::bfloat16_t v;
+	bool operator==( OneBFloat16 const & ) const = default;
+};
+#endif
+
+#if defined( __STDCPP_FLOAT32_T__ )
+struct[[= reflect]] OneFloat32 {
+	std::float32_t v;
+	bool operator==( OneFloat32 const & ) const = default;
+};
+#endif
+
+#if defined( __STDCPP_FLOAT64_T__ )
+struct[[= reflect]] OneFloat64 {
+	std::float64_t v;
+	bool operator==( OneFloat64 const & ) const = default;
+};
+#endif
+
+#if defined( __STDCPP_FLOAT128_T__ )
+struct[[= reflect]] OneFloat128 {
+	std::float128_t v;
+	bool operator==( OneFloat128 const & ) const = default;
+};
+#endif
+
+#if defined( __STDCPP_FLOAT16_T__ ) and defined( __STDCPP_BFLOAT16_T__ ) and \
+  defined( __STDCPP_FLOAT32_T__ ) and defined( __STDCPP_FLOAT64_T__ ) and   \
+  defined( __STDCPP_FLOAT128_T__ )
+#define DAW_REFL_TEST_ALL_REALS
+struct[[= reflect]] AllReals {
+	std::float16_t h;
+	std::bfloat16_t bf;
+	float f;
+	std::float32_t f32;
+	double d;
+	std::float64_t f64;
+	long double ld;
+	std::float128_t f128;
+	bool operator==( AllReals const & ) const = default;
+};
+#endif
+
+/// Parses doc, checks it against expected, and round trips it through to_json
+template<typename T>
+void check_reals( daw::string_view doc, T const &expected ) {
+	auto const parsed = daw::json::from_json<T>( doc );
+	daw_ensure( parsed == expected );
+	auto const parsed_array = daw::json::from_json_array<T>(
+	  "[" + std::string( doc.data( ), doc.size( ) ) + "]" );
+	daw_ensure( parsed_array.size( ) == 1 and parsed_array[0] == expected );
+	auto const out = daw::json::to_json( expected );
+	daw::println( "json: {}", out );
+	daw_ensure( daw::json::from_json<T>( out ) == expected );
+}
 
 enum class EFoo { AChoo, BlessYou };
 
@@ -579,6 +679,48 @@ int main( ) try {
 	  R"json({"values":["a","b"]})json" );
 	daw_ensure( populated_array.values ==
 	            std::vector<std::string>{ "a", "b" } );
+
+	check_reals( R"json({"v":1.5})json", OneFloat{ 1.5f } );
+	check_reals( R"json({"v":-0.25e-2})json", OneDouble{ -0.25e-2 } );
+	check_reals( R"json({"v":1e300})json", OneLongDouble{ 1e300L } );
+	check_reals( R"json({"f":-3.5,"d":0.1,"ld":2.75e10})json",
+	             Reals{ -3.5f, 0.1, 2.75e10L } );
+	check_reals( R"json({ "ld" : 2.75e10 , "d" : 0.1 , "f" : -3.5 })json",
+	             Reals{ -3.5f, 0.1, 2.75e10L } );
+#if defined( __STDCPP_FLOAT16_T__ )
+	check_reals( R"json({"v":65504})json", OneFloat16{ 65504.0f16 } );
+	check_reals( R"json({"x":-6.103515625e-5,"y":0.1})json",
+	             HalfAndDouble{ -6.103515625e-5f16, 0.1 } );
+	check_reals( R"json({"y":0.1,"x":1.5})json", HalfAndDouble{ 1.5f16, 0.1 } );
+#endif
+#if defined( __STDCPP_BFLOAT16_T__ )
+	check_reals( R"json({"v":-0.25})json", OneBFloat16{ -0.25bf16 } );
+#endif
+#if defined( __STDCPP_FLOAT32_T__ )
+	check_reals( R"json({"v":1.5e-3})json", OneFloat32{ 1.5e-3f32 } );
+#endif
+#if defined( __STDCPP_FLOAT64_T__ )
+	check_reals( R"json({"v":65.613616999999977})json",
+	             OneFloat64{ 65.613616999999977f64 } );
+#endif
+#if defined( __STDCPP_FLOAT128_T__ )
+	if constexpr( daw::json::json_details::has_precise_fallback_v<
+	                std::float128_t> ) {
+		check_reals( R"json({"v":0.1})json", OneFloat128{ 0.1f128 } );
+	}
+#endif
+#if defined( DAW_REFL_TEST_ALL_REALS )
+	{
+		auto const all = AllReals{ 1.5f16, -256.0bf16, 0.1f, 1e-3f32, 0.1,
+		                           -1e300f64, 0.1L, 0.25f128 };
+		check_reals(
+		  R"json({"h":1.5,"bf":-256,"f":0.1,"f32":1e-3,"d":0.1,"f64":-1e300,"ld":0.1,"f128":0.25})json",
+		  all );
+		check_reals(
+		  R"json({"f128":0.25,"ld":0.1,"f64":-1e300,"d":0.1,"f32":1e-3,"f":0.1,"bf":-256,"h":1.5})json",
+		  all );
+	}
+#endif
 
 	return EXIT_SUCCESS;
 } catch( daw::json::json_exception const &jex ) {

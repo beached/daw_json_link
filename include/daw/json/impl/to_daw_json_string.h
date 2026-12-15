@@ -727,15 +727,12 @@ namespace daw::json {
 		} // namespace utils
 
 		namespace json_details {
+			/// @brief Write a member name that is only known at runtime, escaped so
+			/// the output is valid JSON whatever the name holds
 			template<typename Writer, typename Name>
 			[[nodiscard]] DAW_ATTRIB_INLINE constexpr Writer
 			encode_name( Writer it, Name &&name ) {
-				if constexpr( Writer::allow_escaped_names ) {
-					return utils::copy_to_iterator<true>( it, DAW_FWD( name ) );
-				} else {
-					it.write( name );
-					return it;
-				}
+				return utils::copy_to_iterator<true>( it, DAW_FWD( name ) );
 			}
 
 			namespace enc_name_impl {

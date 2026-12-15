@@ -32,4 +32,17 @@ int main( ) {
 	std::cout << "Expected: " << expected_output << '\n';
 	std::cout << "  Result: " << result << '\n';
 	daw_ensure( expected_output == result );
+
+	// Names are escaped without the option too
+	auto default_result = std::string{ };
+	{
+		auto writer = daw::json::json_writer( default_result );
+		writer.open_object( );
+		writer.write_key_value( "na\"me", "A\"da" );
+		writer.write_key_value( "na\"me"s, "A\"da"s );
+		writer.write_key_value( "na\"me"sv, "A\"da"sv );
+		writer.close_object( );
+	}
+	std::cout << "  Default: " << default_result << '\n';
+	daw_ensure( expected_output == default_result );
 }
