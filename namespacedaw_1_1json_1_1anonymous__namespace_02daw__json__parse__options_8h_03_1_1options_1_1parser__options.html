@@ -90,7 +90,7 @@ Enumerations</h2></td></tr>
 <tr class="memitem:a40d70dc1be3d4434188a2165d5f48fd0" id="r_a40d70dc1be3d4434188a2165d5f48fd0"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a40d70dc1be3d4434188a2165d5f48fd0">AllowEscapedNames</a> : unsigned { <a class="el" href="#a40d70dc1be3d4434188a2165d5f48fd0a7fa3b767c460b54a2be4d49030b349c7">no</a>
 , <a class="el" href="#a40d70dc1be3d4434188a2165d5f48fd0aa6105c0a611b41b08f1209506350279e">yes</a>
  }</td></tr>
-<tr class="memdesc:a40d70dc1be3d4434188a2165d5f48fd0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allow the escape character '\' in names. This forces a slower parser and is generally not needed. The default is no, and the end of string matching only needs to look for a <span class="tt">"</span>, not skip <span class="tt">\"</span> in names.  <a href="#a40d70dc1be3d4434188a2165d5f48fd0">More...</a><br /></td></tr>
+<tr class="memdesc:a40d70dc1be3d4434188a2165d5f48fd0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allow escapes in the document's member names.  <a href="#a40d70dc1be3d4434188a2165d5f48fd0">More...</a><br /></td></tr>
 <tr class="memitem:a3ff5724fb63c942ed9f3cba49b5f5690" id="r_a3ff5724fb63c942ed9f3cba49b5f5690"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3ff5724fb63c942ed9f3cba49b5f5690">AllowStringMutation</a> : unsigned { <a class="el" href="#a3ff5724fb63c942ed9f3cba49b5f5690a7fa3b767c460b54a2be4d49030b349c7">no</a>
 , <a class="el" href="#a3ff5724fb63c942ed9f3cba49b5f5690aa6105c0a611b41b08f1209506350279e">yes</a>
  }</td></tr>
@@ -179,14 +179,17 @@ Enumerations</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Allow the escape character '\' in names. This forces a slower parser and is generally not needed. The default is no, and the end of string matching only needs to look for a <span class="tt">"</span>, not skip <span class="tt">\"</span> in names. </p>
+<p>Allow escapes in the document's member names. </p>
+<p>Parsing, no: member names are compared as written, byte for byte, and a name is read up to its first <span class="tt">"</span>. A name with an escaped quote in it is an error when the parser reads that name while looking for a mapped member, and with <a class="el" href="#a16aa08aaa4dc960f3ddeff2cb7d05b13a7fa3b767c460b54a2be4d49030b349c7">CheckedParseMode::no</a> it is misread. Members after the last mapped one are skipped as JSON, so their names are not checked. Other escapes are not errors, but the name is compared as written, so a u escape for "v" does not match the mapped name v. A mapped name with a <span class="tt">"</span>, a backslash or a control char does not compile, as it could never match.</p>
+<p>Parsing, yes: the end of a name skips escaped quotes, and a name with a backslash is decoded before it is compared with the mapped names. Mapped names are the decoded text, so the mapped name a"b matches the document name with its quote escaped, and the mapped name a matches one spelled with a u escape. Names without a backslash are compared as written. JSON paths, as in from_json( json, path ), compare their components with the decoded names too. Invalid escapes in names are errors. <a class="el" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__value__fwd_8h_03.html#a7be08708d2078cc829f3be0154a07d48" title="An untyped JSON value.">json_value</a>'s find_member, find_class_member and operator[] always compare as written, find_member_decoded and find_class_member_decoded decode.</p>
+<p>Output: no effect, member names are always escaped.</p>
 <p>default: no </p>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a40d70dc1be3d4434188a2165d5f48fd0a7fa3b767c460b54a2be4d49030b349c7" name="a40d70dc1be3d4434188a2165d5f48fd0a7fa3b767c460b54a2be4d49030b349c7"></a>no&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="a40d70dc1be3d4434188a2165d5f48fd0aa6105c0a611b41b08f1209506350279e" name="a40d70dc1be3d4434188a2165d5f48fd0aa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00106">106</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00126">126</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -249,7 +252,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="af4903a2804324ae0920485f8a8f86f96a344ba3d3819a3a44260eecaa90153d9f" name="af4903a2804324ae0920485f8a8f86f96a344ba3d3819a3a44260eecaa90153d9f"></a>elements_1024&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00180">180</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00200">200</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -311,7 +314,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="a239e33768330ca5c90db090dc0de8516aa6105c0a611b41b08f1209506350279e" name="a239e33768330ca5c90db090dc0de8516aa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00170">170</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00190">190</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -379,7 +382,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="a1d90e6e17c1708f39b379a09e6fdf2baaa6105c0a611b41b08f1209506350279e" name="a1d90e6e17c1708f39b379a09e6fdf2baaa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00148">148</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00168">168</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -410,7 +413,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="a3b13b5dac2c1dc2ced1ba51e3a3f3d08aa6105c0a611b41b08f1209506350279e" name="a3b13b5dac2c1dc2ced1ba51e3a3f3d08aa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00124">124</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00144">144</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -441,7 +444,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="adcf4c999a1ed0cfef9ab34e4e28d62bdaa6105c0a611b41b08f1209506350279e" name="adcf4c999a1ed0cfef9ab34e4e28d62bdaa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00116">116</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00136">136</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -503,7 +506,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="aabfb8a9d62508879f2891c1c13b93c0daa6105c0a611b41b08f1209506350279e" name="aabfb8a9d62508879f2891c1c13b93c0daa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00141">141</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00161">161</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -569,7 +572,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="a0fd6bff0687d1181075c2ae86ae12377aa6105c0a611b41b08f1209506350279e" name="a0fd6bff0687d1181075c2ae86ae12377aa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00201">201</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00221">221</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -600,7 +603,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="a80864bc246be37089cce117142b4bd59aa6105c0a611b41b08f1209506350279e" name="a80864bc246be37089cce117142b4bd59aa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00158">158</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00178">178</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>
@@ -631,7 +634,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="afa1fb40f999b16e1946c916fe64c4e81aa6105c0a611b41b08f1209506350279e" name="afa1fb40f999b16e1946c916fe64c4e81aa6105c0a611b41b08f1209506350279e"></a>yes&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00133">133</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="daw__json__parse__options_8h_source.html#l00153">153</a> of file <a class="el" href="daw__json__parse__options_8h_source.html">daw_json_parse_options.h</a>.</p>
 
 </div>
 </div>

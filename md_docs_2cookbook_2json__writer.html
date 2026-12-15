@@ -85,7 +85,7 @@ $(function() {
 <div class="line"><span class="keyword">auto</span> result = std::string{ };</div>
 <div class="line"><span class="keyword">auto</span> writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>( result );</div>
 <div class="ttc" id="adaw__json__writer_8h_html"><div class="ttname"><a href="daw__json__writer_8h.html">daw_json_writer.h</a></div></div>
-<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03_html_a144ca578f22f25b4286a9d77ac6821cc"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::anonymous_namespace{daw_json_writer.h}::json_writer</a></div><div class="ttdeci">constexpr auto json_writer(WriterType &amp;&amp;writer DAW_LIFETIME_BOUND)</div><div class="ttdef"><b>Definition</b> <a href="daw__json__writer_8h_source.html#l00523">daw_json_writer.h:523</a></div></div>
+<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03_html_a144ca578f22f25b4286a9d77ac6821cc"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::anonymous_namespace{daw_json_writer.h}::json_writer</a></div><div class="ttdeci">constexpr auto json_writer(WriterType &amp;&amp;writer DAW_LIFETIME_BOUND)</div><div class="ttdef"><b>Definition</b> <a href="daw__json__writer_8h_source.html#l00519">daw_json_writer.h:519</a></div></div>
 </div><!-- fragment --><p>For example, a writer can write directly to standard output:</p>
 <div class="fragment"><div class="line"><span class="keyword">auto</span> stream_writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>( std::cout );</div>
 <div class="line"><span class="keyword">auto</span> file_writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>( stdout );</div>
@@ -296,126 +296,84 @@ Strings, Characters, and Character Pointers</h1>
 <div class="line">    <span class="keywordtype">char</span> <span class="keyword">const</span> *, <a class="code hl_typedef" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a7c4e6c230ac0112cac58e058dc2c7c0a">daw::json::json_string_no_name&lt;daw::string_view&gt;</a>&gt;&gt;;</div>
 <div class="line"> </div>
 <div class="line">writer.write_value&lt;char_ptr_strings&gt;( ptrs ); <span class="comment">// [&quot;A\&quot;da&quot;,null]</span></div>
-<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a111512bec5ae82a7d979eeaf0053d47e"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a111512bec5ae82a7d979eeaf0053d47e">daw::json::anonymous_namespace{daw_json_link_types.h}::json_array_no_name</a></div><div class="ttdeci">json_base::json_array&lt; JsonElement, Container, Constructor &gt; json_array_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l01742">daw_json_link_types.h:1742</a></div></div>
+<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a111512bec5ae82a7d979eeaf0053d47e"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a111512bec5ae82a7d979eeaf0053d47e">daw::json::anonymous_namespace{daw_json_link_types.h}::json_array_no_name</a></div><div class="ttdeci">json_base::json_array&lt; JsonElement, Container, Constructor &gt; json_array_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l01756">daw_json_link_types.h:1756</a></div></div>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a7c4e6c230ac0112cac58e058dc2c7c0a"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a7c4e6c230ac0112cac58e058dc2c7c0a">daw::json::anonymous_namespace{daw_json_link_types.h}::json_string_no_name</a></div><div class="ttdeci">json_base::json_string&lt; T, Options, Constructor &gt; json_string_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00937">daw_json_link_types.h:937</a></div></div>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_af29bfea8a2d42c20218f98afde541395"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#af29bfea8a2d42c20218f98afde541395">daw::json::anonymous_namespace{daw_json_link_types.h}::json_nullable_no_name</a></div><div class="ttdeci">json_base::json_nullable&lt; T, JsonMember, JsonNullable::NullVisible, Constructor, IsNull &gt; json_nullable_no_name</div><div class="ttdoc">Mark a member as nullable.</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l01132">daw_json_link_types.h:1132</a></div></div>
 </div><!-- fragment --><p>See <a href="strings.md#containers-of-character-pointers">Containers of character pointers</a>.</p>
-<p>Member names are written as-is by default. To escape them, construct the writer with <span class="tt">daw::json::options::AllowEscapedNames::yes</span>:</p>
+<p>Member names are always escaped, so the output is valid JSON whatever a name holds:</p>
 <div class="fragment"><div class="line"><span class="keyword">auto</span> result = std::string{ };</div>
 <div class="line">{</div>
-<div class="line">  <span class="keyword">auto</span> writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer&lt;daw::json::options::AllowEscapedNames::yes&gt;</a>( result );</div>
+<div class="line">  <span class="keyword">auto</span> writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>( result );</div>
 <div class="line">  writer.open_object( );</div>
 <div class="line">  writer.write_key_value( <span class="stringliteral">&quot;na\&quot;me&quot;</span>, <span class="stringliteral">&quot;A\&quot;da&quot;</span> );</div>
 <div class="line">  writer.close_object( );</div>
 <div class="line">}</div>
 </div><!-- fragment --><p>The result is:</p>
 <div class="fragment"><div class="line">{&quot;na\&quot;me&quot;:&quot;A\&quot;da&quot;}</div>
-</div><!-- fragment --><p>Without <span class="tt">AllowEscapedNames::yes</span>, the same calls produce <span class="tt">{"na"me":"A\"da\"}&lt;/tt&gt;,
-which is not valid JSON.
-
-@section autotoc_md70 Pretty Output
-
-Serialization policy flags are template arguments to &lt;tt&gt;json_writer&lt;/tt&gt;. For
-example, enable pretty output as follows:
-
-@icode{cpp} 
-auto result = std::string{ };
-{
-  auto writer = daw::json::json_writer&lt;
-    daw::json::options::SerializationFormat::Pretty&gt;( result );
-
-  writer.open_object( );
-  writer.write_key_value( "answer", 42 );
-  writer.add_key( "values" );
-  writer.open_array( );
-  writer.write_array_values( { 1, 2, 3 } );
-  writer.close_array( );
-  writer.close_object( );
-}
-@endicode 
-
-The result is:
-
-@icode{json} 
-{
-  "answer": 42,
-  "values": [
-    1,
-    2,
-    3
-  ]
-}
-@endicode 
-
-See @ref "/home/runner/work/daw_json_link/daw_json_link/docs/cookbook/output_options.md" "Output Options" for the available serialization policy
-flags.
-
-@section autotoc_md71 Automatic Completion and Missing Values
-
-Explicitly closing every object and array makes the intended structure clear,
-but the writer also closes open containers when it is destroyed:
-
-@icode{cpp} 
-auto result = std::string{ };
-{
-  auto writer = daw::json::json_writer( result );
-  writer.open_object( );
-  writer.write_key_value( "answer", 42 );
-} // Completes the object.
-@endicode 
-
-If an object key has no value when another key is added, the object is closed,
-or the writer is destroyed, its value is written as &lt;tt&gt;null&lt;/tt&gt;:
-
-@icode{cpp} 
-auto result = std::string{ };
-{
-  auto writer = daw::json::json_writer( result );
-  writer.open_object( );
-  writer.add_key( "missing" );
-  writer.close_object( );
-}
-@endicode 
-
-The result is:
-
-@icode{json} 
-{"missing":null}
-@endicode 
-
-Call &lt;tt&gt;finalize()&lt;/tt&gt; to perform the same completion explicitly before the writer
-is destroyed. It writes &lt;tt&gt;null&lt;/tt&gt; for a pending object key and closes all open
-objects and arrays:
-
-@icode{cpp} 
-auto result = std::string{ };
-auto writer = daw::json::json_writer( result );
-writer.open_object( );
-writer.write_key_value( "answer", 42 );
-writer.finalize( );
-@endicode 
-
-@section autotoc_md72 Reusing a Writer
-
-Call &lt;tt&gt;reset()&lt;/tt&gt; to finish the current document and reset the writer state so
-another root JSON value can be appended to the same output. &lt;tt&gt;reset()&lt;/tt&gt; calls
-&lt;tt&gt;finalize()&lt;/tt&gt;, so it writes &lt;tt&gt;null&lt;/tt&gt; for a pending object key and closes every
-open object and array. It does not clear or otherwise modify output that has
-already been written.
-
-@icode{cpp} 
-auto result = std::string{ };
-auto writer = daw::json::json_writer( result );
-
-writer.open_object( );
-writer.write_key_value( "answer", 42 );
-writer.reset( ); // Completes the first document.
-
-writer.write_value( true );
-writer.finalize( );
-@endicode 
-
-Here, &lt;tt&gt;result&lt;/tt&gt; is &lt;tt&gt;{\"answer\":42}true</span>. Add any separator required by the surrounding output format before writing the next root value.</p>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md70"></a>
+Pretty Output</h1>
+<p>Serialization policy flags are template arguments to <span class="tt">json_writer</span>. For example, enable pretty output as follows:</p>
+<div class="fragment"><div class="line"><span class="keyword">auto</span> result = std::string{ };</div>
+<div class="line">{</div>
+<div class="line">  <span class="keyword">auto</span> writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>&lt;</div>
+<div class="line">    daw::json::options::SerializationFormat::Pretty&gt;( result );</div>
+<div class="line"> </div>
+<div class="line">  writer.open_object( );</div>
+<div class="line">  writer.write_key_value( <span class="stringliteral">&quot;answer&quot;</span>, 42 );</div>
+<div class="line">  writer.add_key( <span class="stringliteral">&quot;values&quot;</span> );</div>
+<div class="line">  writer.open_array( );</div>
+<div class="line">  writer.write_array_values( { 1, 2, 3 } );</div>
+<div class="line">  writer.close_array( );</div>
+<div class="line">  writer.close_object( );</div>
+<div class="line">}</div>
+</div><!-- fragment --><p>The result is:</p>
+<div class="fragment"><div class="line">{</div>
+<div class="line">  &quot;answer&quot;: 42,</div>
+<div class="line">  &quot;values&quot;: [</div>
+<div class="line">    1,</div>
+<div class="line">    2,</div>
+<div class="line">    3</div>
+<div class="line">  ]</div>
+<div class="line">}</div>
+</div><!-- fragment --><p>See <a class="el" href="md_docs_2cookbook_2output__options.html">Output Options</a> for the available serialization policy flags.</p>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md71"></a>
+Automatic Completion and Missing Values</h1>
+<p>Explicitly closing every object and array makes the intended structure clear, but the writer also closes open containers when it is destroyed:</p>
+<div class="fragment"><div class="line"><span class="keyword">auto</span> result = std::string{ };</div>
+<div class="line">{</div>
+<div class="line">  <span class="keyword">auto</span> writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>( result );</div>
+<div class="line">  writer.open_object( );</div>
+<div class="line">  writer.write_key_value( <span class="stringliteral">&quot;answer&quot;</span>, 42 );</div>
+<div class="line">} <span class="comment">// Completes the object.</span></div>
+</div><!-- fragment --><p>If an object key has no value when another key is added, the object is closed, or the writer is destroyed, its value is written as <span class="tt">null</span>:</p>
+<div class="fragment"><div class="line"><span class="keyword">auto</span> result = std::string{ };</div>
+<div class="line">{</div>
+<div class="line">  <span class="keyword">auto</span> writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>( result );</div>
+<div class="line">  writer.open_object( );</div>
+<div class="line">  writer.add_key( <span class="stringliteral">&quot;missing&quot;</span> );</div>
+<div class="line">  writer.close_object( );</div>
+<div class="line">}</div>
+</div><!-- fragment --><p>The result is:</p>
+<div class="fragment"><div class="line">{&quot;missing&quot;:null}</div>
+</div><!-- fragment --><p>Call <span class="tt">finalize()</span> to perform the same completion explicitly before the writer is destroyed. It writes <span class="tt">null</span> for a pending object key and closes all open objects and arrays:</p>
+<div class="fragment"><div class="line"><span class="keyword">auto</span> result = std::string{ };</div>
+<div class="line"><span class="keyword">auto</span> writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>( result );</div>
+<div class="line">writer.open_object( );</div>
+<div class="line">writer.write_key_value( <span class="stringliteral">&quot;answer&quot;</span>, 42 );</div>
+<div class="line">writer.finalize( );</div>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md72"></a>
+Reusing a Writer</h1>
+<p>Call <span class="tt">reset()</span> to finish the current document and reset the writer state so another root JSON value can be appended to the same output. <span class="tt">reset()</span> calls <span class="tt">finalize()</span>, so it writes <span class="tt">null</span> for a pending object key and closes every open object and array. It does not clear or otherwise modify output that has already been written.</p>
+<div class="fragment"><div class="line"><span class="keyword">auto</span> result = std::string{ };</div>
+<div class="line"><span class="keyword">auto</span> writer = <a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__writer_8h_03.html#a144ca578f22f25b4286a9d77ac6821cc">daw::json::json_writer</a>( result );</div>
+<div class="line"> </div>
+<div class="line">writer.open_object( );</div>
+<div class="line">writer.write_key_value( <span class="stringliteral">&quot;answer&quot;</span>, 42 );</div>
+<div class="line">writer.reset( ); <span class="comment">// Completes the first document.</span></div>
+<div class="line"> </div>
+<div class="line">writer.write_value( <span class="keyword">true</span> );</div>
+<div class="line">writer.finalize( );</div>
+</div><!-- fragment --><p>Here, <span class="tt">result</span> is <span class="tt">{"answer":42}true</span>. Add any separator required by the surrounding output format before writing the next root value.</p>
 <h1 class="doxsection"><a class="anchor" id="autotoc_md73"></a>
 Operation Rules</h1>
 <ul>
