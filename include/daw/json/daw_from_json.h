@@ -293,7 +293,7 @@ namespace daw::json {
 				--last;
 			}
 			auto jv = basic_json_value( ParseState( first, last ) );
-			jv = jv.find_member( member_path );
+			jv = json_details::find_member_by_path( jv, member_path );
 
 			if constexpr( json_details::is_json_nullable_v<json_member> ) {
 				if( not jv ) {
@@ -403,7 +403,7 @@ namespace daw::json {
 			}
 			auto jv = basic_json_value(
 			  ParseState( first, last, first, last ).with_allocator( alloc ) );
-			jv = jv.find_member( member_path );
+			jv = json_details::find_member_by_path( jv, member_path );
 
 			if constexpr( json_details::is_json_nullable_v<json_member> ) {
 				if( not jv ) {
@@ -551,7 +551,7 @@ namespace daw::json {
 			                                old_parse_state.class_last,
 			                                old_parse_state.get_allocator( ) ) );
 
-			jv = jv.find_member( member_path );
+			jv = json_details::find_member_by_path( jv, member_path );
 
 			if constexpr( json_details::is_json_nullable_v<json_member> ) {
 				if( not jv ) {
@@ -741,7 +741,7 @@ namespace daw::json {
 				--last;
 			}
 			auto jv = basic_json_value( ParseState( first, last ) );
-			jv = jv.find_member( member_path );
+			jv = json_details::find_member_by_path( jv, member_path );
 
 			if constexpr( json_details::is_json_nullable_v<parser_t> ) {
 				if( not jv ) {

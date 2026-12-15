@@ -1220,6 +1220,20 @@ namespace daw::json {
 				static constexpr daw::string_view json_path = JsonPath;
 				static_assert( not json_path.empty( ),
 				               "json_submember requires a non-empty JsonPath" );
+				static_assert(
+				  [] {
+					  // An odd number of trailing backslashes leaves the last one
+					  // escaping nothing
+					  bool unpaired = false;
+					  auto n = std::size( json_path );
+					  while( n > 0 and json_path[n - 1U] == '\\' ) {
+						  unpaired = not unpaired;
+						  --n;
+					  }
+					  return not unpaired;
+				  }( ),
+				  "json_submember JsonPath ends in a backslash that escapes "
+				  "nothing.  Write \\\\ for a backslash at the end of a name" );
 
 				using parse_to_t = json_details::json_result_t<member_type>;
 				static constexpr auto expected_type = JsonParseTypes::Submember;

@@ -371,6 +371,51 @@ namespace daw::json {
 		  basic_json_value_iterator<PolicyFlags, Allocator> )
 		  -> basic_json_value_iterator_range<PolicyFlags, Allocator>;
 
+		namespace json_details {
+			/// @brief Find the class member/array element at json_path from jv.
+			/// find_class( jv, name ) finds a member of the class jv by a path
+			/// component
+			template<json_options_t PolicyFlags, typename Allocator,
+			         typename FindClassMember>
+			[[nodiscard]] constexpr basic_json_value<PolicyFlags, Allocator>
+			find_json_value_path( basic_json_value<PolicyFlags, Allocator> jv,
+			                      daw::string_view json_path,
+			                      FindClassMember find_class ) {
+				while( not json_path.empty( ) and jv ) {
+					auto member = [&] {
+						if( json_path.front( ) == '[' ) {
+							return json_path.pop_front_until( ']' );
+						}
+						return json_path.pop_front_until( escaped_any_of<'.', '['>{ },
+						                                  nodiscard );
+					}( );
+					if( not json_path.empty( ) and json_path.front( ) == '.' ) {
+						json_path.remove_prefix( );
+					}
+					// An empty component, as in ".x" or "a..b", is the member named ""
+					if( not member.empty( ) and member.front( ) == '[' ) {
+						member.remove_prefix( );
+						auto index_ps =
+						  TryDefaultParsePolicy<BasicParsePolicy<PolicyFlags>>(
+						    std::data( member ), daw::data_end( member ) )
+						    .with_allocator( jv.m_parse_state.get_allocator( ) );
+						auto const index =
+						  json_details::unsigned_parser<std::size_t,
+						                                options::JsonRangeCheck::Never,
+						                                true>( index_ps );
+
+						jv = jv.find_element( index );
+						if( not json_path.empty( ) and json_path.front( ) == '.' ) {
+							json_path.remove_prefix( );
+						}
+						continue;
+					}
+					jv = find_class( jv, member );
+				}
+				return jv;
+			}
+		} // namespace json_details
+
 		/// @brief A non-owning container for arbitrary JSON values that allows
 		/// movement/iteration through
 		/// @tparam ParseState see IteratorRange
@@ -456,7 +501,9 @@ namespace daw::json {
 				return iterator( );
 			}
 
-			/// @brief Query the current class for a named member.
+			/// @brief Query the current class for a named member.  Names are
+			/// compared as written in the document.  In name, a backslash makes the
+			/// next char literal, so two of them are a backslash
 			/// @param name Name of member to find
 			/// @return The first member with matching name or an empty
 			/// basic_json_value
@@ -471,22 +518,9 @@ namespace daw::json {
 						return daw::algorithm::find_if(
 						  begin( ), end( ), [name]( auto const &jp ) {
 							  assert( jp.name );
-							  auto f0 = std::data( name );
-							  auto const l0 = daw::data_end( name );
-							  auto f1 = std::data( *jp.name );
-							  auto const l1 = daw::data_end( *jp.name );
-							  while( f0 != l0 and f1 != l1 ) {
-								  if( *f0 == '\\' ) {
-									  ++f0;
-									  continue;
-								  }
-								  if( *f0 != *f1 ) {
-									  return false;
-								  }
-								  ++f0;
-								  ++f1;
-							  }
-							  return f0 == l0 and f1 == l1;
+							  return json_details::json_path_compare(
+							    name, daw::string_view( std::data( *jp.name ),
+							                            std::size( *jp.name ) ) );
 						  } );
 					} else {
 						return daw::algorithm::find_if(
@@ -507,44 +541,15 @@ namespace daw::json {
 			/// json_path
 			[[nodiscard]] constexpr basic_json_value
 			find_member( daw::string_view json_path ) const {
-				auto jv = *this;
-				while( not json_path.empty( ) and jv ) {
-					auto member = [&] {
-						if( json_path.front( ) == '[' ) {
-							return json_path.pop_front_until( ']' );
-						}
-						return json_path.pop_front_until( escaped_any_of<'.', '['>{ },
-						                                  nodiscard );
-					}( );
-					if( not json_path.empty( ) and json_path.front( ) == '.' ) {
-						json_path.remove_prefix( );
-					}
-					// An empty component, as in ".x" or "a..b", is the member named ""
-					if( not member.empty( ) and member.front( ) == '[' ) {
-						member.remove_prefix( );
-						auto index_ps =
-						  TryDefaultParsePolicy<BasicParsePolicy<PolicyFlags>>(
-						    std::data( member ), daw::data_end( member ) )
-						    .with_allocator( m_parse_state.get_allocator( ) );
-						auto const index =
-						  json_details::unsigned_parser<std::size_t,
-						                                options::JsonRangeCheck::Never,
-						                                true>( index_ps );
-
-						jv = jv.find_element( index );
-						if( not json_path.empty( ) and json_path.front( ) == '.' ) {
-							json_path.remove_prefix( );
-						}
-						continue;
-					}
-					jv = jv.find_class_member( member );
-				}
-				return jv;
+				return json_details::find_json_value_path(
+				  *this, json_path, []( basic_json_value const &jv, daw::string_view name ) {
+					  return jv.find_class_member( name );
+				  } );
 			}
 
 			/// @brief Query the current class for the member whose decoded name is
 			/// decoded_name.  Escapes in the document's names are decoded as they
-			/// are compared, stopping at the first char that differs, so "a\"b" and
+			/// are compared, and invalid ones are errors, so "a\"b" and
 			/// "a" in the document match a"b and a.  decoded_name is literal
 			/// text and has no escapes of its own
 			/// @return The first member with matching name or an empty
@@ -857,6 +862,51 @@ namespace daw::json {
 			template<json_options_t PolicyFlags, typename Allocator>
 			inline constexpr bool
 			  is_string_view_like_v<basic_json_value<PolicyFlags, Allocator>> = false;
+
+			/// @brief The first member of the class jv whose name matches the JSON
+			/// path component name, compared by json_path_compare.  The document's
+			/// names are decoded first with options::AllowEscapedNames::yes
+			template<json_options_t PolicyFlags, typename Allocator>
+			[[nodiscard]] constexpr basic_json_value<PolicyFlags, Allocator>
+			find_class_member_by_path( basic_json_value<PolicyFlags, Allocator> const &jv,
+			                           daw::string_view name ) {
+				if( jv.type( ) != JsonBaseParseTypes::Class ) {
+					return basic_json_value<PolicyFlags, Allocator>{ };
+				}
+				auto const &parse_state = jv.m_parse_state;
+				auto pos = daw::algorithm::find_if(
+				  jv.begin( ), jv.end( ), [&]( auto const &jp ) {
+					  assert( jp.name );
+					  return json_path_compare(
+					    name,
+					    daw::string_view( std::data( *jp.name ), std::size( *jp.name ) ),
+					    parse_state );
+				  } );
+				if( pos == jv.end( ) ) {
+					return basic_json_value<PolicyFlags, Allocator>( );
+				}
+				return ( *pos ).value;
+			}
+
+			/// @brief jv.find_member( json_path ), except that with
+			/// options::AllowEscapedNames::yes the document's member names are
+			/// decoded before they are compared with the path.  For lookups whose
+			/// parse flags come from the caller, as in the from_json path overloads.
+			/// The path's syntax is the same either way
+			template<json_options_t PolicyFlags, typename Allocator>
+			[[nodiscard]] constexpr basic_json_value<PolicyFlags, Allocator>
+			find_member_by_path( basic_json_value<PolicyFlags, Allocator> const &jv,
+			                     daw::string_view json_path ) {
+				using json_value_t = basic_json_value<PolicyFlags, Allocator>;
+				if constexpr( json_value_t::ParseState::allow_escaped_names ) {
+					return find_json_value_path(
+					  jv, json_path, []( json_value_t const &v, daw::string_view name ) {
+						  return find_class_member_by_path( v, name );
+					  } );
+				} else {
+					return jv.find_member( json_path );
+				}
+			}
 		} // namespace json_details
 	} // namespace DAW_JSON_VER
 } // namespace daw::json

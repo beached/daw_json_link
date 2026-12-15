@@ -70,23 +70,6 @@ namespace daw::json {
 	};
 } // namespace daw::json
 
-struct TrailingEscapeSubmember {
-	int value;
-};
-
-namespace daw::json {
-	template<>
-	struct json_data_contract<TrailingEscapeSubmember> {
-		static constexpr char const data[] = "data";
-		static constexpr char const value_path[] = R"(value\)";
-		using type = json_member_list<json_submember<data, value_path, int>>;
-
-		static constexpr auto to_json_data( TrailingEscapeSubmember const &value ) {
-			return std::forward_as_tuple( value.value );
-		}
-	};
-} // namespace daw::json
-
 #if defined( DAW_JSON_CNTTP_JSON_NAME )
 using literal_submember = daw::json::json_submember<"object", "value", int>;
 static_assert( std::is_same_v<literal_submember::parse_to_t, int> );
@@ -118,19 +101,11 @@ int main( ) {
 	daw_ensure(
 	  escaped_path_serialized ==
 	  R"json({"data":{".leading":{"adjacent.[":{"na\"me":{"na\\me":42}}}}})json" );
+	// Path components are escaped without the option too
+	daw_ensure( daw::json::to_json( EscapedPathSubmember{ 42 } ) ==
+	            escaped_path_serialized );
 
 #if defined( DAW_USE_EXCEPTIONS )
-	bool trailing_escape_threw = false;
-	try {
-		(void)daw::json::to_json( TrailingEscapeSubmember{ 42 },
-		                          daw::json::options::output_flags<
-		                            daw::json::options::AllowEscapedNames::yes> );
-	} catch( daw::json::json_exception const &ex ) {
-		trailing_escape_threw = true;
-		daw_ensure( ex.reason_type( ) == daw::json::ErrorReason::OutputError );
-	}
-	daw_ensure( trailing_escape_threw );
-
 	bool nonzero_array_index_threw = false;
 	try {
 		(void)daw::json::to_json( value0 );

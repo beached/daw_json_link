@@ -88,8 +88,8 @@ namespace daw::json {
 
 			namespace name {
 				/// @brief Receives a decoded member name in a fixed buffer.  A name
-				/// longer than MaxSize cannot be any of the mapped names, so the
-				/// decode stops once the buffer is full
+				/// longer than MaxSize cannot be any of the mapped names, so it stops
+				/// taking chars once the buffer is full
 				template<std::size_t MaxSize>
 				struct name_buffer {
 					char data[MaxSize > 0 ? MaxSize : 1]{ };
@@ -180,15 +180,12 @@ namespace daw::json {
 					}
 				}
 
-				/// @brief Decode the escapes in the name between its quotes, raw, and
-				/// give the result to app one char at a time.  Returns false when app
-				/// stops taking chars.  Invalid escapes and unpaired surrogates are
-				/// errors.  With unchecked input, an escape that runs past the end of
-				/// the name stops the decode instead of reading past it
+				/// @brief decode_name, without checking the rest of the name once app
+				/// stops taking chars
 				template<typename ParseState, typename Appender>
 				[[nodiscard]] constexpr bool
-				decode_name( daw::string_view raw, Appender &app,
-				             ParseState const &parse_state ) {
+				decode_name_prefix( daw::string_view raw, Appender &app,
+				                    ParseState const &parse_state ) {
 					(void)parse_state;
 					char const *first = std::data( raw );
 					char const *const last = daw::data_end( raw );
@@ -250,8 +247,43 @@ namespace daw::json {
 					return true;
 				}
 
+				/// @brief Gives chars to app until it stops taking them, then takes
+				/// and drops the rest
+				template<typename Appender>
+				struct taking_appender {
+					Appender *app;
+					bool taking = true;
+
+					[[nodiscard]] constexpr bool operator( )( char c ) {
+						if( taking and not ( *app )( c ) ) {
+							taking = false;
+						}
+						return true;
+					}
+				};
+
+				/// @brief Decode the escapes in the name between its quotes, raw, and
+				/// give the result to app one char at a time.  Returns false when app
+				/// stops taking chars.  Invalid escapes and unpaired surrogates are
+				/// errors anywhere in the name, also after app stops taking chars.
+				/// With unchecked input nothing is checked, so the decode stops when app
+				/// does, and an escape that runs past the end of the name stops it
+				/// instead of reading past it
+				template<typename ParseState, typename Appender>
+				[[nodiscard]] constexpr bool
+				decode_name( daw::string_view raw, Appender &app,
+				             ParseState const &parse_state ) {
+					if constexpr( ParseState::is_unchecked_input ) {
+						return decode_name_prefix( raw, app, parse_state );
+					} else {
+						auto taking = taking_appender<Appender>{ &app };
+						(void)decode_name_prefix( raw, taking, parse_state );
+						return taking.taking;
+					}
+				}
+
 				/// @brief Takes decoded chars and checks them against expected.  Stops
-				/// the decode at the first char that differs, or once expected is used
+				/// taking chars at the first one that differs, or once expected is used
 				/// up
 				struct name_matcher {
 					char const *first;
@@ -268,18 +300,14 @@ namespace daw::json {
 
 				/// @brief Whether the member name raw, as written between its quotes in
 				/// the document, decodes to exactly decoded.  Names without escapes are
-				/// compared as is.  Decoding never lengthens a name, so a raw name
-				/// shorter than decoded cannot match.  The decode stops at the first
-				/// char that differs
+				/// compared as is.  A name with escapes is decoded to its end, so
+				/// invalid escapes are errors even when the name does not match
 				template<typename ParseState>
 				[[nodiscard]] constexpr bool
 				decoded_name_equal( daw::string_view raw, daw::string_view decoded,
 				                    ParseState const &parse_state ) {
 					if( not raw.contains( '\\' ) ) {
 						return raw == decoded;
-					}
-					if( std::size( raw ) < std::size( decoded ) ) {
-						return false;
 					}
 					auto matcher =
 					  name_matcher{ std::data( decoded ), daw::data_end( decoded ) };
@@ -433,21 +461,75 @@ namespace daw::json {
 			[[nodiscard]] static constexpr bool
 			json_path_compare( daw::string_view json_path_item,
 			                   daw::string_view member_name ) {
-				if( json_path_item.front( ) == '\\' ) {
-					json_path_item.remove_prefix( );
-				}
-				while( not json_path_item.empty( ) and not member_name.empty( ) ) {
-					if( json_path_item.front( ) != member_name.front( ) ) {
+				while( not json_path_item.empty( ) ) {
+					if( json_path_item.front( ) == '\\' ) {
+						json_path_item.remove_prefix( );
+						if( json_path_item.empty( ) ) {
+							// A trailing backslash escapes nothing, the path is malformed
+							return false;
+						}
+					}
+					if( member_name.empty( ) or
+					    json_path_item.front( ) != member_name.front( ) ) {
 						return false;
 					}
 					json_path_item.remove_prefix( );
-					if( not json_path_item.empty( ) and
-					    json_path_item.front( ) == '\\' ) {
-						json_path_item.remove_prefix( );
-					}
 					member_name.remove_prefix( );
 				}
-				return std::size( json_path_item ) == std::size( member_name );
+				return member_name.empty( );
+			}
+
+			namespace name {
+				/// @brief Takes the decoded chars of a member name and checks them
+				/// against a JSON path component, in which a backslash makes the next
+				/// char literal, as in json_path_compare.  Stops taking chars at the
+				/// first one that differs
+				struct path_item_matcher {
+					daw::string_view path;
+
+					[[nodiscard]] constexpr bool operator( )( char c ) {
+						if( not path.empty( ) and path.front( ) == '\\' ) {
+							path.remove_prefix( );
+						}
+						if( path.empty( ) or path.front( ) != c ) {
+							return false;
+						}
+						path.remove_prefix( );
+						return true;
+					}
+
+					/// Was all of the path component matched.  A trailing backslash is
+					/// left unmatched, as in json_path_compare
+					[[nodiscard]] constexpr bool done( ) const {
+						return path.empty( );
+					}
+				};
+			} // namespace name
+
+			/// @brief Compare a JSON path component with the member name, as
+			/// written between its quotes in the document.  With
+			/// options::AllowEscapedNames::yes the member name's escapes are decoded
+			/// first, otherwise it is compared as written.  Invalid escapes in the
+			/// member name are errors
+			template<typename ParseState>
+			[[nodiscard]] static constexpr bool
+			json_path_compare( daw::string_view json_path_item,
+			                   daw::string_view member_name,
+			                   ParseState const &parse_state ) {
+				if( json_path_item.empty( ) ) {
+					// The member named "", as in the json_value path ".x"
+					return member_name.empty( );
+				}
+				if constexpr( ParseState::allow_escaped_names ) {
+					if( member_name.contains( '\\' ) ) {
+						auto matcher = name::path_item_matcher{ json_path_item };
+						return name::decode_name( member_name, matcher, parse_state ) and
+						       matcher.done( );
+					}
+				} else {
+					(void)parse_state;
+				}
+				return json_path_compare( json_path_item, member_name );
 			}
 
 			template<typename Result, typename ForwardIterator>
@@ -533,7 +615,8 @@ namespace daw::json {
 							return false;
 						}
 						auto name = parse_name( parse_state );
-						while( not json_path_compare( pop_result.current, name ) ) {
+						while( not json_path_compare( pop_result.current, name,
+						                              parse_state ) ) {
 							(void)skip_value( parse_state );
 							parse_state.move_next_member_or_end( );
 							if( parse_state.empty( ) or parse_state.front( ) != '"' ) {

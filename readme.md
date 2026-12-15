@@ -286,7 +286,42 @@ See [Numbers](docs/cookbook/numbers.md) and [Member Options](docs/cookbook/membe
 ## Escaping/Unescaping of member names
 ###### [Top](#content)
 
-The library, currently, does not unescape/escape member names when serializing, they are expected to be valid and unescaped.  This may be a future optional addition, as it does have a cost.
+Member names in a mapping are the decoded text of the name.  Write them as normal C++ string literals, e.g. the member `a"b` is `"a\"b"` in C++.  Nothing in a mapping is decoded as JSON.
+
+### Parsing
+By default member names are compared as written in the document, byte for byte.  This is the fastest, and is correct for most JSON documents.
+* Without the option, a member name is read up to its first `"`.  A name with an escaped quote `\"` in it is an error when the parser reads that name while looking for a mapped member, and in unchecked mode it is misread.  Members after the last mapped one are skipped as JSON, so their names are not checked
+* Other escapes are not errors, but the name is compared as written, so `"\u0076"` does not match `v`
+* A mapping with a name that has a `"`, a `\` or a control character does not compile, as JSON must escape those and the name could never match
+
+With `options::AllowEscapedNames::yes`, a document member name with a `\` in it is decoded before it is compared.  Names without a `\` are still compared as written.
+```c++
+struct Quote {
+  int value;
+};
+
+namespace daw::json {
+  template<>
+  struct json_data_contract<Quote> {
+    static constexpr char const value[] = "a\"b";
+    using type = json_member_list<json_number<value, int>>;
+  };
+}
+
+auto q = daw::json::from_json<Quote>(
+  R"({"a\"b":1})",
+  daw::json::options::parse_flags<daw::json::options::AllowEscapedNames::yes> );
+```
+* Any spelling of a name matches, e.g. `"a\u0022b"` matches `a"b` too
+* [Member paths](#member-paths), as in `from_json( json, path )`, `json_array_iterator`, and `json_submember`, compare with the decoded names too
+* Invalid escapes and unpaired surrogates in names are errors
+* A `json_value` made from JSON text parses with `AllowEscapedNames::yes`, so `from_json` of it decodes names.  Its `find_member`, `find_class_member`, and `operator[]` compare names as written.  `find_member_decoded` and `find_class_member_decoded` compare with the decoded names, and `basic_json_pair::decoded_name( )` gives a member's decoded name
+
+### Escapes in member paths
+In a member path, `.` and `[` separate the parts.  A backslash makes the next character part of the name, e.g. the member `a.b` is the path `a\.b`, and a name with a backslash in it is written with `\\`.  A path that ends in a single backslash finds nothing, and in a `json_submember` it does not compile.
+
+### Serialization
+Member names are always escaped, so the output is valid JSON whatever a name holds.  This includes names given to `json_writer` at runtime and the names in a `json_submember` path.  `AllowEscapedNames` has no effect on output.
 
 ## Differences between C++17 and C++20
 ###### [Top](#content)
@@ -628,6 +663,8 @@ or
   }
 }
 ```
+
+A name with a `.`, `[`, `]`, or `\` in it escapes them with a backslash, see [Escaping/Unescaping of member names](#escapingunescaping-of-member-names).
 
 ## Comments
 Comments are supported when the parser policy for them is used. Currently, there are two forms of comment policies. 

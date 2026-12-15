@@ -11,8 +11,10 @@
 #include "defines.h"
 
 #include <daw/json/daw_from_json_simd.h>
+#include <daw/json/daw_json_iterator.h>
 #include <daw/json/daw_json_link.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -126,6 +128,56 @@ namespace {
 	struct EscapedTag {
 		std::variant<int, std::string> value;
 	};
+
+	/// A member found by a json_submember path
+	struct PathSubmember {
+		int value;
+	};
+
+	/// A sized array whose size member is found by a path from the start of
+	/// the class
+	struct PathSized {
+		std::optional<std::vector<int>> values;
+	};
+
+	/// A sized array whose size member has a name with path syntax in it
+	template<int I>
+	struct OddSized {
+		std::optional<std::vector<int>> values;
+	};
+
+	template<int>
+	struct odd_size_name;
+	template<>
+	struct odd_size_name<0> {
+		static constexpr char const value[] = "a.b";
+	};
+	template<>
+	struct odd_size_name<1> {
+		static constexpr char const value[] = "n[0]";
+	};
+	template<>
+	struct odd_size_name<2> {
+		static constexpr char const value[] = "x]";
+	};
+	template<>
+	struct odd_size_name<3> {
+		static constexpr char const value[] = "a\\b";
+	};
+	template<>
+	struct odd_size_name<4> {
+		static constexpr char const value[] = "a\\";
+	};
+
+	struct SizedVector {
+		template<typename Iterator>
+		std::vector<int> operator( )( Iterator first, Iterator last,
+		                              std::size_t size ) const {
+			auto result = std::vector<int>( first, last );
+			daw_ensure( result.size( ) == size );
+			return result;
+		}
+	};
 } // namespace
 
 template<>
@@ -150,6 +202,33 @@ struct daw::json::json_data_contract<EscapedTag> {
 	using type = json_member_list<
 	  json_tagged_variant<value, std::variant<int, std::string>,
 	                      json_number<tag, int>, TaggedSwitcher>>;
+};
+
+template<>
+struct daw::json::json_data_contract<PathSubmember> {
+	static constexpr char const data[] = "data";
+	static constexpr char const path[] = "obj.va\"l";
+	using type = json_member_list<json_submember<data, path, int>>;
+};
+
+template<int I>
+struct daw::json::json_data_contract<OddSized<I>> {
+	static constexpr char const values[] = "values";
+	using type = json_member_list<json_nullable<
+	  values, std::optional<std::vector<int>>,
+	  json_sized_array_no_name<
+	    int, json_number<odd_size_name<I>::value, std::size_t>,
+	    std::vector<int>, SizedVector>>>;
+};
+
+template<>
+struct daw::json::json_data_contract<PathSized> {
+	static constexpr char const size[] = "size";
+	static constexpr char const values[] = "values";
+	using type = json_member_list<json_nullable<
+	  values, std::optional<std::vector<int>>,
+	  json_sized_array_no_name<int, json_number<size, std::size_t>,
+	                           std::vector<int>, SizedVector>>>;
 };
 
 namespace {
@@ -260,6 +339,15 @@ namespace {
 		daw_ensure( parse_error<EscapedNames>(
 		              parser,
 		              R"({"a\"b":1,"c\\d":2,"\u00e9":3,"pl\qain":4})" ) !=
+		            daw::json::ErrorReason::Unknown );		// Also in an unknown name that is longer than any mapped name, or that
+		// differs before the invalid escape
+		daw_ensure( parse_error<EscapedNames>(
+		              parser,
+		              R"({"aaaaaaaa\q":0,"a\"b":1,"c\\d":2,"\u00e9":3,"plain":4})" ) !=
+		            daw::json::ErrorReason::Unknown );
+		daw_ensure( parse_error<EscapedNames>(
+		              parser,
+		              R"({"x\q":0,"a\"b":1,"c\\d":2,"\u00e9":3,"plain":4})" ) !=
 		            daw::json::ErrorReason::Unknown );
 	}
 #endif
@@ -298,6 +386,105 @@ namespace {
 		daw_ensure( not ( *arr.begin( ) ).decoded_name( ).has_value( ) );
 	}
 
+	/// JSON paths are compared with the decoded member names when parsing with
+	/// AllowEscapedNames::yes.  The path keeps its own syntax
+	void json_path_escaped_names( ) {
+		// from_json with a path
+		daw_ensure( daw::json::from_json<int>( R"({"\u0061":{"b\"c":5}})",
+		                                       "a.b\"c",
+		                                       escaped_names_flags ) == 5 );
+		daw_ensure( daw::json::from_json<int>( R"({"a\u002eb":1})", R"(a\.b)",
+		                                       escaped_names_flags ) == 1 );
+		daw_ensure( daw::json::from_json<int>( R"({"x":0,"a\\b":2})", R"(a\\b)",
+		                                       escaped_names_flags ) == 2 );
+		daw_ensure( daw::json::from_json<int>( R"({"\u00e9":3})",
+		                                       "\xc3\xa9",
+		                                       escaped_names_flags ) == 3 );
+		// The decode stops at the first char that differs, and a name that
+		// decodes to more than the path does not match
+		daw_ensure( daw::json::from_json<int>( R"({"\u0061x":1,"a":2})", "a",
+		                                       escaped_names_flags ) == 2 );
+		daw_ensure( daw::json::from_json<int>( R"({"\u0061\u0062":1,"a":2})",
+		                                       "a", escaped_names_flags ) == 2 );
+		// A backslash at the end of a name is escaped in the path
+		daw_ensure( daw::json::from_json<int>( R"({"b\\":1})", R"(b\\)",
+		                                       escaped_names_flags ) == 1 );
+		// An array index after an escaped name
+		daw_ensure( daw::json::from_json<int>( R"({"\u0061":[1,2,3]})", "a[2]",
+		                                       escaped_names_flags ) == 3 );
+
+		// Without the option names are compared as written
+		// and their escapes are not checked
+		daw_ensure( daw::json::from_json<int>( R"({"b\q":1,"a":2})", "a" ) == 2 );
+		daw_ensure( daw::json::from_json<int>( R"({"\u0061":1,"a":2})", "a" ) ==
+		            2 );
+
+		// json_array_range with a path
+		auto sum = 0;
+		for( int v : daw::json::json_array_range<
+		       int, daw::json::options::AllowEscapedNames::yes>(
+		       R"({"v\u0061ls":[1,2,3]})", "vals" ) ) {
+			sum += v;
+		}
+		daw_ensure( sum == 6 );
+
+		// json_submember paths
+		daw_ensure( daw::json::from_json<PathSubmember>(
+		              R"({"data":{"o\u0062j":{"va\"l":7}}})",
+		              escaped_names_flags )
+		              .value == 7 );
+
+		// The size of a sized array found from the start of the class
+		auto const sized = daw::json::from_json<PathSized>(
+		  R"({"values":[4,5],"\u0073ize":2})", escaped_names_flags );
+		daw_ensure( sized.values and sized.values->size( ) == 2 );
+
+		// The size member's name is a name, not a path
+		auto const dotted = daw::json::from_json<OddSized<0>>(
+		  R"({"values":[1,2],"a":{"b":5},"a.b":2})" );
+		daw_ensure( dotted.values and dotted.values->size( ) == 2 );
+		auto const indexed = daw::json::from_json<OddSized<1>>(
+		  R"({"n":[7],"values":[1],"n[0]":1})" );
+		daw_ensure( indexed.values and indexed.values->size( ) == 1 );
+		auto const bracket =
+		  daw::json::from_json<OddSized<2>>( R"({"values":[1,2,3],"x]":3})" );
+		daw_ensure( bracket.values and bracket.values->size( ) == 3 );
+		auto const backslash = daw::json::from_json<OddSized<3>>(
+		  R"({"values":[1,2],"ab":9,"a\\b":2})", escaped_names_flags );
+		daw_ensure( backslash.values and backslash.values->size( ) == 2 );
+		auto const trailing_backslash = daw::json::from_json<OddSized<4>>(
+		  R"({"values":[1],"a":5,"a\\":1})", escaped_names_flags );
+		daw_ensure( trailing_backslash.values and
+		            trailing_backslash.values->size( ) == 1 );
+	}
+
+	/// json_value::find_class_member compares names as written in the
+	/// document.  In the name looked for, a backslash makes the next char literal
+	void json_value_find_class_member_escapes( ) {
+		auto const jv =
+		  daw::json::json_value( R"({"a\\b":1,"ab":2,"a.b":3,"a\"b":4})" );
+		// a\\\\b is a\\b, as written in the document
+		daw_ensure( jv.find_class_member( R"(a\\\\b)" ).as<int>( ) == 1 );
+		daw_ensure( jv.find_class_member( "ab" ).as<int>( ) == 2 );
+		daw_ensure( jv.find_class_member( R"(a\.b)" ).as<int>( ) == 3 );
+		daw_ensure( jv.find_class_member( R"(a\\\"b)" ).as<int>( ) == 4 );
+		// The decoded name a\b is not how it is written
+		daw_ensure( not jv.find_class_member( R"(a\\b)" ) );
+		// find_member splits the path at unescaped delimiters only
+		daw_ensure( jv.find_member( R"(a\\\\b)" ).as<int>( ) == 1 );
+		daw_ensure( jv.find_member( R"(a\.b)" ).as<int>( ) == 3 );
+		daw_ensure( jv[R"(a\\\"b)"].as<int>( ) == 4 );
+
+		// A trailing backslash escapes nothing, the path is malformed and finds
+		// nothing.  An escaped backslash at the end is a backslash
+		auto const trailing =
+		  daw::json::json_value( R"({"a":1,"a\\":2})" );
+		daw_ensure( not trailing.find_class_member( R"(a\)" ) );
+		daw_ensure( not trailing.find_member( R"(a\)" ) );
+		daw_ensure( trailing.find_class_member( R"(a\\\\)" ).as<int>( ) == 2 );
+		daw_ensure( not trailing.find_class_member( R"(\)" ) );
+	}
+
 #if defined( DAW_USE_EXCEPTIONS )
 	template<typename F>
 	bool throws_json_exception( F &&f ) {
@@ -318,6 +505,55 @@ namespace {
 		  [] { return daw::json::from_json<std::string>( R"("a\qb")" ); } ) );
 		daw_ensure( throws_json_exception(
 		  [] { return daw::json::from_json<std::string>( R"("a\'b")" ); } ) );
+
+		// Found by a path only with the option
+		daw_ensure( throws_json_exception(
+		  [] { return daw::json::from_json<int>( R"({"\u0061":1})", "a" ); } ) );
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::from_json<PathSubmember>(
+			  R"({"data":{"o\u0062j":{"va\"l":7}}})" );
+		} ) );
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::from_json<PathSized>(
+			  R"({"values":[4,5],"\u0073ize":2})" );
+		} ) );
+		// A trailing backslash in a path finds nothing, with or without the
+		// option
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::from_json<int>( R"({"a":1})", R"(a\)" );
+		} ) );
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::from_json<int>( R"({"\u0061":1})", R"(a\)",
+			                                  escaped_names_flags );
+		} ) );
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::from_json<int>( R"({"b\\":1})", R"(b\)",
+			                                  escaped_names_flags );
+		} ) );
+		// Invalid escapes in names compared with a path are errors
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::from_json<int>( R"({"a\qb":1,"a":2})", "a",
+			                                  escaped_names_flags );
+		} ) );
+		// Also when the name differs before the invalid escape
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::from_json<int>( R"({"b\q":1,"a":2})", "a",
+			                                  escaped_names_flags );
+		} ) );
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::from_json<int>( R"({"ab\q":1,"a":2})", "a",
+			                                  escaped_names_flags );
+		} ) );
+		// find_class_member_decoded, also when the name is shorter than the one
+		// looked for
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::json_value( R"({"b\q":1,"a":2})" )
+			  .find_class_member_decoded( "a" );
+		} ) );
+		daw_ensure( throws_json_exception( [] {
+			return daw::json::json_value( R"({"b\q":1})" )
+			  .find_class_member_decoded( "abcdef" );
+		} ) );
 		daw_ensure( daw::json::from_json<std::string>(
 		              R"("\"\\\/\b\f\n\r\t\u0061")" ) == "\"\\/\b\f\n\r\ta" );
 	}
@@ -377,6 +613,8 @@ int main( )
 	parse_escaped_names( simd_parser{ } );
 #endif
 	json_pair_decoded_name( );
+	json_path_escaped_names( );
+	json_value_find_class_member_escapes( );
 
 #if defined( DAW_USE_EXCEPTIONS )
 	// Invalid escapes and unpaired surrogates are errors
