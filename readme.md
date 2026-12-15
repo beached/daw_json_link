@@ -288,6 +288,8 @@ See [Numbers](docs/cookbook/numbers.md) and [Member Options](docs/cookbook/membe
 
 Member names in a mapping are the decoded text of the name.  Write them as normal C++ string literals, e.g. the member `a"b` is `"a\"b"` in C++.  Nothing in a mapping is decoded as JSON.
 
+This includes JSON escapes.  A mapping name written as `"\\u00e9"` in C++ is the six characters `\u00e9`, not `é`.  It is written out as `"\\u00e9"` and does not match a document name `"\u00e9"`, even with `AllowEscapedNames::yes`.  To mean `é`, use the C++ escape `"\u00e9"`, or write `"é"` in a UTF-8 source file.
+
 ### Parsing
 By default member names are compared as written in the document, byte for byte.  This is the fastest, and is correct for most JSON documents.
 * Without the option, a member name is read up to its first `"`.  A name with an escaped quote `\"` in it is an error when the parser reads that name while looking for a mapped member, and in unchecked mode it is misread.  Members after the last mapped one are skipped as JSON, so their names are not checked
@@ -350,6 +352,8 @@ namespace daw::json {
   };
 }
 ```
+
+In both forms the name is the decoded text of the JSON member name, written with C++ escapes, not JSON ones.  See [Escaping/Unescaping of member names](#escapingunescaping-of-member-names).
 
 # Using mapped data types
 ###### [Top](#content)
