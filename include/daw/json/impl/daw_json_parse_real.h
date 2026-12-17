@@ -154,10 +154,18 @@ namespace daw::json {
 					}
 				}
 
-				/// The explicit exponent stops growing here.  Anything this large is
-				/// already 0 or infinity for every supported type, and it keeps the
-				/// exponent arithmetic from overflowing
-				inline constexpr std::int64_t max_explicit_exponent = 0x1000'0000;
+				/// A long run of digits can cancel a large explicit exponent.
+				/// Wide conversion uses int64_t throughout. Leave room for one
+				/// more decimal digit and the adjustment for the decimal point.
+				template<typename Result>
+				constexpr void append_exponent_digit( std::int64_t &exponent,
+				                                      unsigned digit ) {
+					constexpr auto limit =
+					  is_wide_real_v<Result> ? ( std::int64_t{ 1 } << 59 ) : 0x1000'0000;
+					if( exponent < limit ) {
+						exponent = exponent * 10 + digit;
+					}
+				}
 
 				/// Largest |exponent| where 10^exponent is exact in Result, so that
 				/// mantissa * 10^exponent is a single correctly rounded operation
@@ -728,9 +736,7 @@ namespace daw::json {
 						if( digit >= 10U ) {
 							break;
 						}
-						if( explicit_exponent < sp::max_explicit_exponent ) {
-							explicit_exponent = explicit_exponent * 10 + digit;
-						}
+						sp::append_exponent_digit<Result>( explicit_exponent, digit );
 						++first;
 					}
 					if( negative_exponent ) {
@@ -971,9 +977,7 @@ namespace daw::json {
 						if constexpr( CheckDigits ) {
 							bad |= static_cast<unsigned>( digit >= 10U );
 						}
-						if( explicit_exponent < sp::max_explicit_exponent ) {
-							explicit_exponent = explicit_exponent * 10 + digit;
-						}
+						sp::append_exponent_digit<Result>( explicit_exponent, digit );
 					}
 					if constexpr( CheckDigits ) {
 						daw_json_ensure( bad == 0,

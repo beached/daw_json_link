@@ -486,6 +486,13 @@ static void test_constexpr( ) {
 template<typename T>
 static void test_type( ) {
 	if constexpr( dj::is_wide_real_v<T> ) {
+		// Model 0.<268435455 zeros>1e2684354560 without a 256 MiB input.
+		// Stopping one digit early cancels the entire fractional exponent.
+		static_assert( [] {
+			std::int64_t exponent = 268435456;
+			dj::single_pass_details::append_exponent_digit<T>( exponent, 0U );
+			return exponent == 2684354560LL;
+		}( ) );
 		test_constexpr<T>( );
 		if constexpr( is_x87_v<T> ) {
 			test_known_x87_values<T>( );

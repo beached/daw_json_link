@@ -19,6 +19,7 @@
 #include <daw/daw_likely.h>
 #include <daw/third_party/ryu/ryu_generic_128.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -76,9 +77,22 @@ namespace daw::json {
 				/// 10^4932 is the largest power below the maximum of both formats
 				inline constexpr std::int64_t max_pow10 = 4932;
 
+				// Avoid reconstructing the inverse from Ryu's split table for
+				// common fractional inputs.
+				inline constexpr auto small_inverse_powers = [] {
+					std::array<ryu::uint256, max_significand_digits + 1> powers{ };
+					for( std::uint32_t i = 0; i < powers.size( ); ++i ) {
+						powers[i] = ryu::compute_inv_pow5( i );
+					}
+					return powers;
+				}( );
+
 				/// 5^-i as ryu::compute_inv_pow5, for i <= max_inv_pow5
 				[[nodiscard]] constexpr ryu::uint256
 				compute_inv_pow5( std::uint32_t i ) noexcept {
+					if( i < small_inverse_powers.size( ) ) {
+						return small_inverse_powers[i];
+					}
 					if( DAW_LIKELY( i <= max_ryu_inv_pow5 ) ) {
 						return ryu::compute_inv_pow5( i );
 					}
