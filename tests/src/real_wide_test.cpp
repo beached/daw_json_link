@@ -140,7 +140,7 @@ static void check( std::string const &number, uint128_t expected ) {
 	check_one<T>( "-" + number, expected | sign_bit );
 }
 
-static std::string to_digits( uint128_t v ) {
+[[maybe_unused]] static std::string to_digits( uint128_t v ) {
 	std::string result{ };
 	do {
 		result.insert( result.begin( ),
@@ -151,7 +151,8 @@ static std::string to_digits( uint128_t v ) {
 }
 
 /// digits * factor^count, for a factor less than 10
-static std::string multiply( std::string digits, int factor, int count ) {
+[[maybe_unused]] static std::string multiply( std::string digits, int factor,
+                                             int count ) {
 	for( ; count > 0; --count ) {
 		int carry = 0;
 		for( auto pos = digits.size( ); pos > 0; --pos ) {
