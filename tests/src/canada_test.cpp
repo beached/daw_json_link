@@ -19,6 +19,7 @@
 #include <daw/daw_read_file.h>
 #include <daw/daw_traits.h>
 #include <daw/json/daw_from_json.h>
+#include <daw/json/daw_from_json_simd.h>
 #include <daw/json/daw_to_json.h>
 
 #include <fstream>
@@ -57,12 +58,28 @@ auto get_canada_check( std::string_view f1 ) {
 	  f1, daw::json::options::parse_flags<> );
 }
 
+auto get_canada_simd_check( std::string_view f1 ) {
+	/*return daw::json::from_json<daw::geojson::Polygon>(
+	  f1, "features[0].geometry", daw::json::options::parse_flags<> );
+	  */
+	return daw::json::experimental::from_json_simd<daw::geojson::FeatureCollection>(
+	  f1, daw::json::options::parse_flags<> );
+}
 auto get_canada_nocheck( std::string_view f1 ) {
 	/*return daw::json::from_json<daw::geojson::Polygon>(
 	  f1, "features[0].geometry",
 	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no> );
 	  */
 	return daw::json::from_json<daw::geojson::FeatureCollection>(
+	  f1,
+	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no> );
+}
+auto get_canada_simd_nocheck( std::string_view f1 ) {
+	/*return daw::json::from_json<daw::geojson::Polygon>(
+	  f1, "features[0].geometry",
+	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no> );
+	  */
+	return daw::json::experimental::from_json_simd<daw::geojson::FeatureCollection>(
 	  f1,
 	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no> );
 }
@@ -86,12 +103,42 @@ void test( std::string_view json_sv1, bool do_asserts ) {
 	}
 	canada_result = std::nullopt;
 	//**************************
+
+	// std::optional<daw::geojson::Polygon> canada_result;
+	(void)daw::bench_n_test_mbs<DAW_NUM_RUNS>(
+	  "canada bench(checked,simd)",
+	  sz,
+	  [&]( auto f1 ) {
+		  canada_result = get_canada_simd_check( f1 );
+		  daw::do_not_optimize( canada_result );
+	  },
+	  json_sv1 );
+	daw::do_not_optimize( canada_result );
+	if( do_asserts ) {
+		test_assert( canada_result, "Missing value" );
+	}
+	canada_result = std::nullopt;
+	//**************************
 	canada_result = std::nullopt;
 	(void)daw::bench_n_test_mbs<DAW_NUM_RUNS>(
 	  "canada bench(unchecked)",
 	  sz,
 	  [&]( auto f1 ) {
 		  canada_result = get_canada_nocheck( f1 );
+		  daw::do_not_optimize( canada_result );
+	  },
+	  json_sv1 );
+	daw::do_not_optimize( canada_result );
+	if( do_asserts ) {
+		test_assert( canada_result, "Missing value" );
+	}
+	//**************************
+	canada_result = std::nullopt;
+	(void)daw::bench_n_test_mbs<DAW_NUM_RUNS>(
+	  "canada bench(unchecked,simd)",
+	  sz,
+	  [&]( auto f1 ) {
+		  canada_result = get_canada_simd_nocheck( f1 );
 		  daw::do_not_optimize( canada_result );
 	  },
 	  json_sv1 );
