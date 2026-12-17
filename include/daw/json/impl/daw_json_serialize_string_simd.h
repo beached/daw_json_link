@@ -122,14 +122,19 @@ namespace daw::json {
 
 			/// Stops at escapes and at the start of each non-ASCII sequence
 			using escape_scanner = basic_escape_scanner<true>;
-			/// Stops at escapes only, for text known to be valid UTF-8
-			using ascii_escape_scanner = basic_escape_scanner<false>;
 
 			/// The first byte in [first, last) that must be escaped or starts a
 			/// non-ASCII sequence, or last.  first must be less than last.
 			[[nodiscard]] inline char const *find_next_escape( char const *first,
 			                                                   char const *last ) {
 				return escape_scanner( first, last ).next( first );
+			}
+
+			/// Bits [0, n) set.  n <= 64
+			[[nodiscard]] DAW_ATTRIB_INLINE constexpr std::uint64_t
+			low_bits( std::size_t n ) {
+				return n >= 64U ? ~std::uint64_t{ 0 }
+				                : ( std::uint64_t{ 1 } << n ) - 1U;
 			}
 
 			/// UTF-8 validation with the lookup algorithm of Keiser and Lemire,
@@ -267,6 +272,12 @@ namespace daw::json {
 						m_previous = input;
 					}
 
+					/// An error was found in a block already checked.  A sequence left
+					/// open at the end of the last block is not counted yet
+					[[nodiscard]] DAW_ATTRIB_INLINE bool has_error( ) const {
+						return not m_error.is_zero( );
+					}
+
 					[[nodiscard]] bool is_valid( ) const {
 						return ( m_error | m_incomplete ).is_zero( );
 					}
@@ -303,6 +314,79 @@ namespace daw::json {
 				                  byte_simd_t( 0xFFU ) );
 				v.check( input );
 				return v.is_valid( );
+			}
+
+			/// What fused_scan found
+			struct fused_scan_result {
+				enum kind_t : unsigned char { escapes, end, invalid };
+				/// escapes: the start of the aligned block holding them, it may be
+				/// before first
+				char const *block;
+				/// escapes: bit n is set when block[n] must be escaped.  Only bits
+				/// for bytes in [first, last) are set
+				std::uint64_t mask;
+				kind_t kind;
+			};
+
+			/// Checks [first, last) as UTF-8 and looks for '"', '\\' and control
+			/// characters in the same loads, a block at a time.  It stops at the
+			/// first block with an escape, the bytes before the escapes are then
+			/// valid UTF-8.  Errors are only looked at when it stops, invalid
+			/// means something from first on is not valid.  Nothing is kept
+			/// between calls: an escape is ASCII, so after one the next call
+			/// starts at a codepoint boundary.  first must be less than last
+			[[nodiscard]] DAW_ATTRIB_INLINE fused_scan_result
+			fused_scan( char const *first, char const *last ) {
+				using namespace utf8_validate;
+				constexpr auto align_mask = ~std::uintptr_t{ block_size - 1U };
+				auto const first_addr = reinterpret_cast<std::uintptr_t>( first );
+				auto const last_addr = reinterpret_cast<std::uintptr_t>( last );
+				auto block_addr = first_addr & align_mask;
+				auto const last_block_addr = ( last_addr - 1U ) & align_mask;
+				auto const block_ptr = [&] {
+					return first + ( static_cast<std::ptrdiff_t>( block_addr ) -
+					                 static_cast<std::ptrdiff_t>( first_addr ) );
+				};
+				auto const escape_bits = []( byte_simd_t input ) {
+					return ( ( input == byte_simd_t( static_cast<unsigned char>( '"' ) ) ) |
+					         ( input == byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
+					         ( input <= byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) )
+					  .to_ullong( );
+				};
+
+				auto v = validator( );
+				auto const first_lane = first_addr - block_addr;
+				auto range = ~std::uint64_t{ 0 } << first_lane;
+				auto input = daw::simd::load_aligned_block<byte_simd_t>(
+				               block_addr, first_addr, last_addr ) &
+				             lanes_from( first_lane );
+				while( block_addr != last_block_addr ) {
+					v.check( input );
+					if( auto const m = escape_bits( input ) & range; m != 0 ) {
+						if( v.has_error( ) ) [[unlikely]] {
+							return { nullptr, 0, fused_scan_result::invalid };
+						}
+						return { block_ptr( ), m, fused_scan_result::escapes };
+					}
+					block_addr += block_size;
+					range = ~std::uint64_t{ 0 };
+					input = daw::simd::load_aligned_block<byte_simd_t>(
+					  block_addr, first_addr, last_addr );
+				}
+				auto const end_lane = last_addr - block_addr;
+				input = input & ( lanes_from( end_lane ) ^ byte_simd_t( 0xFFU ) );
+				range &= low_bits( end_lane );
+				v.check( input );
+				if( auto const m = escape_bits( input ) & range; m != 0 ) {
+					if( v.has_error( ) ) [[unlikely]] {
+						return { nullptr, 0, fused_scan_result::invalid };
+					}
+					return { block_ptr( ), m, fused_scan_result::escapes };
+				}
+				if( not v.is_valid( ) ) [[unlikely]] {
+					return { nullptr, 0, fused_scan_result::invalid };
+				}
+				return { nullptr, 0, fused_scan_result::end };
 			}
 		} // namespace json_details::serialize_string_simd
 	} // namespace DAW_JSON_VER

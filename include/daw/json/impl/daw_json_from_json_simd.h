@@ -1407,6 +1407,15 @@ namespace daw::json {
 				}
 			};
 
+			/// A std::vector with the default constructor of integers that
+			/// try_whole_integer parses, which consume_integer_vector reads
+			template<typename Member>
+			[[nodiscard]] DAW_CONSTEVAL bool is_whole_integer_vector( );
+
+			template<typename Member, typename State>
+			[[nodiscard]] json_result_t<Member>
+			consume_integer_vector( reader<State> &r );
+
 			template<typename Member, typename State>
 			inline json_result_t<Member> consume_array( reader<State> &r ) {
 				using Constructor = json_constructor_t<Member>;
@@ -1416,6 +1425,9 @@ namespace daw::json {
 				                    r,
 				                    opening );
 				r.pop( );
+				if constexpr( is_whole_integer_vector<Member>( ) ) {
+					return consume_integer_vector<Member>( r );
+				}
 				auto state = r.state_at( opening, r.end( ) );
 				using iterator =
 				  forward_array_iterator<typename Member::json_element_t, State>;
@@ -1919,6 +1931,110 @@ namespace daw::json {
 				}
 				auto state = ParseState( bounds.first, bounds.last );
 				return parse_value<JsonMember, false, type>( state );
+			}
+
+			template<typename>
+			inline constexpr bool is_default_std_vector_constructor_v = false;
+
+			template<typename T>
+			inline constexpr bool is_default_std_vector_constructor_v<
+			  default_constructor<std::vector<T, std::allocator<T>>>> = true;
+
+			template<typename Member>
+			[[nodiscard]] DAW_CONSTEVAL bool is_whole_integer_vector( ) {
+				if constexpr( Member::expected_type == JsonParseTypes::Array ) {
+					using element = typename Member::json_element_t;
+					if constexpr( is_whole_integer_member<element>( ) ) {
+						using value_t = json_base_type_t<element>;
+						return is_default_std_vector_constructor_v<
+						         json_constructor_t<Member>> and
+						       std::is_same_v<json_result_t<Member>, std::vector<value_t>> and
+						       std::is_same_v<json_result_t<element>, value_t> and
+						       std::is_same_v<json_constructor_t<element>,
+						                      default_constructor<value_t>>;
+					} else {
+						return false;
+					}
+				} else {
+					return false;
+				}
+			}
+
+			/// As consume_array with forward_array_iterator, after the '['.  The
+			/// position and window are kept in locals while at least 4 entries are
+			/// in the window, so storing an element does not make them reload.
+			/// Near the end of the window the iterator reads the rest
+			template<typename Member, typename State>
+			[[nodiscard]] DAW_ATTRIB_INLINE json_result_t<Member>
+			consume_integer_vector( reader<State> &r ) {
+				using element = typename Member::json_element_t;
+				using value_t = json_base_type_t<element>;
+				using iterator = forward_array_iterator<element, State>;
+				constexpr bool is_signed =
+				  element::expected_type == JsonParseTypes::Signed;
+				// The element, the entry after it and the one after a comma, and the
+				// next element's first, so each step reads within the window
+				constexpr index_type step_entries = 4;
+				constexpr index_type fill_entries =
+				  iterator::element_entries > step_entries ? iterator::element_entries
+				                                           : step_entries;
+				auto result = std::vector<value_t>( );
+				if constexpr( State::array_reserve_amount != 0 ) {
+					result.reserve( State::array_reserve_amount );
+				}
+				r.ensure_filled( fill_entries );
+				if( auto const event = r.peek( ); event != nullptr and *event == ']' ) {
+					r.pop( );
+					return result;
+				}
+				auto const document = r.document;
+				for( ;; ) {
+					if( DAW_UNLIKELY( r.size - r.position < step_entries ) ) {
+						DAW_UNLIKELY_BRANCH
+						r.ensure_filled( fill_entries );
+						if( r.size - r.position < step_entries ) {
+							// The last entries of the document
+							auto it = iterator( );
+							it.r = &r;
+							for( ; it != iterator( ); ++it ) {
+								result.push_back( *it );
+							}
+							return result;
+						}
+					}
+					auto const window = r.window( );
+					auto const size = r.size;
+					auto position = r.position;
+					do {
+						auto const first = window[position];
+						auto const last = window[position + 1U];
+						std::uint64_t value = 0;
+						if( DAW_LIKELY( try_whole_integer<is_signed>( document, first,
+						                                              last, value ) ) ) {
+							result.push_back( static_cast<value_t>( value ) );
+						} else {
+							r.position = position + 1U;
+							result.push_back(
+							  consume_bounded_integer<element>( r, position ) );
+						}
+						++position;
+						if( DAW_LIKELY( *last == ',' ) ) {
+							++position;
+							if( DAW_UNLIKELY( *window[position] == ']' ) ) {
+								// A trailing comma
+								r.position = position + 1U;
+								return result;
+							}
+						} else if( *last == ']' ) {
+							r.position = position + 1U;
+							return result;
+						} else {
+							r.position = position;
+							error_at( r, last, ErrorReason::InvalidEndOfValue );
+						}
+					} while( DAW_LIKELY( size - position >= step_entries ) );
+					r.position = position;
+				}
 			}
 
 			template<typename JsonMember, bool Ensured, typename ParseState>

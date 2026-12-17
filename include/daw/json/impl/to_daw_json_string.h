@@ -42,6 +42,7 @@
 #endif
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <daw/stdinc/move_fwd_exch.h>
 #include <daw/stdinc/tuple_traits.h>
 #include <iterator>
@@ -529,32 +530,276 @@ namespace daw::json {
 				return it;
 			}
 
-			/// Escape [first, last), which is valid UTF-8, for output that allows
-			/// 8-bit strings.  Only '"', '\\' and control characters need work,
-			/// the runs between them, non-ASCII included, are written as one block
+			/// Escape [first, last) for output that allows 8-bit strings in one
+			/// pass.  fused_scan checks the UTF-8 and finds the escapes in the
+			/// same loads, nothing it uses is live across a write.  Runs are only
+			/// written at an escape or at the end.  When the UTF-8 is invalid, the
+			/// codepoint path takes over from the last escape, so the output is the
+			/// same as the codepoint path's.  first must be less than last
 			template<typename WritableType>
 			[[nodiscard]] DAW_ATTRIB_NOINLINE static WritableType
-			copy_escaped_valid_utf8_simd( WritableType it, char const *first,
-			                              char const *const last ) {
-				auto scanner =
-				  json_details::serialize_string_simd::ascii_escape_scanner( first,
-				                                                              last );
+			copy_escaped_string_fused_simd( WritableType it, char const *first,
+			                                char const *const last ) {
+				namespace sss = json_details::serialize_string_simd;
 				while( true ) {
-					auto const hit = scanner.next( first );
-					if( hit != first ) {
+					auto const r = sss::fused_scan( first, last );
+					if( r.kind == sss::fused_scan_result::escapes ) {
+						auto mask = r.mask;
+						do {
+							auto const *const hit = r.block + sss::lowest_set_bit( mask );
+							if( hit != first ) {
+								it.write( daw::string_view(
+								  first, static_cast<std::size_t>( hit - first ) ) );
+							}
+							it = escape_codepoint_to_iterator<false>(
+							  it, static_cast<unsigned char>( *hit ) );
+							first = hit + 1;
+							mask &= mask - 1U;
+						} while( mask != 0 );
+						if( first == last ) {
+							return it;
+						}
+						continue;
+					}
+					if( r.kind == sss::fused_scan_result::end ) {
 						it.write( daw::string_view(
-						  first, static_cast<std::size_t>( hit - first ) ) );
-					}
-					if( hit == last ) {
+						  first, static_cast<std::size_t>( last - first ) ) );
 						return it;
 					}
-					it = escape_codepoint_to_iterator<false>(
-					  it, static_cast<unsigned char>( *hit ) );
-					first = hit + 1;
-					if( first == last ) {
-						return it;
-					}
+					// first is at a codepoint boundary, the codepoint path redoes the
+					// rest
+					return copy_escaped_string_simd( it, first, last );
 				}
+			}
+
+			/// True when the output hands out room with reserve( n ) -> char * and
+			/// takes it back with commit( n ).  Bytes past what is committed may be
+			/// written, so whole blocks can be stored
+			template<typename WritableType, typename = void>
+			inline constexpr bool is_block_store_output_v = false;
+
+			template<typename WritableType>
+			inline constexpr bool is_block_store_output_v<
+			  WritableType,
+			  std::enable_if_t<
+			    std::is_same_v<decltype( std::declval<WritableType &>( ).get( ).reserve(
+			                     std::size_t{ } ) ),
+			                   char *> and
+			    std::is_void_v<decltype( std::declval<WritableType &>( ).get( ).commit(
+			      std::size_t{ } ) )>>> = true;
+
+			namespace direct_escape {
+				/// The escaped text of each byte below 0x20, '"' and '\\'.  Bytes 0-5
+				/// hold the text, byte 7 its length
+				struct entry {
+					char text[8];
+				};
+
+				inline constexpr auto table = [] {
+					auto result = std::array<entry, 256>{ };
+					constexpr char hex[] = "0123456789ABCDEF";
+					for( std::size_t c = 0; c < 0x20U; ++c ) {
+						result[c] = entry{ { '\\', 'u', '0', '0', hex[c >> 4U],
+						                     hex[c & 0xFU], 0, 6 } };
+					}
+					result['\b'] = entry{ { '\\', 'b', 0, 0, 0, 0, 0, 2 } };
+					result['\f'] = entry{ { '\\', 'f', 0, 0, 0, 0, 0, 2 } };
+					result['\n'] = entry{ { '\\', 'n', 0, 0, 0, 0, 0, 2 } };
+					result['\r'] = entry{ { '\\', 'r', 0, 0, 0, 0, 0, 2 } };
+					result['\t'] = entry{ { '\\', 't', 0, 0, 0, 0, 0, 2 } };
+					result['"'] = entry{ { '\\', '"', 0, 0, 0, 0, 0, 2 } };
+					result['\\'] = entry{ { '\\', '\\', 0, 0, 0, 0, 0, 2 } };
+					return result;
+				}( );
+
+				/// Write the escape of c, one of the bytes in the table, at out.
+				/// Six bytes are always stored
+				DAW_ATTRIB_INLINE char *write( char *out, unsigned char c ) {
+					auto const &e = table[c];
+					std::copy_n( e.text, 6, out );
+					return out + static_cast<unsigned char>( e.text[7] );
+				}
+
+				/// The bytes [p, p + n), n < block_size, with the lanes from n on
+				/// cleared.  It reads the whole block at p when that stays in the
+				/// page, a load that cannot fault
+				template<typename Simd>
+				DAW_ATTRIB_INLINE Simd load_tail( char const *p, std::size_t n ) {
+					constexpr std::size_t block_size = Simd::size( );
+					auto const result = [&] {
+#if not defined( DAW_SIMD_SAFE_ALIGNED_LOADS )
+						constexpr std::uintptr_t page_size = 4096U;
+						if( DAW_LIKELY( ( reinterpret_cast<std::uintptr_t>( p ) &
+						                  ( page_size - 1U ) ) <= page_size - block_size ) ) {
+							return daw::simd::unchecked_load<Simd>(
+							  daw::span( reinterpret_cast<unsigned char const *>( p ),
+							             block_size ) );
+						}
+#endif
+						unsigned char buff[block_size]{ };
+						std::memcpy( buff, p, n );
+						return daw::simd::unchecked_load<Simd>(
+						  daw::span( buff, block_size ) );
+					}( );
+					return result &
+					       ( json_details::serialize_string_simd::utf8_validate::lanes_from(
+					           n ) ^
+					         Simd( 0xFFU ) );
+				}
+			} // namespace direct_escape
+
+			/// Escape [first, last) straight into the output's buffer.  Room for
+			/// every byte as a \\u escape, plus a block, is reserved once.  Each
+			/// block of input is loaded once, checked as UTF-8 and stored whole,
+			/// then scanned for escapes.  An escape is written over the stored
+			/// block and the loads start again after it.  When the UTF-8 is
+			/// invalid, what was stored since the last escape is dropped and the
+			/// codepoint path takes over, so the output is the same as the
+			/// codepoint path's.  first must be less than last
+			template<bool Quoted, typename WritableType>
+			[[nodiscard]] DAW_ATTRIB_NOINLINE static WritableType
+			copy_escaped_string_direct_general( WritableType it, char const *first,
+			                                    char const *const last ) {
+				namespace sss = json_details::serialize_string_simd;
+				using byte_simd_t = sss::byte_simd_t;
+				constexpr std::size_t block_size = sss::block_size;
+				auto const escape_bits = []( byte_simd_t input ) {
+					return ( ( input == byte_simd_t( static_cast<unsigned char>( '"' ) ) ) |
+					         ( input == byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
+					         ( input <= byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) )
+					  .to_ullong( );
+				};
+
+				auto &output = it.get( );
+				auto const size = static_cast<std::size_t>( last - first );
+				char *const out_first = output.reserve( size * 6U + block_size + 2U );
+				char *out = out_first;
+				if constexpr( Quoted ) {
+					*out++ = '"';
+				}
+				// Where the bytes since the last escape started, in and out
+				char const *scan_first = first;
+				char *scan_out = out;
+				auto v = sss::utf8_validate::validator( );
+				while( true ) {
+					std::uint64_t mask = 0;
+					while( static_cast<std::size_t>( last - first ) >= block_size ) {
+						auto const input = daw::simd::unchecked_load<byte_simd_t>( daw::span(
+						  reinterpret_cast<unsigned char const *>( first ), block_size ) );
+						v.check( input );
+						daw::simd::unchecked_store( out, input );
+						mask = escape_bits( input );
+						if( mask != 0 ) {
+							break;
+						}
+						first += block_size;
+						out += block_size;
+					}
+					if( mask == 0 ) {
+						auto const rest = static_cast<std::size_t>( last - first );
+						if( rest != 0 ) {
+							auto const input =
+							  direct_escape::load_tail<byte_simd_t>( first, rest );
+							v.check( input );
+							daw::simd::unchecked_store( out, input );
+							mask = escape_bits( input ) & sss::low_bits( rest );
+						}
+						if( mask == 0 ) {
+							if( not v.is_valid( ) ) [[unlikely]] {
+								break;
+							}
+							out += rest;
+							if constexpr( Quoted ) {
+								*out++ = '"';
+							}
+							output.commit( static_cast<std::size_t>( out - out_first ) );
+							return it;
+						}
+					}
+					// The bytes before the escape are only known to be valid when the
+					// whole block is
+					if( v.has_error( ) ) [[unlikely]] {
+						break;
+					}
+					auto const pos = sss::lowest_set_bit( mask );
+					first += pos;
+					out = direct_escape::write( out + pos,
+					                            static_cast<unsigned char>( *first ) );
+					++first;
+					if( first == last ) {
+						if constexpr( Quoted ) {
+							*out++ = '"';
+						}
+						output.commit( static_cast<std::size_t>( out - out_first ) );
+						return it;
+					}
+					// An escape is ASCII, the next byte starts a codepoint
+					v = sss::utf8_validate::validator( );
+					scan_first = first;
+					scan_out = out;
+				}
+				output.commit( static_cast<std::size_t>( scan_out - out_first ) );
+				it = copy_escaped_string_simd( it, scan_first, last );
+				if constexpr( Quoted ) {
+					it.put( '"' );
+				}
+				return it;
+			}
+
+			/// Escape [first, last) straight into the output's buffer, with the
+			/// quotes around it when Quoted.  A string shorter than a block that
+			/// is ASCII and needs no escapes, the common case, is one load and one
+			/// store; nothing for longer strings is set up for it.  The rest go to
+			/// copy_escaped_string_direct_general.  first may equal last only when
+			/// Quoted
+			template<bool Quoted, typename WritableType>
+			[[nodiscard]] DAW_ATTRIB_NOINLINE static WritableType
+			copy_escaped_string_direct_simd( WritableType it, char const *first,
+			                                 char const *const last ) {
+				namespace sss = json_details::serialize_string_simd;
+				using byte_simd_t = sss::byte_simd_t;
+				constexpr std::size_t block_size = sss::block_size;
+				auto const size = static_cast<std::size_t>( last - first );
+				if( size < block_size ) {
+					auto &output = it.get( );
+					char *const out_first = output.reserve( block_size + 2U );
+					char *out = out_first;
+					if constexpr( Quoted ) {
+						*out++ = '"';
+						if( size == 0 ) {
+							*out++ = '"';
+							output.commit( 2 );
+							return it;
+						}
+					}
+					constexpr std::uintptr_t page_size = 4096U;
+#if not defined( DAW_SIMD_SAFE_ALIGNED_LOADS )
+					if( DAW_LIKELY( ( reinterpret_cast<std::uintptr_t>( first ) &
+					                  ( page_size - 1U ) ) <= page_size - block_size ) ) {
+						auto const input = daw::simd::unchecked_load<byte_simd_t>( daw::span(
+						  reinterpret_cast<unsigned char const *>( first ), block_size ) );
+						auto const stop =
+						  ( ( input == byte_simd_t( static_cast<unsigned char>( '"' ) ) ) |
+						    ( input == byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
+						    ( input <= byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) |
+						    ( input >= byte_simd_t( static_cast<unsigned char>( 0x80U ) ) ) )
+						    .to_ullong( ) &
+						  sss::low_bits( size );
+						if( DAW_LIKELY( stop == 0 ) ) {
+							// The lanes past size land in the reserved room
+							daw::simd::unchecked_store( out, input );
+							out += size;
+							if constexpr( Quoted ) {
+								*out++ = '"';
+							}
+							output.commit( static_cast<std::size_t>( out - out_first ) );
+							return it;
+						}
+					}
+#endif
+					(void)page_size;
+				}
+				return copy_escaped_string_direct_general<Quoted>( it, first, last );
 			}
 #endif
 
@@ -583,17 +828,14 @@ namespace daw::json {
 						              std::is_same_v<daw::remove_cvref_t<decltype( *data )>,
 						                             char> ) {
 							if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) and size > 0 ) {
-								// Valid UTF-8, the common case, only needs the ASCII escapes
-								if( json_details::serialize_string_simd::is_valid_utf8(
-								      data, data + size ) ) {
-									return copy_escaped_valid_utf8_simd( it, data,
-									                                     data + size );
-								}
-								// Invalid UTF-8 is handled, or reported, a codepoint at a
-								// time.  Strings shorter than a block are faster with the
-								// scalar code
-								if( size >= json_details::serialize_string_simd::block_size ) {
-									return copy_escaped_string_simd( it, data, data + size );
+								// Outputs with spare room take whole block stores, others
+								// get each run written
+								if constexpr( is_block_store_output_v<WritableType> ) {
+									return copy_escaped_string_direct_simd<false>( it, data,
+									                                               data + size );
+								} else {
+									return copy_escaped_string_fused_simd( it, data,
+									                                       data + size );
 								}
 							}
 						}
@@ -1593,6 +1835,33 @@ namespace daw::json {
 					return to_json_string_string_escaped<JsonMember>(
 					  it, daw::string_view( &value, 1U ) );
 				} else {
+#if defined( DAW_JSON_HAS_SERIALIZE_STRING_SIMD )
+					// The quotes and the text in one reservation, when the output
+					// takes block stores and the text gets the default escaping
+					if constexpr( utils::is_block_store_output_v<WriteableType> and
+					              escape_output_v<JsonMember> !=
+					                options::EscapeValidUTF8::AssumeValid and
+					              JsonMember::eight_bit_mode ==
+					                options::EightBitModes::AllowFull and
+					              WriteableType::restricted_string_output !=
+					                options::RestrictedStringOutput::OnlyAllow7bitStrings and
+					              is_string_view_like_v<parse_to_t> ) {
+						if constexpr( std::is_same_v<daw::remove_cvref_t<decltype(
+						                               *std::data( value ) )>,
+						                             char> ) {
+							if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
+								auto const size = std::size( value );
+								if( size == 0 ) {
+									it.write( "\"\"" );
+									return it;
+								}
+								auto const *const data = std::data( value );
+								return utils::copy_escaped_string_direct_simd<true>(
+								  it, data, data + size );
+							}
+						}
+					}
+#endif
 					if constexpr( has_std_size_v<parse_to_t> ) {
 						// Escapes can make it longer, then the writes regrow
 						it.reserve( std::size( value ) + 2U );
@@ -2789,8 +3058,64 @@ namespace daw::json {
 				write_significand_digits( digits_last, significand );
 				char const *const digits_first = digits_last - digit_values;
 
+				constexpr std::size_t buff_size = 1 + 2 + zero_copy + digit_copy * 2;
+				auto const fill_zeros = [&]( char *p ) {
+					for( std::size_t n = 0; n < zero_copy; ++n ) {
+						p[n] = '0';
+					}
+				};
+				// An output with reserve/commit gets the common forms in place.
+				// The fixed size copies write past the end, into reserved room
+				if constexpr( Precision == daw::max_value<unsigned> and
+				              is_reserve_commit_output_v<WriteableType> ) {
+					if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
+						auto &out = out_it.get( );
+						char *const base = out.reserve( buff_size );
+						*base = '-';
+						char *const num = base + ( negative ? 1 : 0 );
+						char *end = nullptr;
+						if( exponent >= 0 ) {
+							auto const zero_count = static_cast<std::size_t>( exponent );
+							if( zero_count <= zero_copy ) {
+								copy_fixed<digit_copy>( num, digits_first );
+								end = num + digit_values;
+								fill_zeros( end );
+								end += zero_count;
+								if constexpr( fp_output_format ==
+								              options::FPOutputFormat::Decimal ) {
+									end[0] = '.';
+									end[1] = '0';
+									end += 2;
+								}
+							}
+						} else {
+							auto const whole_dig =
+							  static_cast<std::int32_t>( digit_values ) + exponent;
+							if( whole_dig > 0 ) {
+								auto const whole = static_cast<std::size_t>( whole_dig );
+								copy_fixed<digit_copy>( num, digits_first );
+								num[whole] = '.';
+								copy_fixed<digit_copy>( num + whole + 1, digits_first + whole );
+								end = num + digit_values + 1;
+							} else if( auto const zero_count =
+							             static_cast<std::size_t>( -whole_dig );
+							           zero_count <= zero_copy ) {
+								num[0] = '0';
+								num[1] = '.';
+								fill_zeros( num + 2 );
+								copy_fixed<digit_copy>( num + 2 + zero_count, digits_first );
+								end = num + 2 + zero_count + digit_values;
+							}
+						}
+						if( end != nullptr ) {
+							out.commit( static_cast<std::size_t>( end - base ) );
+							return out_it;
+						}
+					}
+				}
+
 				// buff[0] holds the '-', the number starts at buff + 1
-				char buff[1 + 2 + zero_copy + digit_copy * 2]{ };
+				char buff[buff_size]{ };
 				buff[0] = '-';
 				char *const first = buff + 1;
 				char const *const out_first = negative ? buff : first;
@@ -2814,12 +3139,6 @@ namespace daw::json {
 						}
 					}
 				};
-				auto const fill_zeros = [&]( char *p ) {
-					for( std::size_t n = 0; n < zero_copy; ++n ) {
-						p[n] = '0';
-					}
-				};
-
 				if( exponent >= 0 ) {
 					copy_fixed<digit_copy>( first, digits_first );
 					// Bytes from pending to last are not written yet
