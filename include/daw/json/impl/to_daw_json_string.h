@@ -98,15 +98,15 @@ namespace daw::json {
 		namespace json_details {
 			DAW_JSON_MAKE_REQ_TRAIT(
 			  has_from_string_v, from_string( std::declval<daw::tag_t<T>>( ),
-			                                  std::declval<std::string_view>( ) ) );
+				                                std::declval<std::string_view>( ) ) );
 
 			DAW_JSON_MAKE_REQ_TRAIT(
 			  has_ostream_op_v, operator<<( std::declval<std::stringstream &>( ),
-			                                std::declval<T const &>( ) ) );
+				                              std::declval<T const &>( ) ) );
 
 			DAW_JSON_MAKE_REQ_TRAIT(
 			  has_istream_op_v, operator>>( std::declval<std::stringstream &>( ),
-			                                std::declval<T const &>( ) ) );
+				                              std::declval<T const &>( ) ) );
 		} // namespace json_details
 
 		/***
@@ -304,10 +304,9 @@ namespace daw::json {
 			template<typename T>
 			inline constexpr bool is_contiguous_chars_v<
 			  T, std::void_t<decltype( std::data( std::declval<T const &>( ) ) ),
-			                 decltype( std::size( std::declval<T const &>( ) ) )>> =
-			  std::is_convertible_v<decltype( std::data(
-			                          std::declval<T const &>( ) ) ),
-			                        char const *>;
+				               decltype( std::size( std::declval<T const &>( ) ) )>> =
+			  std::is_convertible_v<
+			    decltype( std::data( std::declval<T const &>( ) ) ), char const *>;
 
 			struct utf8_codepoint {
 				std::uint32_t codepoint;
@@ -349,7 +348,8 @@ namespace daw::json {
 				if( b0 < 0xF0U ) {
 					auto const cp = ( ( b0 & 0x0FU ) << 12U ) | ( c1 << 6U ) | c2;
 					// Below 0x800 is overlong, 0xD800-0xDFFF are surrogates
-					if( DAW_UNLIKELY( ( c1 | c2 ) > 0x3FU or cp < 0x800U or ( cp >> 11U ) == 0x1BU ) ) {
+					if( DAW_UNLIKELY( ( c1 | c2 ) > 0x3FU or cp < 0x800U or
+					                  ( cp >> 11U ) == 0x1BU ) ) {
 						return { 0, 0 };
 					}
 					return { cp, 3 };
@@ -361,7 +361,8 @@ namespace daw::json {
 				auto const cp =
 				  ( ( b0 & 0x07U ) << 18U ) | ( c1 << 12U ) | ( c2 << 6U ) | c3;
 				// Must be in 0x10000-0x10FFFF, below that is overlong
-				if( DAW_UNLIKELY( ( c1 | c2 | c3 ) > 0x3FU or cp - 0x1'0000U > 0xF'FFFFU ) ) {
+				if( DAW_UNLIKELY( ( c1 | c2 | c3 ) > 0x3FU or
+				                  cp - 0x1'0000U > 0xF'FFFFU ) ) {
 					return { 0, 0 };
 				}
 				return { cp, 4 };
@@ -423,10 +424,8 @@ namespace daw::json {
 			/// Write the codepoint from a string. When it was not valid, it is an
 			/// error or the byte at the start of it is used as the codepoint
 			template<bool RestrictHigh, typename WritableType>
-			[[nodiscard]] static constexpr WritableType
-			escape_codepoint_to_iterator( WritableType it,
-			                              json_details::utf8_codepoint &cp,
-			                              char first_byte ) {
+			[[nodiscard]] static constexpr WritableType escape_codepoint_to_iterator(
+			  WritableType it, json_details::utf8_codepoint &cp, char first_byte ) {
 				if( cp.size == 0 ) {
 					// Not a valid unicode cp
 					if constexpr( WritableType::restricted_string_output ==
@@ -583,11 +582,13 @@ namespace daw::json {
 			inline constexpr bool is_block_store_output_v<
 			  WritableType,
 			  std::enable_if_t<
-			    std::is_same_v<decltype( std::declval<WritableType &>( ).get( ).reserve(
-			                     std::size_t{ } ) ),
-			                   char *> and
-			    std::is_void_v<decltype( std::declval<WritableType &>( ).get( ).commit(
-			      std::size_t{ } ) )>>> = true;
+			    std::is_same_v<
+			      decltype( std::declval<WritableType &>( ).get( ).reserve(
+			        std::size_t{ } ) ),
+			      char *> and
+			    std::is_void_v<
+			      decltype( std::declval<WritableType &>( ).get( ).commit(
+			        std::size_t{ } ) )>>> = true;
 
 			namespace direct_escape {
 				/// The escaped text of each byte below 0x20, '"' and '\\'.  Bytes 0-5
@@ -600,8 +601,8 @@ namespace daw::json {
 					auto result = std::array<entry, 256>{ };
 					constexpr char hex[] = "0123456789ABCDEF";
 					for( std::size_t c = 0; c < 0x20U; ++c ) {
-						result[c] = entry{ { '\\', 'u', '0', '0', hex[c >> 4U],
-						                     hex[c & 0xFU], 0, 6 } };
+						result[c] = entry{
+						  { '\\', 'u', '0', '0', hex[c >> 4U], hex[c & 0xFU], 0, 6 } };
 					}
 					result['\b'] = entry{ { '\\', 'b', 0, 0, 0, 0, 0, 2 } };
 					result['\f'] = entry{ { '\\', 'f', 0, 0, 0, 0, 0, 2 } };
@@ -631,10 +632,10 @@ namespace daw::json {
 #if not defined( DAW_JSON_NO_OVERREAD )
 						constexpr std::uintptr_t page_size = 4096U;
 						if( DAW_LIKELY( ( reinterpret_cast<std::uintptr_t>( p ) &
-						                  ( page_size - 1U ) ) <= page_size - block_size ) ) {
-							return daw::simd::unchecked_load<Simd>(
-							  daw::span( reinterpret_cast<unsigned char const *>( p ),
-							             block_size ) );
+						                  ( page_size - 1U ) ) <=
+						                page_size - block_size ) ) {
+							return daw::simd::unchecked_load<Simd>( daw::span(
+							  reinterpret_cast<unsigned char const *>( p ), block_size ) );
 						}
 #endif
 						unsigned char buff[block_size]{ };
@@ -642,10 +643,9 @@ namespace daw::json {
 						return daw::simd::unchecked_load<Simd>(
 						  daw::span( buff, block_size ) );
 					}( );
-					return result &
-					       ( json_details::serialize_string_simd::utf8_validate::lanes_from(
-					           n ) ^
-					         Simd( 0xFFU ) );
+					return result & ( json_details::serialize_string_simd::utf8_validate::
+					                    lanes_from( n ) ^
+					                  Simd( 0xFFU ) );
 				}
 			} // namespace direct_escape
 
@@ -665,9 +665,12 @@ namespace daw::json {
 				using byte_simd_t = sss::byte_simd_t;
 				constexpr std::size_t block_size = sss::block_size;
 				auto const escape_bits = []( byte_simd_t input ) {
-					return ( ( input == byte_simd_t( static_cast<unsigned char>( '"' ) ) ) |
-					         ( input == byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
-					         ( input <= byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) )
+					return ( ( input ==
+					           byte_simd_t( static_cast<unsigned char>( '"' ) ) ) |
+					         ( input ==
+					           byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
+					         ( input <=
+					           byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) )
 					  .to_ullong( );
 				};
 
@@ -685,8 +688,9 @@ namespace daw::json {
 				while( true ) {
 					std::uint64_t mask = 0;
 					while( static_cast<std::size_t>( last - first ) >= block_size ) {
-						auto const input = daw::simd::unchecked_load<byte_simd_t>( daw::span(
-						  reinterpret_cast<unsigned char const *>( first ), block_size ) );
+						auto const input = daw::simd::unchecked_load<byte_simd_t>(
+						  daw::span( reinterpret_cast<unsigned char const *>( first ),
+							           block_size ) );
 						v.check( input );
 						daw::simd::unchecked_store( out, input );
 						mask = escape_bits( input );
@@ -758,7 +762,7 @@ namespace daw::json {
 			copy_escaped_string_direct_simd( WritableType it, char const *first,
 			                                 char const *const last ) {
 				namespace sss = json_details::serialize_string_simd;
-				using byte_simd_t = sss::byte_simd_t;
+				using byte_simd_t [[maybe_unused]] = sss::byte_simd_t;
 				constexpr std::size_t block_size = sss::block_size;
 				auto const size = static_cast<std::size_t>( last - first );
 				if( size < block_size ) {
@@ -777,13 +781,16 @@ namespace daw::json {
 #if not defined( DAW_JSON_NO_OVERREAD )
 					if( DAW_LIKELY( ( reinterpret_cast<std::uintptr_t>( first ) &
 					                  ( page_size - 1U ) ) <= page_size - block_size ) ) {
-						auto const input = daw::simd::unchecked_load<byte_simd_t>( daw::span(
-						  reinterpret_cast<unsigned char const *>( first ), block_size ) );
+						auto const input = daw::simd::unchecked_load<byte_simd_t>(
+						  daw::span( reinterpret_cast<unsigned char const *>( first ),
+							           block_size ) );
 						auto const stop =
 						  ( ( input == byte_simd_t( static_cast<unsigned char>( '"' ) ) ) |
-						    ( input == byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
-						    ( input <= byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) |
-						    ( input >= byte_simd_t( static_cast<unsigned char>( 0x80U ) ) ) )
+							  ( input == byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
+							  ( input <=
+							    byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) |
+							  ( input >=
+							    byte_simd_t( static_cast<unsigned char>( 0x80U ) ) ) )
 						    .to_ullong( ) &
 						  sss::low_bits( size );
 						if( DAW_LIKELY( stop == 0 ) ) {
@@ -817,7 +824,7 @@ namespace daw::json {
 				using restrict_high = std::bool_constant<
 				  EightBitMode != options::EightBitModes::AllowFull or
 				  ( WritableType::restricted_string_output ==
-				    options::RestrictedStringOutput::OnlyAllow7bitStrings )>;
+					  options::RestrictedStringOutput::OnlyAllow7bitStrings )>;
 				if constexpr( do_escape ) {
 					if constexpr( use_scanned_write and
 					              json_details::is_string_view_like_v<Container> ) {
@@ -832,11 +839,11 @@ namespace daw::json {
 								// Outputs with spare room take whole block stores, others
 								// get each run written
 								if constexpr( is_block_store_output_v<WritableType> ) {
-									return copy_escaped_string_direct_simd<false>( it, data,
-									                                               data + size );
+									return copy_escaped_string_direct_simd<false>(
+									  it, data, data + size );
 								} else {
-									return copy_escaped_string_fused_simd( it, data,
-									                                       data + size );
+									return copy_escaped_string_fused_simd(
+									  it, data, data + size );
 								}
 							}
 						}
@@ -902,8 +909,8 @@ namespace daw::json {
 					if constexpr( json_details::is_contiguous_chars_v<Container> ) {
 						char const *first = std::data( container );
 						auto const *const last = first + std::size( container );
-						return copy_escaped_utf8<restrict_high::value>( it, first, last,
-						                                                last );
+						return copy_escaped_utf8<restrict_high::value>(
+						  it, first, last, last );
 					} else {
 						auto first = std::begin( container );
 						auto const last = std::end( container );
@@ -968,7 +975,7 @@ namespace daw::json {
 				using restrict_high = std::bool_constant<
 				  EightBitMode != options::EightBitModes::AllowFull or
 				  ( WriteableType::restricted_string_output ==
-				    options::RestrictedStringOutput::OnlyAllow7bitStrings )>;
+					  options::RestrictedStringOutput::OnlyAllow7bitStrings )>;
 
 				if constexpr( do_escape ) {
 					auto const sv = daw::string_view( ptr );
@@ -1185,8 +1192,8 @@ namespace daw::json {
 				return to_daw_json_string<member_type, member_type::expected_type>(
 				  it, [&] {
 					  if constexpr( is_char_pointer_v<Optional> and
-					                member_type::underlying_json_type ==
-					                  JsonBaseParseTypes::String ) {
+						              member_type::underlying_json_type ==
+						                JsonBaseParseTypes::String ) {
 						  // The pointer is a nul terminated string, not a nullable char
 						  return daw::string_view( value );
 					  } else if constexpr( concepts::is_nullable_value_v<Optional> ) {
@@ -1300,11 +1307,13 @@ namespace daw::json {
 				              is_extended_fp_v<parse_to_t> ) {
 					constexpr auto negative_zero = negative_zero_output_v<JsonMember>;
 					if constexpr( has_fp_precision_v<JsonMember> ) {
-						it = to_chars<JsonMember::fp_output_format, JsonMember::precision,
+						it = to_chars<JsonMember::fp_output_format,
+						              JsonMember::precision,
 						              negative_zero>( value, it );
 					} else {
 						it = to_chars<JsonMember::fp_output_format,
-						              daw::max_value<unsigned>, negative_zero>( value, it );
+						              daw::max_value<unsigned>,
+						              negative_zero>( value, it );
 					}
 				} else {
 					using std::to_string;
@@ -1324,7 +1333,7 @@ namespace daw::json {
 			template<typename T>
 			using base_int_type_t =
 			  typename daw::conditional_t<std::is_enum_v<T>, base_int_type_impl<T>,
-			                              daw::traits::identity<T>>::type;
+				                            daw::traits::identity<T>>::type;
 
 			DAW_ATTRIB_INLINE DAW_CONSTEVAL std::array<char[2], 100>
 			make_digits100( ) {
@@ -1346,10 +1355,10 @@ namespace daw::json {
 
 			template<typename WriteableType>
 			inline constexpr bool is_char_ptr_output_v<
-			  WriteableType,
-			  std::enable_if_t<std::is_same_v<
-			    daw::remove_cvref_t<decltype( std::declval<WriteableType &>( ).get( ) )>,
-			    char *>>> = true;
+			  WriteableType, std::enable_if_t<std::is_same_v<
+			                   daw::remove_cvref_t<
+			                     decltype( std::declval<WriteableType &>( ).get( ) )>,
+			                   char *>>> = true;
 
 			/// True when the output hands out room with reserve( n ) -> char * and
 			/// takes it back with commit( n ), like string_writer
@@ -1360,18 +1369,20 @@ namespace daw::json {
 			inline constexpr bool is_reserve_commit_output_v<
 			  WriteableType,
 			  std::enable_if_t<
-			    std::is_same_v<decltype( std::declval<WriteableType &>( ).get( ).reserve(
-			                     std::size_t{ } ) ),
-			                   char *> and
-			    std::is_void_v<decltype( std::declval<WriteableType &>( ).get( ).commit(
-			      std::size_t{ } ) )>>> = true;
+			    std::is_same_v<
+			      decltype( std::declval<WriteableType &>( ).get( ).reserve(
+			        std::size_t{ } ) ),
+			      char *> and
+			    std::is_void_v<
+			      decltype( std::declval<WriteableType &>( ).get( ).commit(
+			        std::size_t{ } ) )>>> = true;
 
 			/// Write a short number's text with `writer( char * ) -> char *end`,
 			/// at most 48 bytes.  A char * output, or one with reserve/commit, gets
 			/// it in place; anything else gets it from a local buffer in one write
 			template<typename WriteableType, typename Writer>
-			DAW_ATTRIB_INLINE constexpr void write_number_text( WriteableType &it,
-			                                                    Writer const &writer ) {
+			DAW_ATTRIB_INLINE constexpr void
+			write_number_text( WriteableType &it, Writer const &writer ) {
 				if constexpr( is_char_ptr_output_v<WriteableType> ) {
 					char *&dst = it.get( );
 					dst = writer( dst );
@@ -1414,8 +1425,8 @@ namespace daw::json {
 
 			/// Write the leading digit pair of a jeaiii conversion, 1 digit when
 			/// it is below 10
-			DAW_ATTRIB_INLINE constexpr char *write_lead_digits( char *p,
-			                                                     std::uint32_t lead ) {
+			DAW_ATTRIB_INLINE constexpr char *
+			write_lead_digits( char *p, std::uint32_t lead ) {
 				if( lead < 10U ) {
 					*p = static_cast<char>( '0' + static_cast<char>( lead ) );
 					return p + 1;
@@ -1492,7 +1503,8 @@ namespace daw::json {
 				}
 				auto const hi = value / 100'000'000U;
 				p = write_short_unsigned( p, static_cast<std::uint32_t>( hi ) );
-				write_8_digits( p, static_cast<std::uint32_t>( value - hi * 100'000'000U ) );
+				write_8_digits(
+				  p, static_cast<std::uint32_t>( value - hi * 100'000'000U ) );
 				return p + 8;
 			}
 
@@ -1546,8 +1558,9 @@ namespace daw::json {
 				auto const ue = static_cast<std::uint32_t>( e );
 				if( ue >= 100U ) {
 					auto const pair = ue % 100U;
-					bits |= byte( static_cast<char>( '0' + static_cast<char>( ue / 100U ) ) )
-					        << ( 8U * n );
+					bits |=
+					  byte( static_cast<char>( '0' + static_cast<char>( ue / 100U ) ) )
+					  << ( 8U * n );
 					bits |= byte( digits100[pair][1] ) << ( 8U * ( n + 1U ) );
 					bits |= byte( digits100[pair][0] ) << ( 8U * ( n + 2U ) );
 					n += 3;
@@ -1587,7 +1600,7 @@ namespace daw::json {
 
 				static_assert(
 				  daw::is_explicitly_convertible_v<parse_to_t,
-				                                   json_base_type_t<JsonMember>>,
+					                                 json_base_type_t<JsonMember>>,
 				  "value must be convertible to specified type in class contract" );
 
 				using std::to_string;
@@ -1608,7 +1621,8 @@ namespace daw::json {
 						if( v < 0 ) {
 							*p++ = '-';
 							// Wraps to the magnitude, also for the minimum value
-							magnitude = static_cast<unsigned_t>( unsigned_t{ 0 } - magnitude );
+							magnitude =
+							  static_cast<unsigned_t>( unsigned_t{ 0 } - magnitude );
 						}
 						p = write_unsigned_text( p, magnitude );
 						if constexpr( JsonMember::literal_as_string ==
@@ -1691,7 +1705,7 @@ namespace daw::json {
 
 				static_assert(
 				  daw::is_explicitly_convertible_v<parse_to_t,
-				                                   json_result_t<JsonMember>>,
+					                                 json_result_t<JsonMember>>,
 				  "value must be convertible to specified type in class contract" );
 
 				using std::to_string;
@@ -1845,10 +1859,11 @@ namespace daw::json {
 					              JsonMember::eight_bit_mode ==
 					                options::EightBitModes::AllowFull and
 					              WriteableType::restricted_string_output !=
-					                options::RestrictedStringOutput::OnlyAllow7bitStrings and
+					                options::RestrictedStringOutput::
+					                  OnlyAllow7bitStrings and
 					              is_string_view_like_v<parse_to_t> ) {
-						if constexpr( std::is_same_v<daw::remove_cvref_t<decltype(
-						                               *std::data( value ) )>,
+						if constexpr( std::is_same_v<daw::remove_cvref_t<
+						                               decltype( *std::data( value ) )>,
 						                             char> ) {
 							if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
 								auto const size = std::size( value );
@@ -1976,9 +1991,9 @@ namespace daw::json {
 				static_assert(
 				  std::is_convertible_v<parse_to_t, json_result_t<JsonMember>> or
 				    std::is_same_v<parse_to_t,
-				                   json_result_t<JsonMember>>, // This is for
-				                                               // not-copy/movable
-				                                               // types
+						               json_result_t<JsonMember>>, // This is for
+						                                           // not-copy/movable
+						                                           // types
 				  "value must be convertible to specified type in class contract" );
 
 				if constexpr( has_json_to_json_data_v<parse_to_t> ) {
@@ -2068,8 +2083,8 @@ namespace daw::json {
 
 				daw::empty_t const expander[]{
 				  ( to_daw_json_string_help( daw::constant_v<Is> ),
-				    daw::empty_t{ } )...,
-				  daw::empty_t{} };
+					  daw::empty_t{ } )...,
+				  daw::empty_t{ } };
 				(void)expander;
 
 				return it;
@@ -2089,7 +2104,7 @@ namespace daw::json {
 				  is_tuple_v<tuple_t>,
 				  daw::traits::identity<tuple_t>,
 				  json_details::identity_parts<tp_from_struct_binding_result_t,
-				                               parse_to_t>>::type>;
+					                             parse_to_t>>::type>;
 
 				static_assert(
 				  std::is_convertible_v<parse_to_t, tuple_t>,
@@ -2181,8 +2196,7 @@ namespace daw::json {
 					                       JsonParseTypes::StringRaw or
 					                     JsonElement::expected_type ==
 					                       JsonParseTypes::StringEscaped ) {
-						using element_t =
-						  daw::remove_cvref_t<decltype( *std::begin( c ) )>;
+						using element_t = daw::remove_cvref_t<decltype( *std::begin( c ) )>;
 						if constexpr( has_std_size_v<element_t> ) {
 							// the quotes and separator of each, then the brackets
 							auto total = std::size_t{ 2 };
@@ -2197,8 +2211,8 @@ namespace daw::json {
 
 			DAW_JSON_MAKE_REQ_TRAIT(
 			  is_view_like_v, ( (void)( std::begin( std::declval<T &>( ) ) ),
-			                    (void)( std::end( std::declval<T &>( ) ) ),
-			                    (void)( std::declval<typename T::value_type>( ) ) ) );
+				                  (void)( std::end( std::declval<T &>( ) ) ),
+				                  (void)( std::declval<typename T::value_type>( ) ) ) );
 
 			template<typename JsonMember, typename WriteableType,
 			         json_options_t SerializationOptions, typename parse_to_t>
@@ -2653,9 +2667,9 @@ namespace daw::json {
 				if constexpr( sizeof...( JsonMembers ) < 2 ) {
 					return false;
 				} else {
-					daw::string_view const names[] = { daw::string_view(
-					  std::data( JsonMembers::name ),
-					  std::size( JsonMembers::name ) )... };
+					daw::string_view const names[] = {
+					  daw::string_view( std::data( JsonMembers::name ),
+						                  std::size( JsonMembers::name ) )... };
 					for( std::size_t n = 0; n < sizeof...( JsonMembers ); ++n ) {
 						for( std::size_t m = n + 1; m < sizeof...( JsonMembers ); ++m ) {
 							if( names[n] == names[m] ) {
@@ -2679,7 +2693,7 @@ namespace daw::json {
 				} else {
 					DAW_CPP23_STATIC_LOCAL constexpr auto json_member_name =
 					  daw::string_view( std::data( JsonMember::name ),
-					                    std::size( JsonMember::name ) );
+						                  std::size( JsonMember::name ) );
 					if( daw::algorithm::contains( std::data( visited_members ),
 					                              daw::data_end( visited_members ),
 					                              json_member_name ) ) {
@@ -2757,8 +2771,8 @@ namespace daw::json {
 			/// to 7 leading zeroes land before the first digit.  The caller needs
 			/// that room before the digits
 			template<typename UInt>
-			DAW_ATTRIB_INLINE constexpr void
-			write_significand_digits( char *last, UInt value ) {
+			DAW_ATTRIB_INLINE constexpr void write_significand_digits( char *last,
+			                                                           UInt value ) {
 				if constexpr( sizeof( UInt ) > sizeof( std::uint64_t ) ) {
 					// Up to 36 digits for binary128.  Take 16 digits at a time with
 					// one 128 bit division, then finish in 64 bits
@@ -2772,7 +2786,8 @@ namespace daw::json {
 						last -= 16;
 						write_8_digits( last, static_cast<std::uint32_t>( hi8 ) );
 						write_8_digits(
-						  last + 8, static_cast<std::uint32_t>( low16 - hi8 * 100'000'000U ) );
+						  last + 8,
+						  static_cast<std::uint32_t>( low16 - hi8 * 100'000'000U ) );
 						value = q;
 					}
 					write_significand_digits( last, static_cast<std::uint64_t>( value ) );
@@ -2807,19 +2822,25 @@ namespace daw::json {
 			/// With exponent_len != 0 the exponent text follows, for scientific
 			/// notation with whole == 1.  Returns the text in the low len bytes
 			template<bool HasExponent>
-			DAW_ATTRIB_INLINE __m256i
-			ifma_number_text( std::uint64_t significand, unsigned digit_values,
-			                  unsigned whole, bool negative,
-			                  std::uint64_t exponent_bits, unsigned exponent_len,
-			                  unsigned &len ) {
+			DAW_ATTRIB_INLINE __m256i ifma_number_text( std::uint64_t significand,
+			                                            unsigned digit_values,
+			                                            unsigned whole, bool negative,
+			                                            std::uint64_t exponent_bits,
+			                                            unsigned exponent_len,
+			                                            unsigned &len ) {
 				auto const top = significand / 10'000'000'000'000'000ULL;
 				auto const low16 = significand - top * 10'000'000'000'000'000ULL;
 				auto const hi8 = low16 / 100'000'000U;
 				auto const lo8 = low16 - hi8 * 100'000'000U;
 
-				__m512i const ifma_const = _mm512_setr_epi64(
-				  0x2af31dc, 0x1ad7f29b, 0x10c6f7a0c, 0xa7c5ac472, 0x68db8bac72,
-				  0x4189374bc6b, 0x28f5c28f5c29, 0x199999999999a );
+				__m512i const ifma_const = _mm512_setr_epi64( 0x2af31dc,
+				                                              0x1ad7f29b,
+				                                              0x10c6f7a0c,
+				                                              0xa7c5ac472,
+				                                              0x68db8bac72,
+				                                              0x4189374bc6b,
+				                                              0x28f5c28f5c29,
+				                                              0x199999999999a );
 				__m512i const lane0_offset =
 				  _mm512_setr_epi64( 0x1A1A400, 0, 0, 0, 0, 0, 0, 0 );
 				__m512i const ten = _mm512_set1_epi64( 10 );
@@ -2836,20 +2857,27 @@ namespace daw::json {
 						return _mm512_setr_epi64(
 						  lane0,
 						  static_cast<long long>( std::uint64_t{ '0' } |
-						                          ( exponent_bits << 8U ) ),
-						  '0', '0', '0', '0', '0', '0' );
+							                        ( exponent_bits << 8U ) ),
+						  '0',
+						  '0',
+						  '0',
+						  '0',
+						  '0',
+						  '0' );
 					} else {
 						(void)exponent_bits;
-						return _mm512_mask_mov_epi64( ascii_zero, 1,
-						                              _mm512_set1_epi64( lane0 ) );
+						return _mm512_mask_mov_epi64(
+						  ascii_zero, 1, _mm512_set1_epi64( lane0 ) );
 					}
 				}( );
 
 				auto const frac_h = _mm512_madd52lo_epu64(
-				  lane0_offset, _mm512_set1_epi64( static_cast<long long>( hi8 ) ),
+				  lane0_offset,
+				  _mm512_set1_epi64( static_cast<long long>( hi8 ) ),
 				  ifma_const );
 				auto const frac_l = _mm512_madd52lo_epu64(
-				  lane0_offset, _mm512_set1_epi64( static_cast<long long>( lo8 ) ),
+				  lane0_offset,
+				  _mm512_set1_epi64( static_cast<long long>( lo8 ) ),
 				  ifma_const );
 				auto const digits_h = _mm512_madd52hi_epu64( ascii_h, ten, frac_h );
 				auto const digits_l = _mm512_madd52hi_epu64( ascii_zero, ten, frac_l );
@@ -2861,20 +2889,23 @@ namespace daw::json {
 				auto const point = whole + neg;
 				auto const start = 17U - digit_values;
 				alignas( 64 ) static constexpr std::uint8_t times8[64] = {
-				  0,   8,   16,  24,  32,  40,  48,  56,  64,  72,  80,  88,  96,
-				  104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200,
-				  208, 216, 224, 232, 240, 248 };
+				  0,   8,   16,  24,  32,  40,  48,  56,  64,  72,  80,
+				  88,  96,  104, 112, 120, 128, 136, 144, 152, 160, 168,
+				  176, 184, 192, 200, 208, 216, 224, 232, 240, 248 };
 				auto idx = _mm512_add_epi8(
 				  _mm512_load_si512( times8 ),
 				  _mm512_set1_epi8( static_cast<char>( 8U * ( start - 1U - neg ) ) ) );
-				idx = _mm512_mask_sub_epi8( idx, ~( ( std::uint64_t{ 2 } << point ) - 1U ),
-				                            idx, _mm512_set1_epi8( 8 ) );
-				idx = _mm512_mask_mov_epi8( idx, std::uint64_t{ 1 } << point,
-				                            _mm512_set1_epi8( 2 ) );
-				idx = _mm512_mask_mov_epi8( idx, neg, _mm512_set1_epi8( 1 ) );
+				idx = _mm512_mask_sub_epi8( idx,
+				                            ~( ( std::uint64_t{ 2 } << point ) - 1U ),
+				                            idx,
+				                            _mm512_set1_epi8( 8 ) );
 				idx = _mm512_mask_mov_epi8(
-				  idx, static_cast<std::uint64_t>( start == 0 ) << neg,
-				  _mm512_set1_epi8( 3 ) );
+				  idx, std::uint64_t{ 1 } << point, _mm512_set1_epi8( 2 ) );
+				idx = _mm512_mask_mov_epi8( idx, neg, _mm512_set1_epi8( 1 ) );
+				idx =
+				  _mm512_mask_mov_epi8( idx,
+					                      static_cast<std::uint64_t>( start == 0 ) << neg,
+					                      _mm512_set1_epi8( 3 ) );
 				// The exponent text follows the mantissa, which has no point when it
 				// is a single digit
 				auto const mantissa_len =
@@ -2884,7 +2915,8 @@ namespace daw::json {
 					  0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
 					  16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31 };
 					idx = _mm512_mask_add_epi8(
-					  idx, ( ( std::uint64_t{ 1 } << exponent_len ) - 1U ) << mantissa_len,
+					  idx,
+					  ( ( std::uint64_t{ 1 } << exponent_len ) - 1U ) << mantissa_len,
 					  _mm512_load_si512( iota ),
 					  _mm512_set1_epi8( static_cast<char>( 9U - mantissa_len ) ) );
 					len = mantissa_len + exponent_len;
@@ -2900,11 +2932,12 @@ namespace daw::json {
 			/// store; copying from a local buffer instead reads the vector store
 			/// back at an offset, which stalls store forwarding
 			template<typename WriteableType>
-			DAW_ATTRIB_INLINE void put_vector_text( WriteableType &out_it, __m256i text,
-			                                        unsigned len ) {
+			DAW_ATTRIB_INLINE void put_vector_text( WriteableType &out_it,
+			                                        __m256i text, unsigned len ) {
 				if constexpr( is_char_ptr_output_v<WriteableType> ) {
 					char *&ptr = out_it.get( );
-					_mm256_mask_storeu_epi8( ptr, ( std::uint32_t{ 1 } << len ) - 1U, text );
+					_mm256_mask_storeu_epi8(
+					  ptr, ( std::uint32_t{ 1 } << len ) - 1U, text );
 					ptr += len;
 				} else if constexpr( is_reserve_commit_output_v<WriteableType> ) {
 					// The room is reserved, so the whole vector can be stored
@@ -2931,7 +2964,8 @@ namespace daw::json {
 			template<typename UInt>
 			DAW_ATTRIB_INLINE constexpr char *
 			write_scientific_text( char *first, UInt significand,
-			                       std::int32_t sci_exponent, unsigned digit_values ) {
+			                       std::int32_t sci_exponent,
+			                       unsigned digit_values ) {
 				write_significand_digits( first + 1 + digit_values, significand );
 				first[0] = first[1];
 				char *last = first + 1;
@@ -2939,19 +2973,18 @@ namespace daw::json {
 					first[1] = '.';
 					last = first + 1 + digit_values;
 				}
-				return write_exponent_text<( sizeof( UInt ) > sizeof( std::uint64_t ) )>(
-				  last, sci_exponent );
+				return write_exponent_text<(
+				  sizeof( UInt ) > sizeof( std::uint64_t ) )>( last, sci_exponent );
 			}
 
 			/// Write `significand * 10^exponent` in scientific notation without a
 			/// requested precision, as dragonbox does: d[.ddd]e[-]x, with a
 			/// leading '-' when negative is true
 			template<typename UInt, typename WriteableType>
-			constexpr WriteableType write_scientific( WriteableType out_it,
-			                                          UInt significand,
-			                                          std::int32_t exponent,
-			                                          unsigned digit_values,
-			                                          bool negative ) {
+			constexpr WriteableType
+			write_scientific( WriteableType out_it, UInt significand,
+			                  std::int32_t exponent, unsigned digit_values,
+			                  bool negative ) {
 				auto const sci_exponent =
 				  exponent + static_cast<std::int32_t>( digit_values ) - 1;
 #if DAW_JSON_FIXED_IFMA
@@ -2963,8 +2996,13 @@ namespace daw::json {
 							  exponent_text_bits( sci_exponent, exponent_len );
 							unsigned len = 0;
 							auto const text = ifma_number_text<true>(
-							  static_cast<std::uint64_t>( significand ), digit_values, 1,
-							  negative, exponent_bits, exponent_len, len );
+							  static_cast<std::uint64_t>( significand ),
+							  digit_values,
+							  1,
+							  negative,
+							  exponent_bits,
+							  exponent_len,
+							  len );
 							put_vector_text( out_it, text, len );
 							return out_it;
 						}
@@ -2984,8 +3022,9 @@ namespace daw::json {
 					first[1] = '.';
 					last = first + 1 + digit_values;
 				}
-				last = write_exponent_text<( sizeof( UInt ) > sizeof( std::uint64_t ) )>(
-				  last, sci_exponent );
+				last =
+				  write_exponent_text<( sizeof( UInt ) > sizeof( std::uint64_t ) )>(
+				    last, sci_exponent );
 				first[-1] = '-';
 				out_it.copy_buffer( negative ? first - 1 : first, last );
 				return out_it;
@@ -2998,8 +3037,8 @@ namespace daw::json {
 			write_scientific_noinline( WriteableType out_it, UInt significand,
 			                           std::int32_t exponent, unsigned digit_values,
 			                           bool negative ) {
-				return write_scientific( out_it, significand, exponent, digit_values,
-				                         negative );
+				return write_scientific(
+				  out_it, significand, exponent, digit_values, negative );
 			}
 
 			/// Write `significand * 10^exponent` in fixed notation, with a leading
@@ -3023,12 +3062,18 @@ namespace daw::json {
 #if DAW_JSON_FIXED_IFMA
 				if constexpr( sizeof( UInt ) == sizeof( std::uint64_t ) ) {
 					if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) ) {
-						auto const wd = static_cast<std::int32_t>( digit_values ) + exponent;
+						auto const wd =
+						  static_cast<std::int32_t>( digit_values ) + exponent;
 						if( exponent < 0 and wd > 0 and digit_values <= 17U ) {
 							unsigned len = 0;
 							auto const text = ifma_number_text<false>(
-							  static_cast<std::uint64_t>( significand ), digit_values,
-							  static_cast<unsigned>( wd ), negative, 0, 0, len );
+							  static_cast<std::uint64_t>( significand ),
+							  digit_values,
+							  static_cast<unsigned>( wd ),
+							  negative,
+							  0,
+							  0,
+							  len );
 							put_vector_text( out_it, text, len );
 							if constexpr( Precision != daw::max_value<unsigned> ) {
 								auto const fraction_digits = static_cast<unsigned>( -exponent );
@@ -3207,13 +3252,15 @@ namespace daw::json {
 			/// the rest of to_chars less well, so keep it out of line
 			template<options::FPOutputFormat fp_output_format, unsigned Precision,
 			         typename UInt, typename WriteableType>
-			DAW_ATTRIB_NOINLINE constexpr WriteableType
-			write_fixed_notation_noinline( WriteableType out_it, UInt significand,
-			                               std::int32_t exponent,
-			                               unsigned digit_values,
-			                               unsigned decimal_places, bool negative ) {
+			DAW_ATTRIB_NOINLINE constexpr WriteableType write_fixed_notation_noinline(
+			  WriteableType out_it, UInt significand, std::int32_t exponent,
+			  unsigned digit_values, unsigned decimal_places, bool negative ) {
 				return write_fixed_notation<fp_output_format, Precision>(
-				  out_it, significand, exponent, digit_values, decimal_places,
+				  out_it,
+				  significand,
+				  exponent,
+				  digit_values,
+				  decimal_places,
 				  negative );
 			}
 
@@ -3285,9 +3332,9 @@ namespace daw::json {
 			inline constexpr bool is_dragonbox_alias_v =
 			  not std::is_same_v<Real, float> and not std::is_same_v<Real, double> and
 			  ( daw::ryu_generic_128::format_v<Real> ==
-			      daw::ryu_generic_128::real_format::binary32 or
-			    daw::ryu_generic_128::format_v<Real> ==
-			      daw::ryu_generic_128::real_format::binary64 );
+				    daw::ryu_generic_128::real_format::binary32 or
+				  daw::ryu_generic_128::format_v<Real> ==
+				    daw::ryu_generic_128::real_format::binary64 );
 
 			/// Real is binary16, bfloat16, x87 extended or binary128, which
 			/// to_chars converts with Ryu generic 128
@@ -3300,10 +3347,10 @@ namespace daw::json {
 
 			/// The float or double that to_chars converts Real as
 			template<typename Real>
-			using dragonbox_alias_t = daw::conditional_t<
-			  daw::ryu_generic_128::format_v<Real> ==
-			    daw::ryu_generic_128::real_format::binary32,
-			  float, double>;
+			using dragonbox_alias_t =
+			  daw::conditional_t<daw::ryu_generic_128::format_v<Real> ==
+				                     daw::ryu_generic_128::real_format::binary32,
+				                   float, double>;
 
 			/// The unsigned integer holding a significand of a 16 bit or Ryu
 			/// converted Real's shortest decimal
@@ -3318,8 +3365,7 @@ namespace daw::json {
 #endif
 				using type = daw::conditional_t<
 				  ( max_digits <= 9U ), std::uint32_t,
-				  daw::conditional_t<( max_digits <= 19U ), std::uint64_t,
-				                     wide_type>>;
+				  daw::conditional_t<( max_digits <= 19U ), std::uint64_t, wide_type>>;
 			};
 
 			/// Write a zero decimal value.  Positive zero is 0, or in Decimal format
@@ -3374,7 +3420,7 @@ namespace daw::json {
 				static_assert( max_digits <
 				                 ( sizeof( carrier_t ) > sizeof( std::uint64_t )
 				                     ? 38U
-				                     : unsigned{ daw::digits10<std::uintmax_t> } ),
+														 : unsigned{ daw::digits10<std::uintmax_t> } ),
 				               "The significand carrier must hold every significand "
 				               "digit" );
 				struct decimal_t {
@@ -3390,7 +3436,8 @@ namespace daw::json {
 						// binary32's arithmetic, about 6 times faster than Ryu.  The
 						// sign comes from the bits, as for float
 						auto const fd = daw::jkj::dragonbox::to_decimal( value );
-						negative = daw::jkj::dragonbox::ieee754_bits( value ).is_negative( );
+						negative =
+						  daw::jkj::dragonbox::ieee754_bits( value ).is_negative( );
 						return decimal_t{ static_cast<carrier_t>( fd.significand ),
 						                  fd.exponent };
 					} else {
@@ -3496,8 +3543,8 @@ namespace daw::json {
 				if constexpr( fp_output_format ==
 				              options::FPOutputFormat::Scientific ) {
 					if constexpr( Precision == daw::max_value<unsigned> ) {
-						return write_scientific( out_it, dec.significand, dec.exponent,
-						                         digit_values, negative );
+						return write_scientific(
+						  out_it, dec.significand, dec.exponent, digit_values, negative );
 					} else {
 						if( negative ) {
 							out_it.put( '-' );
@@ -3505,7 +3552,8 @@ namespace daw::json {
 						char text[64]{ };
 						char *const buff = text + 9;
 						char *const ptr = write_scientific_text(
-						  buff, dec.significand,
+						  buff,
+						  dec.significand,
 						  dec.exponent + static_cast<std::int32_t>( digit_values ) - 1,
 						  digit_values );
 						if( scientific_places == 0 ) {
@@ -3541,16 +3589,24 @@ namespace daw::json {
 					auto const whole_dig =
 					  static_cast<std::int32_t>( digit_values ) + dec.exponent;
 					if( ( whole_dig < -4 ) | ( whole_dig > 6 ) ) {
-						return write_scientific_noinline( out_it, dec.significand, dec.exponent,
-						                         digit_values, negative );
+						return write_scientific_noinline(
+						  out_it, dec.significand, dec.exponent, digit_values, negative );
 					}
 					return write_fixed_notation_noinline<fp_output_format, Precision>(
-					  out_it, dec.significand, dec.exponent, digit_values,
-					  decimal_places, negative );
+					  out_it,
+					  dec.significand,
+					  dec.exponent,
+					  digit_values,
+					  decimal_places,
+					  negative );
 				} else {
 					return write_fixed_notation<fp_output_format, Precision>(
-					  out_it, dec.significand, dec.exponent, digit_values,
-					  decimal_places, negative );
+					  out_it,
+					  dec.significand,
+					  dec.exponent,
+					  digit_values,
+					  decimal_places,
+					  negative );
 				}
 			}
 
@@ -3694,8 +3750,8 @@ namespace daw::json {
 					if constexpr( fp_output_format ==
 					              options::FPOutputFormat::Scientific ) {
 						if constexpr( Precision == daw::max_value<unsigned> ) {
-							return write_scientific( out_it, dec.significand, dec.exponent,
-							                         digit_values, negative );
+							return write_scientific(
+							  out_it, dec.significand, dec.exponent, digit_values, negative );
 						} else {
 							if( negative ) {
 								out_it.put( '-' );
@@ -3737,18 +3793,26 @@ namespace daw::json {
 						auto const whole_dig =
 						  static_cast<std::int32_t>( digit_values ) + dec.exponent;
 						if( ( whole_dig < -4 ) | ( whole_dig > 6 ) ) {
-							return write_scientific_noinline( out_it, dec.significand, dec.exponent,
-							                         digit_values, negative );
+							return write_scientific_noinline(
+							  out_it, dec.significand, dec.exponent, digit_values, negative );
 						}
 						return write_fixed_notation_noinline<fp_output_format, Precision>(
-						  out_it, dec.significand, dec.exponent, digit_values,
-						  decimal_places, negative );
+						  out_it,
+						  dec.significand,
+						  dec.exponent,
+						  digit_values,
+						  decimal_places,
+						  negative );
 					} else {
 						return write_fixed_notation<fp_output_format, Precision>(
-						  out_it, dec.significand, dec.exponent, digit_values,
-						  decimal_places, negative );
+						  out_it,
+						  dec.significand,
+						  dec.exponent,
+						  digit_values,
+						  decimal_places,
+						  negative );
 					}
-							}
+				}
 			}
 		} // namespace json_details
 	} // namespace DAW_JSON_VER
