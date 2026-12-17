@@ -528,6 +528,34 @@ namespace daw::json {
 				}
 				return it;
 			}
+
+			/// Escape [first, last), which is valid UTF-8, for output that allows
+			/// 8-bit strings.  Only '"', '\\' and control characters need work,
+			/// the runs between them, non-ASCII included, are written as one block
+			template<typename WritableType>
+			[[nodiscard]] DAW_ATTRIB_NOINLINE static WritableType
+			copy_escaped_valid_utf8_simd( WritableType it, char const *first,
+			                              char const *const last ) {
+				auto scanner =
+				  json_details::serialize_string_simd::ascii_escape_scanner( first,
+				                                                              last );
+				while( true ) {
+					auto const hit = scanner.next( first );
+					if( hit != first ) {
+						it.write( daw::string_view(
+						  first, static_cast<std::size_t>( hit - first ) ) );
+					}
+					if( hit == last ) {
+						return it;
+					}
+					it = escape_codepoint_to_iterator<false>(
+					  it, static_cast<unsigned char>( *hit ) );
+					first = hit + 1;
+					if( first == last ) {
+						return it;
+					}
+				}
+			}
 #endif
 
 			template<
@@ -554,10 +582,19 @@ namespace daw::json {
 						if constexpr( not restrict_high::value and
 						              std::is_same_v<daw::remove_cvref_t<decltype( *data )>,
 						                             char> ) {
-							// Strings shorter than a block are faster with the scalar code
-							if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) and
-							    size >= json_details::serialize_string_simd::block_size ) {
-								return copy_escaped_string_simd( it, data, data + size );
+							if( not DAW_IS_CONSTANT_EVALUATED_COMPAT( ) and size > 0 ) {
+								// Valid UTF-8, the common case, only needs the ASCII escapes
+								if( json_details::serialize_string_simd::is_valid_utf8(
+								      data, data + size ) ) {
+									return copy_escaped_valid_utf8_simd( it, data,
+									                                     data + size );
+								}
+								// Invalid UTF-8 is handled, or reported, a codepoint at a
+								// time.  Strings shorter than a block are faster with the
+								// scalar code
+								if( size >= json_details::serialize_string_simd::block_size ) {
+									return copy_escaped_string_simd( it, data, data + size );
+								}
 							}
 						}
 #endif
