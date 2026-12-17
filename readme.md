@@ -268,7 +268,8 @@ The order of the members in the data structures should generally match that of t
 All of the floating point types the compiler supports (GCC/Clang/MSVC) can be parsed and serialized, and they round trip: serializing a value and parsing it back gives the same bits. This includes `float`, `double`, `long double` (64 bit, x87 80 bit, or 128 bit depending on the platform), the C++23 `<stdfloat>` types `std::float16_t`, `std::bfloat16_t`, `std::float32_t`, `std::float64_t`, `std::float128_t`, and GCC/Clang's `__float128`.
 
 ### Parsing
-* Numbers are correctly rounded by default(`IEEE754Precise::yes`). A fast power of 10 path handles most values, Eisel-Lemire handles the rest, and the rare cases neither can resolve fall back to `std::from_chars`/`strtod`(`strtof128` for `__float128`)
+* Numbers are correctly rounded by default(`IEEE754Precise::yes`). A fast power of 10 path handles most values, Eisel-Lemire handles the rest, and an exact decimal comparison resolves the rare cases neither can. Nothing uses `strtod` or `std::from_chars`, so parsing does not depend on the locale
+* x87 `long double`, binary128 `long double`, `std::float128_t` and `__float128` use 256 bit powers of five and compare the number exactly when it is next to a tie. This needs a 128 bit integer type. Without one, and for PowerPC's double-double `long double`, results are not always correctly rounded
 * `std::float16_t` and `std::bfloat16_t` are parsed as `float` and then narrowed
 * `IEEE754Precise::no` in the parse options trades exactness for speed, results can be off by 0-2ulp
 * `-0`, `-0.0` and `-0e0` all parse as negative zero

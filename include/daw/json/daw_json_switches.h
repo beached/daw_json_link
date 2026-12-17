@@ -122,18 +122,6 @@
 #define DAW_JSON_STRICT_SKIP_MAX_DEPTH 64
 #endif
 
-// Use strtod instead of from_chars when avialable by defining
-// DAW_JSON_USE_STRTOD
-#if defined( __cpp_lib_to_chars )
-#if __cpp_lib_to_chars >= 201611L
-#define DAW_HAS_CPP17_FP_FROM_CHARS 1
-#endif
-#endif
-#if not defined( DAW_JSON_USE_STRTOD ) and \
-  not defined( DAW_HAS_CPP17_FP_FROM_CHARS )
-#define DAW_JSON_USE_STRTOD
-#endif
-
 // define DAW_JSON_DISABLE_RANDOM to disable creating random iterators when the
 // size is known up front.  This is playing to the implementations prior to
 // C++23 when range constructors are added to containers.  It is disabled on

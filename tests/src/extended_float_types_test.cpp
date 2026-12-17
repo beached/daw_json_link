@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <stdlib.h>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -29,6 +30,15 @@
 
 #if __has_include( <stdfloat>)
 #include <stdfloat>
+#endif
+
+// glibc's strtof128 reads __float128 exactly.  Parsing is only exact with a 128
+// bit integer
+#if defined( __SIZEOF_FLOAT128__ ) and defined( __GLIBC__ ) and \
+  defined( __HAVE_FLOAT128 ) and defined( DAW_HAS_INT128 )
+#if __HAVE_FLOAT128
+#define DAW_TEST_HAS_STRTOF128
+#endif
 #endif
 
 template<typename T>
@@ -285,7 +295,7 @@ int main( ) {
 #endif
 
 #if defined( __STDCPP_FLOAT128_T__ )
-	if constexpr( dj::has_precise_fallback_v<std::float128_t> ) {
+	if constexpr( dj::is_precise_real_v<std::float128_t> ) {
 		DAW_CHECK( std::float128_t, 1.5, f128 );
 		DAW_CHECK( std::float128_t, 0.1, f128 );
 		DAW_CHECK( std::float128_t, 1e30, f128 );
@@ -294,7 +304,7 @@ int main( ) {
 	}
 #endif
 
-#if defined( DAW_JSON_HAS_STRTOF128 )
+#if defined( DAW_TEST_HAS_STRTOF128 )
 	// __float128 is binary128 like std::float128_t but a distinct type, and in
 	// strict modes not std::is_floating_point_v.  glibc's strtof128 gives the
 	// correctly rounded values
@@ -345,7 +355,7 @@ int main( ) {
 #endif
 
 #if defined( __STDCPP_FLOAT128_T__ ) and defined( __STDCPP_FLOAT16_T__ )
-	if constexpr( dj::has_precise_fallback_v<std::float128_t> ) {
+	if constexpr( dj::is_precise_real_v<std::float128_t> ) {
 		check_class(
 		  Member<std::float128_t>{ "3.14159265358979323846264338327950288",
 		                           3.14159265358979323846264338327950288f128 },
@@ -354,7 +364,7 @@ int main( ) {
 	}
 #endif
 
-#if defined( DAW_JSON_HAS_STRTOF128 )
+#if defined( DAW_TEST_HAS_STRTOF128 )
 	check_class( Member<__float128>{ "0.1", strtof128( "0.1", nullptr ) },
 	             Member<long double>{ "1e-30", 1e-30L },
 	             Member<__float128>{

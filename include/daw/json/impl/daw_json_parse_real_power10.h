@@ -10,7 +10,7 @@
 
 #include "daw/json/impl/version.h"
 
-#include "daw/json/impl/daw_fp_fallback.h"
+#include "daw/json/impl/daw_json_builtin_float.h"
 #include "daw/json/impl/daw_json_exec_modes.h"
 #include "daw/json/impl/daw_json_parse_real_eisellemire.h"
 
@@ -199,8 +199,8 @@ namespace daw::json {
 
 			/// @brief result * 10^p computed in Result, for when the double table
 			/// cannot do it precisely: user defined types with more precision than
-			/// double, and constant evaluation of extended floating point types where
-			/// from_chars is not available.  It needs no allocation, no non-constexpr
+			/// double, and extended floating point types when there is no binary128
+			/// table.  It needs no allocation, no non-constexpr
 			/// pow, and no table beyond the exact part of the double table.  Negative
 			/// exponents divide by 10^-p, which can be exact, rather than multiplying
 			/// by 10^p, which never is in binary.  result must not be negative; the

@@ -10,12 +10,13 @@
 
 #include "daw/json/impl/version.h"
 
-#include "daw/json/impl/daw_fp_fallback.h"
 #include "daw/json/impl/daw_json_assert.h"
+#include "daw/json/impl/daw_json_builtin_float.h"
 #include "daw/json/impl/daw_json_parse_policy_policy_details.h"
 #include "daw/json/impl/daw_json_parse_real_decimal.h"
 #include "daw/json/impl/daw_json_parse_real_eisellemire.h"
 #include "daw/json/impl/daw_json_parse_real_power10.h"
+#include "daw/json/impl/daw_json_parse_real_wide.h"
 #include "daw/json/impl/daw_json_parse_unsigned_int.h"
 #include "daw/json/impl/daw_json_simd_digits.h"
 #include "daw/json/impl/daw_json_skip.h"
@@ -29,6 +30,7 @@
 #include <daw/daw_restrict.h>
 #include <daw/daw_utility.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -55,12 +57,13 @@ namespace daw::json {
 			  std::numeric_limits<Real>::min_exponent >=
 			    std::numeric_limits<float>::min_exponent;
 
-			/// @brief Types that IEEE754Precise::yes can correctly round.  Others,
-			/// such as user defined types, use the general path
+			/// @brief Types that IEEE754Precise::yes can correctly round.  Others
+			/// use the general path: user defined types, a double-double long
+			/// double, and types wider than double without a 128 bit integer
 			template<typename Real>
 			inline constexpr bool is_precise_real_v =
 			  is_builtin_float_v<Real> and not is_narrow_real_v<Real> and
-			  ( is_lemire_capable_v<Real> or has_precise_fallback_v<Real> );
+			  ( is_lemire_capable_v<Real> or is_wide_real_v<Real> );
 
 			template<typename Result, typename Signed>
 			[[nodiscard]] DAW_ATTRIB_INLINE constexpr Result
@@ -91,23 +94,84 @@ namespace daw::json {
 				/// Significant decimal digits that always fit in a std::uint64_t
 				inline constexpr std::ptrdiff_t max_u64_digits = 19;
 
-				/// The explicit exponent stops growing here.  Anything this large is
-				/// already 0 or infinity for every supported type, and it keeps the
-				/// exponent arithmetic from overflowing
-				inline constexpr std::int64_t max_explicit_exponent = 0x1000'0000;
+				/// The type that digits are accumulated in.  Types with more precision
+				/// than 19 digits accumulate in Result so that user types like
+				/// multiprecision decimals keep every digit, except for the builtin
+				/// wide types where 38 digits in a 128 bit integer are enough
+				template<typename Result, bool = is_wide_real_v<Result>>
+				struct accumulator {
+					using type =
+					  std::conditional_t<( max_u64_digits >=
+					                       daw::max_digits10<Result> + 1 ),
+					                     std::uint64_t, Result>;
+				};
+
+				template<typename Accumulator>
+				inline constexpr bool is_integer_accumulator_v =
+				  std::is_same_v<Accumulator, std::uint64_t>;
+
+				/// Digit counts up to this are exact in an integer Accumulator
+				template<typename Accumulator>
+				inline constexpr std::ptrdiff_t max_accumulator_digits =
+				  max_u64_digits;
+
+#if defined( DAW_HAS_INT128 )
+				template<typename Result>
+				struct accumulator<Result, true> {
+					using type = daw::uint128_t;
+				};
+
+				template<>
+				inline constexpr bool is_integer_accumulator_v<daw::uint128_t> = true;
+
+				template<>
+				inline constexpr std::ptrdiff_t max_accumulator_digits<daw::uint128_t> =
+				  wide_real_details::max_significand_digits;
+#endif
+
+				template<typename Result>
+				using accumulator_for_t = typename accumulator<Result>::type;
+
+				/// The digits are accumulated in a std::uint64_t while they fit, and
+				/// then copied to the 128 bit Accumulator for the rest
+				template<typename Accumulator>
+				inline constexpr bool is_widening_accumulator_v =
+				  max_accumulator_digits<Accumulator> > max_u64_digits;
+
+				template<typename Accumulator>
+				using narrow_accumulator_t =
+				  std::conditional_t<is_widening_accumulator_v<Accumulator>,
+				                     std::uint64_t, Accumulator>;
+
+				/// The wider copy of narrow, or narrow itself when there is none
+				template<typename Accumulator, typename Narrow>
+				[[nodiscard]] DAW_ATTRIB_INLINE constexpr decltype( auto )
+				widen_accumulator( Narrow &narrow ) {
+					if constexpr( std::is_same_v<Accumulator, Narrow> ) {
+						return ( narrow );
+					} else {
+						return static_cast<Accumulator>( narrow );
+					}
+				}
+
+				/// A long run of digits can cancel a large explicit exponent.
+				/// Wide conversion uses int64_t throughout. Leave room for one
+				/// more decimal digit and the adjustment for the decimal point.
+				template<typename Result>
+				constexpr void append_exponent_digit( std::int64_t &exponent,
+				                                      unsigned digit ) {
+					constexpr auto limit =
+					  is_wide_real_v<Result> ? ( std::int64_t{ 1 } << 59 ) : 0x1000'0000;
+					if( exponent < limit ) {
+						exponent = exponent * 10 + digit;
+					}
+				}
 
 				/// Largest |exponent| where 10^exponent is exact in Result, so that
 				/// mantissa * 10^exponent is a single correctly rounded operation
 				template<typename Result>
 				inline constexpr std::int64_t max_exact_power10 =
-				  std::is_same_v<Result, long double> and
-				      std::numeric_limits<long double>::digits == 113
-				    ? 48
-				  : std::is_same_v<Result, long double> and
-				      std::numeric_limits<long double>::digits == 64
-				    ? 27
-				  : std::is_same_v<lemire_compute_t<Result>, float> ? 10
-				                                                    : 22;
+				  std::is_same_v<lemire_compute_t<Result>, float> ? 10 : 22;
 
 				/// Accumulate a run of digits into value, 8 at a time when possible
 				template<bool SkipEndCheck, typename ExecTag, typename Accumulator,
@@ -120,7 +184,7 @@ namespace daw::json {
 #if defined( DAW_HAS_SIMD )
 					// The block that fails also converts a tail of 2 to 7 digits from
 					// its non digit mask, instead of the digit loop
-					if constexpr( std::is_same_v<Accumulator, std::uint64_t> ) {
+					if constexpr( is_integer_accumulator_v<Accumulator> ) {
 						if( not use_constexpr_exec_mode<ExecTag>( ) ) {
 							while( num_runs-- > 0 ) {
 								auto const n = simd_parse_8_digits_or_tail( &*first, eight );
@@ -157,22 +221,25 @@ namespace daw::json {
 					return first;
 				}
 
+				template<typename Integer>
 				struct significand_t {
-					std::uint64_t mantissa = 0;
+					Integer mantissa = 0;
 					/// value is mantissa * 10^exponent, before the explicit exponent
 					std::int64_t exponent = 0;
 					std::ptrdiff_t significant_digits = 0;
 					bool discarded_nonzero = false;
 				};
 
-				/// Rescan a number with more than 19 digits.  Leading zeros do not
-				/// count, and only the first 19 significant digits are kept.
-				template<typename ExecTag, typename Iterator>
-				[[nodiscard]] constexpr significand_t
+				/// Rescan a number with more digits than Integer can hold, 19 or 38.
+				/// Leading zeros do not count, and only the first 19 or 38 significant
+				/// digits are kept.
+				template<typename ExecTag, typename Integer, typename Iterator>
+				[[nodiscard]] constexpr significand_t<Integer>
 				parse_long_significand( Iterator whole_first, Iterator const whole_last,
 				                        Iterator fract_first,
 				                        Iterator const fract_last ) {
-					significand_t result{ };
+					constexpr std::ptrdiff_t max_digits = max_accumulator_digits<Integer>;
+					significand_t<Integer> result{ };
 					// Leading zeros are not significant.  A JSON whole part is either
 					// a lone 0 or starts with a nonzero digit
 					while( whole_first < whole_last and parse_digit( *whole_first ) == 0 ) {
@@ -185,16 +252,16 @@ namespace daw::json {
 							++fract_first;
 						}
 					}
-					// The first 19 significant digits are kept, the rest only scale the
+					// The first max_digits digits are kept, the rest only scale the
 					// value or mark that a nonzero digit was dropped
 					auto const whole_count = whole_last - whole_first;
 					auto const fract_count = fract_last - fract_first;
 					result.significant_digits = whole_count + fract_count;
 					auto const whole_kept =
-					  whole_count < max_u64_digits ? whole_count : max_u64_digits;
-					auto const fract_kept = fract_count < max_u64_digits - whole_kept
+					  whole_count < max_digits ? whole_count : max_digits;
+					auto const fract_kept = fract_count < max_digits - whole_kept
 					                          ? fract_count
-					                          : max_u64_digits - whole_kept;
+					                          : max_digits - whole_kept;
 					auto const whole_kept_last = whole_first + whole_kept;
 					whole_first =
 					  parse_digit_run<false, ExecTag>( whole_first, whole_kept_last, result.mantissa );
@@ -250,9 +317,177 @@ namespace daw::json {
 				}
 			} // namespace single_pass_details
 
-			/// @brief finish_real for more than 19 digits.  The first 19
-			/// significant digits are rescanned, and when digits were dropped
-			/// Eisel-Lemire brackets the value or the exact fallback decides.  Out
+#if defined( DAW_HAS_INT128 )
+			namespace single_pass_details {
+				/// The significant digits of a number, without the decimal point
+				template<typename ExecTag, typename Iterator>
+				struct digit_reader {
+					Iterator whole_first;
+					Iterator whole_last;
+					Iterator fract_first;
+					Iterator fract_last;
+					/// Digits read from the fraction, including leading zeros
+					std::int64_t fract_read = 0;
+
+					constexpr void skip_leading_zeros( ) {
+						while( whole_first < whole_last and *whole_first == '0' ) {
+							++whole_first;
+						}
+						if( whole_first == whole_last ) {
+							while( fract_first < fract_last and *fract_first == '0' ) {
+								++fract_first;
+								++fract_read;
+							}
+						}
+					}
+
+					/// Read up to 19 digits into value and return how many there were
+					[[nodiscard]] constexpr std::ptrdiff_t read( std::uint64_t &value ) {
+						value = 0;
+						auto const whole_count =
+						  ( std::min )( whole_last - whole_first, max_u64_digits );
+						auto const fract_count = ( std::min )(
+						  fract_last - fract_first, max_u64_digits - whole_count );
+						whole_first = parse_digit_run<false, ExecTag>(
+						  whole_first, whole_first + whole_count, value );
+						fract_first = parse_digit_run<false, ExecTag>(
+						  fract_first, fract_first + fract_count, value );
+						fract_read += fract_count;
+						return whole_count + fract_count;
+					}
+
+					/// The power of ten of the last digit read
+					[[nodiscard]] constexpr std::int64_t exponent( ) const {
+						return static_cast<std::int64_t>( whole_last - whole_first ) -
+						       fract_read;
+					}
+
+					[[nodiscard]] constexpr bool has_nonzero( ) const {
+						for( auto it = whole_first; it < whole_last; ++it ) {
+							if( *it != '0' ) {
+								return true;
+							}
+						}
+						for( auto it = fract_first; it < fract_last; ++it ) {
+							if( *it != '0' ) {
+								return true;
+							}
+						}
+						return false;
+					}
+				};
+			} // namespace single_pass_details
+
+			/// @brief Round a number that is too close to the tie above lower_bits
+			/// for decimal_to_wide_real.  19 more digits decide nearly all of them.
+			/// What is left is a tie, or agrees with one for over 50 digits, and
+			/// all of the digits are compared to it.
+			template<int FractionBits, typename ExecTag, typename Iterator>
+			[[nodiscard]] DAW_ATTRIB_NOINLINE constexpr daw::uint128_t
+			resolve_wide_real_tie( daw::uint128_t lower_bits,
+			                       std::int64_t explicit_exponent,
+			                       Iterator whole_first, Iterator whole_last,
+			                       Iterator fract_first, Iterator fract_last ) {
+				namespace sp = single_pass_details;
+				namespace wd = wide_real_details;
+				using uint128_t = daw::uint128_t;
+				auto const tie = wd::tie_above<FractionBits>( lower_bits );
+				auto const pow10 = []( std::ptrdiff_t n ) {
+					return static_cast<std::uint64_t>(
+					  wd::ryu::powers_of_ten[static_cast<std::size_t>( n )] );
+				};
+
+				auto reader = sp::digit_reader<ExecTag, Iterator>{
+				  whole_first, whole_last, fract_first, fract_last };
+				reader.skip_leading_zeros( );
+				// The same first 38 digits that decimal_to_wide_real had
+				std::uint64_t chunk = 0;
+				auto count = reader.read( chunk );
+				auto significand = static_cast<uint128_t>( chunk );
+				count = reader.read( chunk );
+				significand = significand * static_cast<uint128_t>( pow10( count ) ) +
+				              static_cast<uint128_t>( chunk );
+				auto exponent = explicit_exponent + reader.exponent( );
+				count = reader.read( chunk );
+
+				int order = wd::compare_to_tie_approx(
+				  significand,
+				  chunk * pow10( sp::max_u64_digits - count ),
+				  exponent,
+				  tie );
+				if( order == 0 ) {
+					wd::tie_uint digits{ };
+					digits.assign( significand );
+					auto total_digits = wd::max_significand_digits;
+					while( count > 0 ) {
+						digits.multiply_add( pow10( count ), chunk );
+						exponent = explicit_exponent + reader.exponent( );
+						total_digits += count;
+						if( total_digits >= wd::max_tie_digits ) {
+							break;
+						}
+						count = reader.read( chunk );
+					}
+					order = wd::compare_to_tie_exact( digits, exponent, tie );
+					if( order == 0 and reader.has_nonzero( ) ) {
+						order = 1;
+					}
+				}
+				if( order == 0 ) {
+					// Ties to even
+					return lower_bits + ( lower_bits & static_cast<uint128_t>( 1 ) );
+				}
+				return lower_bits + static_cast<uint128_t>( order > 0 ? 1 : 0 );
+			}
+
+			/// @brief Finish a number of a wide type.  mantissa has every digit, or the
+			/// first 38 when discarded_nonzero.
+			template<typename Result, typename ExecTag, typename Iterator>
+			[[nodiscard]] DAW_ATTRIB_INLINE constexpr Result finish_wide_real(
+			  int sign, daw::uint128_t mantissa, std::int64_t exponent,
+			  bool discarded_nonzero, std::int64_t explicit_exponent,
+			  Iterator whole_first, Iterator whole_last, Iterator fract_first,
+			  Iterator fract_last ) {
+				namespace wd = wide_real_details;
+				constexpr int fraction_bits = wd::fraction_bits_v<Result>;
+				if constexpr( fraction_bits == 63 ) {
+					// x87 has these types in hardware.  5^27 < 2^64, so the significand
+					// and the power of ten are exact and there is one rounding
+					constexpr std::int64_t max_exact = 27;
+					if( DAW_LIKELY( not discarded_nonzero and
+					                wd::ryu::hi64( mantissa ) == 0 and
+					                exponent <= max_exact and exponent >= -max_exact ) ) {
+						return single_pass_details::apply_sign(
+						  sign,
+						  power10<Result>(
+						    ExecTag{ },
+						    static_cast<Result>( wd::ryu::lo64( mantissa ) ),
+						    exponent ) );
+					}
+				}
+				daw::uint128_t bits = 0;
+				if( DAW_UNLIKELY( not decimal_to_wide_real<fraction_bits>(
+				      mantissa, exponent, discarded_nonzero, bits ) ) ) {
+					bits =
+					  resolve_wide_real_tie<fraction_bits, ExecTag>( bits,
+					                                                 explicit_exponent,
+					                                                 whole_first,
+					                                                 whole_last,
+					                                                 fract_first,
+					                                                 fract_last );
+				}
+				return wd::from_bits<Result, ExecTag>( sign < 0, bits );
+			}
+#else
+			/// Not called, there are no wide types.  C++17 needs the name to parse
+			/// the discarded branches that use it
+			template<typename Result, typename ExecTag, typename... Args>
+			constexpr Result finish_wide_real( Args... ) = delete;
+#endif
+
+			/// @brief finish_real for more than 19 digits, or 38 for wide types.  The
+			/// first 19 or 38 significant digits are rescanned, and when digits were
+			/// dropped the value is bracketed or the exact fallback decides.  Out
 			/// of line so the common short numbers do not carry this state.
 			template<typename Result, typename ParseState, typename Accumulator,
 			         typename Iterator>
@@ -262,62 +497,63 @@ namespace daw::json {
 			  Iterator fract_last, Iterator number_first, Iterator number_last ) {
 				namespace sp = single_pass_details;
 				constexpr bool integer_accumulator =
-				  std::is_same_v<Accumulator, std::uint64_t>;
-				auto const sig = sp::parse_long_significand<typename ParseState::exec_tag_t>(
+				  sp::is_integer_accumulator_v<Accumulator>;
+				using integer_t =
+				  std::conditional_t<integer_accumulator, Accumulator, std::uint64_t>;
+				auto const sig = sp::parse_long_significand<typename ParseState::exec_tag_t,
+				                                            integer_t>(
 				  whole_first, whole_last, fract_first, fract_last );
 				std::int64_t exponent =
 				  explicit_exponent -
 				  static_cast<std::int64_t>( fract_last - fract_first );
 				if constexpr( integer_accumulator ) {
-					// The accumulator wrapped, use the first 19 significant digits
+					// The accumulator wrapped, use the first 19 or 38 significant digits
 					mantissa = sig.mantissa;
 					exponent = explicit_exponent + sig.exponent;
 				}
 
-				if constexpr( is_precise_real_v<Result> and
+				if constexpr( is_wide_real_v<Result> and
 				              ParseState::precise_ieee754 ) {
-					if constexpr( is_lemire_capable_v<Result> ) {
-						static_assert( integer_accumulator );
-						using compute_t = lemire_compute_t<Result>;
-						if( sig.significant_digits <= sp::max_u64_digits and
-						    mantissa <= ( std::uint64_t{ 1 } << daw::digits<compute_t> ) and
-						    exponent <= sp::max_exact_power10<Result> and
-						    exponent >= -sp::max_exact_power10<Result> ) {
-							return sp::apply_sign(
-							  sign,
-							  power10<Result>( ParseState::exec_tag,
-							                   static_cast<Result>( mantissa ),
-							                   exponent ) );
-						}
-						return static_cast<Result>(
-						  parse_truncated_lemire<compute_t>( sign < 0,
-						                                     exponent,
-						                                     mantissa,
-						                                     sig.discarded_nonzero,
-						                                     number_first,
-						                                     number_last ) );
-					} else {
-						// Exact when the digits fit and 10^exponent is exact in Result
-						if( sig.significant_digits <= sp::max_u64_digits and
-						    exponent <= sp::max_exact_power10<Result> and
-						    exponent >= -sp::max_exact_power10<Result> ) {
-							return sp::apply_sign(
-							  sign,
-							  power10<Result>( ParseState::exec_tag,
-							                   static_cast<Result>( mantissa ),
-							                   exponent ) );
-						}
-						return parse_with_strtod<Result>( number_first, number_last );
+					return finish_wide_real<Result, typename ParseState::exec_tag_t>(
+					  sign,
+					  mantissa,
+					  exponent,
+					  sig.discarded_nonzero,
+					  explicit_exponent,
+					  whole_first,
+					  whole_last,
+					  fract_first,
+					  fract_last );
+				} else if constexpr( is_precise_real_v<Result> and
+				                     ParseState::precise_ieee754 ) {
+					static_assert( integer_accumulator );
+					using compute_t = lemire_compute_t<Result>;
+					if( sig.significant_digits <= sp::max_u64_digits and
+					    mantissa <= ( std::uint64_t{ 1 } << daw::digits<compute_t> ) and
+					    exponent <= sp::max_exact_power10<Result> and
+					    exponent >= -sp::max_exact_power10<Result> ) {
+						return sp::apply_sign(
+						  sign,
+						  power10<Result>( ParseState::exec_tag,
+						                   static_cast<Result>( mantissa ),
+						                   exponent ) );
 					}
+					return static_cast<Result>(
+					  parse_truncated_lemire<compute_t>( sign < 0,
+					                                     exponent,
+					                                     mantissa,
+					                                     sig.discarded_nonzero,
+					                                     number_first,
+					                                     number_last ) );
 				} else {
 					return sp::scale_real<Result, ParseState>( sign, mantissa, exponent );
 				}
 			}
 
 			/// @brief Finish a parsed number: the power10 fast path, Eisel-Lemire,
-			/// or the exact fallback.  Numbers with more than 19 digits go to
-			/// finish_long_real.  The digit ranges exclude the sign, decimal point
-			/// and exponent.
+			/// or the exact fallback.  Numbers with more than 19 digits, or 38 for
+			/// wide types, go to finish_long_real.  The digit ranges exclude the
+			/// sign, decimal point and exponent.
 			template<typename Result, typename ParseState, typename Accumulator,
 			         typename Iterator>
 			[[nodiscard]] DAW_ATTRIB_INLINE constexpr Result finish_real(
@@ -327,7 +563,7 @@ namespace daw::json {
 				namespace sp = single_pass_details;
 				auto const fract_digits = fract_last - fract_first;
 				if( DAW_UNLIKELY( ( whole_last - whole_first ) + fract_digits >
-				                  sp::max_u64_digits ) ) {
+				                  sp::max_accumulator_digits<Accumulator> ) ) {
 					return finish_long_real<Result, ParseState>( sign,
 					                                             mantissa,
 					                                             explicit_exponent,
@@ -338,39 +574,38 @@ namespace daw::json {
 					                                             number_first,
 					                                             number_last );
 				}
-				// At most 19 digits, so mantissa holds all of them exactly
+				// mantissa holds all of the digits exactly
 				auto const exponent =
 				  explicit_exponent - static_cast<std::int64_t>( fract_digits );
 
-				if constexpr( is_precise_real_v<Result> and
+				if constexpr( is_wide_real_v<Result> and
 				              ParseState::precise_ieee754 ) {
-					if constexpr( is_lemire_capable_v<Result> ) {
-						static_assert( std::is_same_v<Accumulator, std::uint64_t> );
-						using compute_t = lemire_compute_t<Result>;
-						if( DAW_LIKELY( mantissa <= ( std::uint64_t{ 1 }
-						                              << daw::digits<compute_t> ) and
-						                exponent <= sp::max_exact_power10<Result> and
-						                exponent >= -sp::max_exact_power10<Result> ) ) {
-							return sp::apply_sign(
-							  sign,
-							  power10<Result>( ParseState::exec_tag,
-							                   static_cast<Result>( mantissa ),
-							                   exponent ) );
-						}
-						return static_cast<Result>( parse_real_eisellemire<compute_t>(
-						  sign < 0, exponent, mantissa ) );
-					} else {
-						// Exact when 10^exponent is exact in Result
-						if( DAW_LIKELY( exponent <= sp::max_exact_power10<Result> and
-						                exponent >= -sp::max_exact_power10<Result> ) ) {
-							return sp::apply_sign(
-							  sign,
-							  power10<Result>( ParseState::exec_tag,
-							                   static_cast<Result>( mantissa ),
-							                   exponent ) );
-						}
-						return parse_with_strtod<Result>( number_first, number_last );
+					return finish_wide_real<Result, typename ParseState::exec_tag_t>(
+					  sign,
+					  mantissa,
+					  exponent,
+					  false,
+					  explicit_exponent,
+					  whole_first,
+					  whole_last,
+					  fract_first,
+					  fract_last );
+				} else if constexpr( is_precise_real_v<Result> and
+				                     ParseState::precise_ieee754 ) {
+					static_assert( std::is_same_v<Accumulator, std::uint64_t> );
+					using compute_t = lemire_compute_t<Result>;
+					if( DAW_LIKELY( mantissa <= ( std::uint64_t{ 1 }
+					                              << daw::digits<compute_t> ) and
+					                exponent <= sp::max_exact_power10<Result> and
+					                exponent >= -sp::max_exact_power10<Result> ) ) {
+						return sp::apply_sign(
+						  sign,
+						  power10<Result>( ParseState::exec_tag,
+						                   static_cast<Result>( mantissa ),
+						                   exponent ) );
 					}
+					return static_cast<Result>( parse_real_eisellemire<compute_t>(
+					  sign < 0, exponent, mantissa ) );
 				} else {
 					return sp::scale_real<Result, ParseState>( sign, mantissa, exponent );
 				}
@@ -389,12 +624,7 @@ namespace daw::json {
 				using iterator_t = typename ParseState::iterator;
 				constexpr bool skip_end_check = ParseState::is_zero_terminated_string or
 				                                ParseState::is_unchecked_input;
-				// Types with more precision than 19 digits accumulate in Result so
-				// that user types like multiprecision decimals keep every digit
-				constexpr bool integer_accumulator =
-				  sp::max_u64_digits >= daw::max_digits10<Result> + 1;
-				using accumulator_t =
-				  std::conditional_t<integer_accumulator, std::uint64_t, Result>;
+				using accumulator_t = sp::accumulator_for_t<Result>;
 
 				iterator_t const number_first = parse_state.first;
 				iterator_t first = parse_state.first;
@@ -414,7 +644,8 @@ namespace daw::json {
 					                      ErrorReason::InvalidNumber,
 					                      parse_state.copy( first ) );
 				}
-				accumulator_t mantissa = accumulator_t( );
+				using narrow_t = sp::narrow_accumulator_t<accumulator_t>;
+				narrow_t narrow_mantissa = narrow_t( );
 				iterator_t const whole_first = first;
 				// Whole parts are usually short, often a single 0, so the eight digit
 				// blocks are only used for the fraction.  A 0 is the whole part
@@ -432,25 +663,54 @@ namespace daw::json {
 						                ErrorReason::InvalidNumberStart,
 						                parse_state.copy( first ) );
 					}
-					mantissa = static_cast<accumulator_t>( lead );
+					narrow_mantissa = static_cast<narrow_t>( lead );
 					++first;
 					while( skip_end_check or first < last ) {
 						auto const digit = parse_digit( *first );
 						if( digit >= 10U ) {
 							break;
 						}
-						mantissa = mantissa * static_cast<accumulator_t>( 10U ) +
-						           static_cast<accumulator_t>( digit );
+						narrow_mantissa =
+						  narrow_mantissa * static_cast<narrow_t>( 10U ) +
+						  static_cast<narrow_t>( digit );
 						++first;
 					}
 				}
 				iterator_t const whole_last = first;
+				auto &&mantissa = sp::widen_accumulator<accumulator_t>( narrow_mantissa );
+				if constexpr( sp::is_widening_accumulator_v<accumulator_t> ) {
+					if( DAW_UNLIKELY( whole_last - whole_first > sp::max_u64_digits ) ) {
+						mantissa = accumulator_t( );
+						(void)sp::parse_digit_run<false, typename ParseState::exec_tag_t>(
+						  whole_first, whole_last, mantissa );
+					}
+				}
 				iterator_t fract_first = first;
 				if( ( skip_end_check or first < last ) and *first == '.' ) {
 					++first;
 					fract_first = first;
-					first = sp::parse_digit_run<skip_end_check,
-					                              typename ParseState::exec_tag_t>( first, last, mantissa );
+					using exec_t = typename ParseState::exec_tag_t;
+					if constexpr( sp::is_widening_accumulator_v<accumulator_t> ) {
+						// The blocks of 8 digits that fit after the whole part
+						auto const whole_count = whole_last - whole_first;
+						std::ptrdiff_t const narrow_count =
+						  whole_count <= 3 ? 16 : ( whole_count <= 11 ? 8 : 0 );
+						bool const maybe_wide = last - first > narrow_count;
+						iterator_t const narrow_last =
+						  maybe_wide ? first + narrow_count : last;
+						if( narrow_count != 0 ) {
+							first = sp::parse_digit_run<false, exec_t>(
+							  first, narrow_last, narrow_mantissa );
+							mantissa = static_cast<accumulator_t>( narrow_mantissa );
+						}
+						if( maybe_wide and first == narrow_last ) {
+							first = sp::parse_digit_run<skip_end_check, exec_t>(
+							  first, last, mantissa );
+						}
+					} else {
+						first = sp::parse_digit_run<skip_end_check, exec_t>( first, last,
+						                                                     mantissa );
+					}
 					// and at least one digit after the decimal point, e.g. "1." is
 					// invalid
 					daw_json_assert_weak( fract_first < first,
@@ -476,9 +736,7 @@ namespace daw::json {
 						if( digit >= 10U ) {
 							break;
 						}
-						if( explicit_exponent < sp::max_explicit_exponent ) {
-							explicit_exponent = explicit_exponent * 10 + digit;
-						}
+						sp::append_exponent_digit<Result>( explicit_exponent, digit );
 						++first;
 					}
 					if( negative_exponent ) {
@@ -503,9 +761,10 @@ namespace daw::json {
 				/// Accumulate the n < 8 digits at first when it can be done with one
 				/// 8 byte conversion.  Returns false when the caller must use the
 				/// digit loop
+				template<typename Accumulator>
 				[[nodiscard]] DAW_ATTRIB_INLINE bool
 				try_parse_digit_tail( char const *first, std::size_t const n,
-				                      std::uint64_t &value ) {
+				                      Accumulator &value ) {
 					// Up to three digits are cheaper in the loop
 					if( n < 4 ) {
 						return false;
@@ -541,9 +800,10 @@ namespace daw::json {
 				/// As try_parse_digit_tail, and also check that the n bytes are
 				/// digits.  Returns 0 when the caller must use the digit loop, 1 when
 				/// accumulated, and 2 when a byte is not a digit
+				template<typename Accumulator>
 				[[nodiscard]] DAW_ATTRIB_INLINE int
 				try_parse_digit_tail_checked( char const *first, std::size_t const n,
-				                              std::uint64_t &value ) {
+				                              Accumulator &value ) {
 					if( n < 4 ) {
 						return 0;
 					}
@@ -590,7 +850,7 @@ namespace daw::json {
 						first += 8;
 					}
 #if defined( DAW_HAS_SIMD )
-					if constexpr( std::is_same_v<Accumulator, std::uint64_t> ) {
+					if constexpr( is_integer_accumulator_v<Accumulator> ) {
 						if( not use_constexpr_exec_mode<ExecTag>( ) ) {
 							auto const r = try_parse_digit_tail_checked(
 							  &*first, static_cast<std::size_t>( last - first ), value );
@@ -633,7 +893,7 @@ namespace daw::json {
 						first += 8;
 					}
 #if defined( DAW_HAS_SIMD )
-					if constexpr( std::is_same_v<Accumulator, std::uint64_t> ) {
+					if constexpr( is_integer_accumulator_v<Accumulator> ) {
 						if( not use_constexpr_exec_mode<ExecTag>( ) and
 						    try_parse_digit_tail( &*first,
 						                          static_cast<std::size_t>( last - first ),
@@ -671,10 +931,9 @@ namespace daw::json {
 
 				using iterator_t = typename ParseState::iterator;
 				namespace sp = single_pass_details;
+				using accumulator_t = sp::accumulator_for_t<Result>;
 				constexpr bool integer_accumulator =
-				  sp::max_u64_digits >= daw::max_digits10<Result> + 1;
-				using accumulator_t =
-				  std::conditional_t<integer_accumulator, std::uint64_t, Result>;
+				  sp::is_integer_accumulator_v<accumulator_t>;
 
 				auto const sign =
 				  parse_policy_details::validate_signed_first( parse_state );
@@ -718,9 +977,7 @@ namespace daw::json {
 						if constexpr( CheckDigits ) {
 							bad |= static_cast<unsigned>( digit >= 10U );
 						}
-						if( explicit_exponent < sp::max_explicit_exponent ) {
-							explicit_exponent = explicit_exponent * 10 + digit;
-						}
+						sp::append_exponent_digit<Result>( explicit_exponent, digit );
 					}
 					if constexpr( CheckDigits ) {
 						daw_json_ensure( bad == 0,
@@ -732,12 +989,12 @@ namespace daw::json {
 					}
 				}
 				accumulator_t mantissa = accumulator_t( );
-				// More than 19 digits overflow the integer accumulator, and
+				// More digits than this overflow the integer accumulator, and
 				// finish_real rescans those
 				if( not integer_accumulator or
 				    DAW_LIKELY( ( whole_last - whole_first ) +
 				                  ( fract_last - fract_first ) <=
-				                sp::max_u64_digits ) ) {
+				                sp::max_accumulator_digits<accumulator_t> ) ) {
 					if constexpr( CheckDigits ) {
 						using exec_t = typename ParseState::exec_tag_t;
 						bool const whole_ok = sp::parse_known_digits_checked<exec_t>(
