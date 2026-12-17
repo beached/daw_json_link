@@ -12,6 +12,7 @@
 
 #include "daw/json/daw_json_data_contract.h"
 #include "daw/json/impl/daw_json_assert.h"
+#include "daw/json/impl/daw_json_no_overread.h"
 #include "daw/json/impl/daw_json_parse_iso8601_utils.h"
 #include "daw/json/impl/daw_json_serialize_options_impl.h"
 #include "daw/json/impl/daw_json_serialize_policy.h"
@@ -627,7 +628,7 @@ namespace daw::json {
 				DAW_ATTRIB_INLINE Simd load_tail( char const *p, std::size_t n ) {
 					constexpr std::size_t block_size = Simd::size( );
 					auto const result = [&] {
-#if not defined( DAW_SIMD_SAFE_ALIGNED_LOADS )
+#if not defined( DAW_JSON_NO_OVERREAD )
 						constexpr std::uintptr_t page_size = 4096U;
 						if( DAW_LIKELY( ( reinterpret_cast<std::uintptr_t>( p ) &
 						                  ( page_size - 1U ) ) <= page_size - block_size ) ) {
@@ -773,7 +774,7 @@ namespace daw::json {
 						}
 					}
 					constexpr std::uintptr_t page_size = 4096U;
-#if not defined( DAW_SIMD_SAFE_ALIGNED_LOADS )
+#if not defined( DAW_JSON_NO_OVERREAD )
 					if( DAW_LIKELY( ( reinterpret_cast<std::uintptr_t>( first ) &
 					                  ( page_size - 1U ) ) <= page_size - block_size ) ) {
 						auto const input = daw::simd::unchecked_load<byte_simd_t>( daw::span(
