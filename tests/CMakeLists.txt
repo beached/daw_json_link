@@ -1407,6 +1407,12 @@ add_test( NAME real_decimal_fallback_test COMMAND real_decimal_fallback_test )
 add_dependencies( ci_tests real_decimal_fallback_test )
 add_dependencies( full real_decimal_fallback_test )
 
+add_executable( real_wide_test src/real_wide_test.cpp )
+target_link_libraries( real_wide_test PRIVATE json_test )
+add_test( NAME real_wide_test COMMAND real_wide_test )
+add_dependencies( ci_tests real_wide_test )
+add_dependencies( full real_wide_test )
+
 add_executable( string_output_escape_test src/string_output_escape_test.cpp )
 target_link_libraries( string_output_escape_test PRIVATE json_test )
 add_test( NAME string_output_escape_test COMMAND string_output_escape_test )

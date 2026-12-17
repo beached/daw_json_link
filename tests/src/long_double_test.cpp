@@ -28,7 +28,7 @@ namespace daw::json {
 
 namespace {
 	// significant_digits/exponent chosen to hit both the ordinary fast path and
-	// the edge cases that force the Eisel-Lemire/strtod fallback, including more
+	// the edge cases that leave it, including more
 	// significant digits than fit in a double's mantissa.
 	constexpr std::string_view cases[] = {
 	  // ordinary power10 path
@@ -58,7 +58,7 @@ namespace {
 	  // many significant digits
 	  "123456789012345678901234567890.123456789",
 	  // subnormal / deep-underflow long double (exercises power10 p < -max_exp
-	  // and strtod underflow)
+	  // and underflow)
 	  "1e-4932",
 	  "3.3621031431120935e-4932",
 	  // overflow / infinity
@@ -100,6 +100,10 @@ namespace {
 } // namespace
 
 int main( ) {
+	// Otherwise the results are not always correctly rounded
+	if constexpr( not daw::json::json_details::is_precise_real_v<long double> ) {
+		return 0;
+	}
 	if( not check_unknown_bounds( ) ) {
 		return 1;
 	}

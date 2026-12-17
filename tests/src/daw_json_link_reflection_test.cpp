@@ -704,7 +704,7 @@ int main( ) try {
 	             OneFloat64{ 65.613616999999977f64 } );
 #endif
 #if defined( __STDCPP_FLOAT128_T__ )
-	if constexpr( daw::json::json_details::has_precise_fallback_v<
+	if constexpr( daw::json::json_details::is_precise_real_v<
 	                std::float128_t> ) {
 		check_reals( R"json({"v":0.1})json", OneFloat128{ 0.1f128 } );
 	}
