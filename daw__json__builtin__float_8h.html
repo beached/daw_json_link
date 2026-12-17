@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=11"/>
 <meta name="generator" content="Doxygen 1.15.0"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>DAW JSON Link: daw_fp_fallback.h File Reference</title>
+<title>DAW JSON Link: daw_json_builtin_float.h File Reference</title>
 <link href="tabs.css" rel="stylesheet" type="text/css"/>
 <script type="text/javascript" src="jquery.js"></script>
 <script type="text/javascript" src="dynsections.js"></script>
@@ -78,29 +78,20 @@ $(function() {
 <div class="header">
   <div class="summary">
 <a href="#namespaces">Namespaces</a>  </div>
-  <div class="headertitle"><div class="title">daw_fp_fallback.h File Reference</div></div>
+  <div class="headertitle"><div class="title">daw_json_builtin_float.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><code>#include &quot;<a class="el" href="version_8h_source.html">daw/json/impl/version.h</a>&quot;</code><br />
-<code>#include &quot;<a class="el" href="daw__json__assert_8h_source.html">daw/json/impl/daw_json_assert.h</a>&quot;</code><br />
-<code>#include &lt;daw/daw_attributes.h&gt;</code><br />
-<code>#include &lt;daw/daw_cpp_feature_check.h&gt;</code><br />
-<code>#include &lt;daw/daw_ensure.h&gt;</code><br />
-<code>#include &lt;cstdlib&gt;</code><br />
-<code>#include &lt;stdlib.h&gt;</code><br />
-<code>#include &lt;string&gt;</code><br />
-<code>#include &lt;system_error&gt;</code><br />
 <code>#include &lt;type_traits&gt;</code><br />
-<code>#include &lt;charconv&gt;</code><br />
 </div>
-<p><a href="daw__fp__fallback_8h_source.html">Go to the source code of this file.</a></p>
+<p><a href="daw__json__builtin__float_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-namespaces" class="groupheader"><a id="namespaces" name="namespaces"></a>
 Namespaces</h2></td></tr>
 <tr class="memitem:daw" id="r_daw"><td class="memItemLeft" align="right" valign="top">namespace &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacedaw.html">daw</a></td></tr>
 <tr class="memitem:daw_3A_3Ajson" id="r_daw_3A_3Ajson"><td class="memItemLeft" align="right" valign="top">namespace &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacedaw_1_1json.html">daw::json</a></td></tr>
 <tr class="memdesc:namespacedaw_1_1json"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="classdaw_1_1json_1_1anonymous__namespace_02daw__writable__output__string__writer_8h_03_1_1string__writer.html" title="A writable output that serializes into a std::string. The string&#39;s own output trait resizes it on eve...">string_writer</a> grows its string with resize_and_overwrite, leaving the new bytes uninitialized, when the standard library has it. That skips zero filling memory that is overwritten right away, but the bytes past what was written are never initialized, which resize_and_overwrite's precondition does not allow. Define DAW_JSON_NO_LESS_SAFE_STRING_WRITER to grow with resize( ) instead <br /></td></tr>
-<tr class="memitem:daw_3A_3Ajson_3A_3Aanonymous_5Fnamespace_7Bdaw_5Ffp_5Ffallback_2Eh_7D" id="r_daw_3A_3Ajson_3A_3Aanonymous_5Fnamespace_7Bdaw_5Ffp_5Ffallback_2Eh_7D"><td class="memItemLeft" align="right" valign="top">namespace &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__fp__fallback_8h_03.html">daw::json::anonymous_namespace{daw_fp_fallback.h}</a></td></tr>
+<tr class="memitem:daw_3A_3Ajson_3A_3Aanonymous_5Fnamespace_7Bdaw_5Fjson_5Fbuiltin_5Ffloat_2Eh_7D" id="r_daw_3A_3Ajson_3A_3Aanonymous_5Fnamespace_7Bdaw_5Fjson_5Fbuiltin_5Ffloat_2Eh_7D"><td class="memItemLeft" align="right" valign="top">namespace &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__builtin__float_8h_03.html">daw::json::anonymous_namespace{daw_json_builtin_float.h}</a></td></tr>
 </table>
 </div><!-- contents -->
 <!-- start footer part -->

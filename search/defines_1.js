@@ -27,9 +27,8 @@ var searchData=
   ['daw_5fjson_5fmake_5freq_5ftype_5falias_5ftrait_5fcustom_24',['DAW_JSON_MAKE_REQ_TYPE_ALIAS_TRAIT_CUSTOM',['../daw__json__req__helper_8h.html#a816cd150406f25dce9b24a86d06b38e2',1,'daw_json_req_helper.h']]],
   ['daw_5fjson_5fmake_5freq_5ftype_5falias_5ftrait_5fnt_25',['DAW_JSON_MAKE_REQ_TYPE_ALIAS_TRAIT_NT',['../daw__json__req__helper_8h.html#ae50a3bbc4a3c648ea1b2f5d0c587ab74',1,'daw_json_req_helper.h']]],
   ['daw_5fjson_5fstrict_5fskip_5fmax_5fdepth_26',['DAW_JSON_STRICT_SKIP_MAX_DEPTH',['../daw__json__switches_8h.html#ad99922d7d0eb892b8172f6a5b7629178',1,'daw_json_switches.h']]],
-  ['daw_5fjson_5fuse_5fstrtod_27',['DAW_JSON_USE_STRTOD',['../daw__json__switches_8h.html#a1c9c45c5965bd934f5daf4a269ab4e8c',1,'daw_json_switches.h']]],
-  ['daw_5fjson_5fver_28',['DAW_JSON_VER',['../version_8h.html#a2f2fb61b85313c7d8d05a24bc00fbf15',1,'version.h']]],
-  ['daw_5fno_5fconstexpr_5fscope_5fguard_29',['DAW_NO_CONSTEXPR_SCOPE_GUARD',['../daw__json__switches_8h.html#ac1911e0829b766c30f5065f5e6111754',1,'daw_json_switches.h']]],
-  ['daw_5fstr_30',['DAW_STR',['../daw__json__link_8h.html#a20a2923e34bfc278a9cabccd6cf93a50',1,'daw_json_link.h']]],
-  ['daw_5fxstr_31',['DAW_XSTR',['../daw__json__link_8h.html#a6eaff693857db04cbc5c2eea656b8632',1,'daw_json_link.h']]]
+  ['daw_5fjson_5fver_27',['DAW_JSON_VER',['../version_8h.html#a2f2fb61b85313c7d8d05a24bc00fbf15',1,'version.h']]],
+  ['daw_5fno_5fconstexpr_5fscope_5fguard_28',['DAW_NO_CONSTEXPR_SCOPE_GUARD',['../daw__json__switches_8h.html#ac1911e0829b766c30f5065f5e6111754',1,'daw_json_switches.h']]],
+  ['daw_5fstr_29',['DAW_STR',['../daw__json__link_8h.html#a20a2923e34bfc278a9cabccd6cf93a50',1,'daw_json_link.h']]],
+  ['daw_5fxstr_30',['DAW_XSTR',['../daw__json__link_8h.html#a6eaff693857db04cbc5c2eea656b8632',1,'daw_json_link.h']]]
 ];
