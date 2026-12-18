@@ -29,14 +29,18 @@ namespace {
 		std::vector<std::array<double, 2>> c;
 		int z;
 
-		bool operator==( points_t const & ) const = default;
+		friend bool operator==( points_t const & l, points_t const & r ) {
+			return l.c == r.c and l.z == r.z;
+		}
 	};
 
 	struct float_points_t {
 		std::vector<std::array<float, 3>> c;
 		int z;
 
-		bool operator==( float_points_t const & ) const = default;
+		friend bool operator==( float_points_t const & l, float_points_t const & r ) {
+			return l.c == r.c and l.z == r.z;
+		}
 	};
 
 	// Not reals: consume_fixed_array without the window loops
@@ -44,14 +48,18 @@ namespace {
 		std::vector<std::array<int, 2>> c;
 		int z;
 
-		bool operator==( int_points_t const & ) const = default;
+		friend bool operator==( int_points_t const & l, int_points_t const & r ) {
+			return l.c == r.c and l.z == r.z;
+		}
 	};
 
 	struct string_pair_t {
 		std::array<std::string, 2> c;
 		int z;
 
-		bool operator==( string_pair_t const & ) const = default;
+		friend bool operator==( string_pair_t const & l, string_pair_t const & r ) {
+			return l.c == r.c and l.z == r.z;
+		}
 	};
 
 	// A lone std::array of reals: consume_fixed_array with the window loop
@@ -59,38 +67,45 @@ namespace {
 		std::array<double, 3> c;
 		int z;
 
-		bool operator==( triple_t const & ) const = default;
+		friend bool operator==( triple_t const & l, triple_t const & r ) {
+			return l.c == r.c and l.z == r.z;
+		}
 	};
 } // namespace
 
 namespace daw::json {
 	template<>
 	struct json_data_contract<points_t> {
+		static constexpr char c[] = "c", z[] = "z";
 		using type =
-		  json_member_list<json_link<"c", std::vector<std::array<double, 2>>>,
-		                   json_link<"z", int>>;
+		  json_member_list<json_link<c, std::vector<std::array<double, 2>>>,
+		                   json_link<z, int>>;
 	};
 	template<>
 	struct json_data_contract<float_points_t> {
+		static constexpr char c[] = "c", z[] = "z";
 		using type =
-		  json_member_list<json_link<"c", std::vector<std::array<float, 3>>>,
-		                   json_link<"z", int>>;
+		  json_member_list<json_link<c, std::vector<std::array<float, 3>>>,
+		                   json_link<z, int>>;
 	};
 	template<>
 	struct json_data_contract<int_points_t> {
+		static constexpr char c[] = "c", z[] = "z";
 		using type =
-		  json_member_list<json_link<"c", std::vector<std::array<int, 2>>>,
-		                   json_link<"z", int>>;
+		  json_member_list<json_link<c, std::vector<std::array<int, 2>>>,
+		                   json_link<z, int>>;
 	};
 	template<>
 	struct json_data_contract<string_pair_t> {
-		using type = json_member_list<json_link<"c", std::array<std::string, 2>>,
-		                              json_link<"z", int>>;
+		static constexpr char c[] = "c", z[] = "z";
+		using type = json_member_list<json_link<c, std::array<std::string, 2>>,
+		                              json_link<z, int>>;
 	};
 	template<>
 	struct json_data_contract<triple_t> {
-		using type = json_member_list<json_link<"c", std::array<double, 3>>,
-		                              json_link<"z", int>>;
+		static constexpr char c[] = "c", z[] = "z";
+		using type = json_member_list<json_link<c, std::array<double, 3>>,
+		                              json_link<z, int>>;
 	};
 } // namespace daw::json
 
