@@ -338,8 +338,10 @@ namespace {
 	}
 #endif
 
+#if defined( DAW_USE_EXCEPTIONS )
 	/// Invalid UTF-8 is reported whether the string is shorter than a block
-	/// or not, and wherever the bad bytes are
+	/// or not, and wherever the bad bytes are.  Needs exceptions: without them
+	/// the error handler terminates
 	void check_invalid_utf8_errors( ) {
 		std::string_view const bad[] = {
 		  "\x80",             // lone continuation
@@ -365,6 +367,7 @@ namespace {
 			}
 		}
 	}
+#endif
 
 	std::string_view const specials[] = {
 	  "\"", "\\", "\n", "\x01", "\x1F", "\t", "/", "\x7F",
@@ -426,7 +429,9 @@ int main( ) {
 	check_utf8_sequences( );
 	check_utf8_random( );
 #endif
+#if defined( DAW_USE_EXCEPTIONS )
 	check_invalid_utf8_errors( );
+#endif
 
 	if( failures != 0 ) {
 		std::printf( "%zu failures\n", failures );
