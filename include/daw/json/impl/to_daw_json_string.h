@@ -1081,6 +1081,59 @@ namespace daw::json {
 			inline constexpr auto encode_member_name_v =
 			  enc_name_impl::encode_member_name<JsonMember>( );
 
+			/// The separator and name of a member in minified output, ,"name":
+			/// Starting one byte in gives "name": for the first member
+			template<typename JsonMember>
+			[[nodiscard]] constexpr auto encode_member_prefix( ) {
+				constexpr auto const &enc = encode_member_name_v<JsonMember>;
+				constexpr std::size_t len = enc.size( ) + 4U;
+				struct result_t {
+					char buff[len + 1];
+
+					[[nodiscard]] constexpr static std::size_t size( ) {
+						return len;
+					}
+					/// "name": without the comma
+					[[nodiscard]] constexpr daw::string_view quoted( ) const {
+						return daw::string_view( buff + 1, len - 1 );
+					}
+				};
+				result_t r{ };
+				r.buff[0] = ',';
+				r.buff[1] = '"';
+				for( std::size_t n = 0; n < enc.size( ); ++n ) {
+					r.buff[n + 2] = enc.buff[n];
+				}
+				r.buff[len - 2] = '"';
+				r.buff[len - 1] = ':';
+				return r;
+			}
+
+			template<typename JsonMember>
+			inline constexpr auto encode_member_prefix_v =
+			  encode_member_prefix<JsonMember>( );
+
+			/// Write the separator and name of a member
+			template<typename JsonMember, typename Policy>
+			DAW_ATTRIB_INLINE constexpr void write_member_prefix( bool &is_first,
+			                                                      Policy &it ) {
+				constexpr auto const &pre = encode_member_prefix_v<JsonMember>;
+				if constexpr( Policy::serialization_format !=
+				              options::SerializationFormat::Minified ) {
+					// A newline and indent go between the comma and the name
+					if( not is_first ) {
+						it.put( ',' );
+					}
+					it.next_member( );
+					it.write( pre.quoted( ), it.space );
+				} else {
+					// Skip the comma on the first member: one write either way
+					auto const off = static_cast<std::size_t>( is_first );
+					it.write( daw::string_view( pre.buff + off, pre.size( ) - off ) );
+				}
+				is_first = false;
+			}
+
 			template<JSONNAMETYPE Name>
 			inline constexpr auto encode_json_name_v =
 			  enc_name_impl::encode_json_name<Name>( );
@@ -2312,17 +2365,16 @@ namespace daw::json {
 					it.next_member( );
 					it.put( '{' );
 					it.add_indent( );
-					it.next_member( );
+					// The key is the first member, the value follows it
+					bool is_first = true;
 					// Append Key Name
-					it.write( '"', encode_member_name_v<key_t>, "\":", it.space );
+					write_member_prefix<key_t>( is_first, it );
 					// Append Key Value
 					it = to_daw_json_string<key_t, key_t::expected_type>(
 					  it, json_get_key( *first ) );
 
-					it.put( ',' );
 					// Append Value Name
-					it.next_member( );
-					it.write( '"', encode_member_name_v<value_t>, "\":", it.space );
+					write_member_prefix<value_t>( is_first, it );
 					// Append Value Value
 					it = to_daw_json_string<value_t, value_t::expected_type>(
 					  it, json_get_value( *first ) );
@@ -2633,13 +2685,7 @@ namespace daw::json {
 						return;
 					}
 					visited_members.push_back( dependent_member::name );
-					if( not is_first ) {
-						it.put( ',' );
-					}
-					it.next_member( );
-					is_first = false;
-					it.write(
-					  '"', encode_member_name_v<dependent_member>, "\":", it.space );
+					write_member_prefix<dependent_member>( is_first, it );
 
 					if constexpr( has_switcher_v<base_member_t> ) {
 						it = member_to_string<dependent_member>(
@@ -2714,12 +2760,7 @@ namespace daw::json {
 						}
 					}
 				}
-				if( not is_first ) {
-					it.put( ',' );
-				}
-				it.next_member( );
-				is_first = false;
-				it.write( '"', encode_member_name_v<JsonMember>, "\":", it.space );
+				write_member_prefix<JsonMember>( is_first, it );
 
 				it = member_to_string<JsonMember>( std::move( it ), get<pos>( tp ) );
 			}

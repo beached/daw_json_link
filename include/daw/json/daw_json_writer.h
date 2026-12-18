@@ -300,9 +300,10 @@ namespace daw::json {
 				    json_writer_details::json_writer_states::json_writer_object,
 				  ErrorReason::OutputError );
 
-				write_item_prefix( );
-				m_writer.write(
-				  '"', json_details::encode_json_name_v<Name>, "\":", m_writer.space );
+				// ,"name": or "name": in one write; pretty output keeps its newline
+				json_details::write_member_prefix<
+				  json_details::enc_name_impl::fake_member<Name>>( m_is_first,
+				                                                   m_writer );
 				m_is_key_written = true;
 			}
 
