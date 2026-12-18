@@ -710,9 +710,10 @@ namespace daw::json {
 							mask = escape_bits( input ) & sss::low_bits( rest );
 						}
 						if( mask == 0 ) {
-							if( not v.is_valid( ) ) [[unlikely]] {
-								break;
-							}
+							if( not v.is_valid( ) )
+								DAW_UNLIKELY_BRANCH {
+									break;
+								}
 							out += rest;
 							if constexpr( Quoted ) {
 								*out++ = '"';
@@ -723,9 +724,10 @@ namespace daw::json {
 					}
 					// The bytes before the escape are only known to be valid when the
 					// whole block is
-					if( v.has_error( ) ) [[unlikely]] {
-						break;
-					}
+					if( v.has_error( ) )
+						DAW_UNLIKELY_BRANCH {
+							break;
+						}
 					auto const pos = sss::lowest_set_bit( mask );
 					first += pos;
 					out = direct_escape::write( out + pos,

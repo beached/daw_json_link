@@ -40,7 +40,8 @@ namespace daw::json {
 			[[nodiscard]] inline std::size_t lowest_set_bit( std::uint64_t value ) {
 #if DAW_HAS_BUILTIN( __builtin_ctzll )
 				return static_cast<std::size_t>( __builtin_ctzll( value ) );
-#elif defined( DAW_HAS_MSVC_LIKE ) and ( defined( _M_X64 ) or defined( _M_ARM64 ) )
+#elif defined( DAW_HAS_MSVC_LIKE ) and \
+  ( defined( _M_X64 ) or defined( _M_ARM64 ) )
 				unsigned long index;
 				_BitScanForward64( &index, value );
 				return static_cast<std::size_t>( index );
@@ -60,8 +61,8 @@ namespace daw::json {
 			/// string, the block holds at least one byte of it.
 			template<bool StopAtHigh>
 			[[nodiscard]] inline std::uint64_t
-			escape_mask( std::uintptr_t block_addr,
-			             std::uintptr_t first_addr, std::uintptr_t last_addr ) {
+			escape_mask( std::uintptr_t block_addr, std::uintptr_t first_addr,
+			             std::uintptr_t last_addr ) {
 				auto const block = daw::simd::load_aligned_block<byte_simd_t>(
 				  block_addr, first_addr, last_addr );
 				auto needs_escape =
@@ -159,10 +160,19 @@ namespace daw::json {
 				/// By the high nibble of the previous byte
 				alignas( 16 ) inline constexpr unsigned char byte_1_high[16] = {
 				  // 0_______ ASCII
-				  too_long, too_long, too_long, too_long, too_long, too_long,
-				  too_long, too_long,
+				  too_long,
+				  too_long,
+				  too_long,
+				  too_long,
+				  too_long,
+				  too_long,
+				  too_long,
+				  too_long,
 				  // 10______ continuation
-				  two_conts, two_conts, two_conts, two_conts,
+				  two_conts,
+				  two_conts,
+				  two_conts,
+				  two_conts,
 				  // 1100____ two byte lead, C0/C1 are overlong
 				  too_short | overlong_2,
 				  // 1101____ two byte lead
@@ -194,8 +204,14 @@ namespace daw::json {
 				/// By the high nibble of the current byte
 				alignas( 16 ) inline constexpr unsigned char byte_2_high[16] = {
 				  // 0_______ ASCII
-				  too_short, too_short, too_short, too_short, too_short, too_short,
-				  too_short, too_short,
+				  too_short,
+				  too_short,
+				  too_short,
+				  too_short,
+				  too_short,
+				  too_short,
+				  too_short,
+				  too_short,
 				  // 1000____
 				  too_long | overlong_2 | two_conts | overlong_3 | too_large_1000 |
 				    overlong_4,
@@ -205,7 +221,10 @@ namespace daw::json {
 				  too_long | overlong_2 | two_conts | surrogate | too_large,
 				  too_long | overlong_2 | two_conts | surrogate | too_large,
 				  // 11______ lead
-				  too_short, too_short, too_short, too_short };
+				  too_short,
+				  too_short,
+				  too_short,
+				  too_short };
 
 				/// A lane above its entry is a lead byte whose sequence does not
 				/// end in the block: E0 and up in the last three lanes, F0 and up
@@ -233,8 +252,8 @@ namespace daw::json {
 
 				/// Lanes before n are 0, the rest are 0xFF.  n <= block_size
 				[[nodiscard]] inline byte_simd_t lanes_from( std::size_t n ) {
-					return daw::simd::unchecked_load<byte_simd_t>( daw::span(
-					  lane_window.data( ) + ( block_size - n ), block_size ) );
+					return daw::simd::unchecked_load<byte_simd_t>(
+					  daw::span( lane_window.data( ) + ( block_size - n ), block_size ) );
 				}
 
 				class validator {
@@ -263,12 +282,13 @@ namespace daw::json {
 						auto const prev3 = input.template prev<3>( m_previous );
 						auto const must_be_continuation =
 						  ( sub_sat( prev2, byte_simd_t( 0xE0U - 0x80U ) ) |
-						    sub_sat( prev3, byte_simd_t( 0xF0U - 0x80U ) ) ) &
+							  sub_sat( prev3, byte_simd_t( 0xF0U - 0x80U ) ) ) &
 						  byte_simd_t( 0x80U );
 						m_error = m_error | ( must_be_continuation ^ special_cases );
-						m_incomplete = sub_sat(
-						  input, daw::simd::unchecked_load<byte_simd_t>( daw::span(
-						           incomplete_max.data( ), block_size ) ) );
+						m_incomplete =
+						  sub_sat( input,
+							         daw::simd::unchecked_load<byte_simd_t>(
+						             daw::span( incomplete_max.data( ), block_size ) ) );
 						m_previous = input;
 					}
 
@@ -299,10 +319,9 @@ namespace daw::json {
 				auto const last_block_addr = ( last_addr - 1U ) & align_mask;
 
 				auto v = validator( );
-				auto input =
-				  daw::simd::load_aligned_block<byte_simd_t>( block_addr, first_addr,
-				                                              last_addr ) &
-				  lanes_from( first_addr - block_addr );
+				auto input = daw::simd::load_aligned_block<byte_simd_t>(
+				               block_addr, first_addr, last_addr ) &
+				             lanes_from( first_addr - block_addr );
 				while( block_addr != last_block_addr ) {
 					v.check( input );
 					block_addr += block_size;
@@ -310,8 +329,8 @@ namespace daw::json {
 					  block_addr, first_addr, last_addr );
 				}
 				// Lanes from last on are cleared
-				input = input & ( lanes_from( last_addr - block_addr ) ^
-				                  byte_simd_t( 0xFFU ) );
+				input = input &
+				        ( lanes_from( last_addr - block_addr ) ^ byte_simd_t( 0xFFU ) );
 				v.check( input );
 				return v.is_valid( );
 			}
@@ -348,9 +367,12 @@ namespace daw::json {
 					                 static_cast<std::ptrdiff_t>( first_addr ) );
 				};
 				auto const escape_bits = []( byte_simd_t input ) {
-					return ( ( input == byte_simd_t( static_cast<unsigned char>( '"' ) ) ) |
-					         ( input == byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
-					         ( input <= byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) )
+					return ( ( input ==
+					           byte_simd_t( static_cast<unsigned char>( '"' ) ) ) |
+					         ( input ==
+					           byte_simd_t( static_cast<unsigned char>( '\\' ) ) ) |
+					         ( input <=
+					           byte_simd_t( static_cast<unsigned char>( 0x1FU ) ) ) )
 					  .to_ullong( );
 				};
 
@@ -363,9 +385,10 @@ namespace daw::json {
 				while( block_addr != last_block_addr ) {
 					v.check( input );
 					if( auto const m = escape_bits( input ) & range; m != 0 ) {
-						if( v.has_error( ) ) [[unlikely]] {
-							return { nullptr, 0, fused_scan_result::invalid };
-						}
+						if( v.has_error( ) )
+							DAW_UNLIKELY_BRANCH {
+								return { nullptr, 0, fused_scan_result::invalid };
+							}
 						return { block_ptr( ), m, fused_scan_result::escapes };
 					}
 					block_addr += block_size;
@@ -378,19 +401,20 @@ namespace daw::json {
 				range &= low_bits( end_lane );
 				v.check( input );
 				if( auto const m = escape_bits( input ) & range; m != 0 ) {
-					if( v.has_error( ) ) [[unlikely]] {
-						return { nullptr, 0, fused_scan_result::invalid };
-					}
+					if( v.has_error( ) )
+						DAW_UNLIKELY_BRANCH {
+							return { nullptr, 0, fused_scan_result::invalid };
+						}
 					return { block_ptr( ), m, fused_scan_result::escapes };
 				}
-				if( not v.is_valid( ) ) [[unlikely]] {
-					return { nullptr, 0, fused_scan_result::invalid };
-				}
+				if( not v.is_valid( ) )
+					DAW_UNLIKELY_BRANCH {
+						return { nullptr, 0, fused_scan_result::invalid };
+					}
 				return { nullptr, 0, fused_scan_result::end };
 			}
 		} // namespace json_details::serialize_string_simd
 	} // namespace DAW_JSON_VER
 } // namespace daw::json
-
 
 #endif
