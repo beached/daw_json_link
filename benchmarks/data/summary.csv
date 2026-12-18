@@ -1,0 +1,62 @@
+bench,doc,op,lib,compiler,median_us,min_us,bytes,gb_s
+nativejson,twitter,parse,daw_json_link from_json,clang 21.1,765.0,688.1,631514,0.826
+nativejson,twitter,write,daw_json_link to_json,clang 21.1,93.0,85.6,422489,4.543
+nativejson,twitter,parse,daw_json_link from_json_simd,clang 21.1,478.0,449.2,631514,1.321
+nativejson,twitter,parse,glaze,clang 21.1,476.4,454.6,631514,1.326
+nativejson,twitter,write,glaze,clang 21.1,105.3,94.2,422489,4.012
+nativejson,twitter,parse,nlohmann/json,clang 21.1,4603.4,4424.3,631514,0.137
+nativejson,twitter,write,nlohmann/json,clang 21.1,4762.6,4630.9,462806,0.097
+nativejson,citm,parse,daw_json_link from_json,clang 21.1,1258.4,1210.5,1727204,1.373
+nativejson,citm,write,daw_json_link to_json,clang 21.1,112.0,110.4,479887,4.285
+nativejson,citm,parse,daw_json_link from_json_simd,clang 21.1,624.2,594.1,1727204,2.767
+nativejson,citm,parse,glaze,clang 21.1,880.3,842.9,1727204,1.962
+nativejson,citm,write,glaze,clang 21.1,171.8,162.3,479887,2.793
+nativejson,citm,parse,nlohmann/json,clang 21.1,8537.5,8156.6,1727204,0.202
+nativejson,citm,write,nlohmann/json,clang 21.1,5810.0,5550.7,500299,0.086
+nativejson,canada,parse,daw_json_link from_json,clang 21.1,2341.0,2147.9,2251051,0.962
+nativejson,canada,write,daw_json_link to_json,clang 21.1,2107.4,2042.3,2090234,0.992
+nativejson,canada,parse,daw_json_link from_json_simd,clang 21.1,2014.6,1893.1,2251051,1.117
+nativejson,canada,parse,glaze,clang 21.1,2248.3,2163.1,2251051,1.001
+nativejson,canada,write,glaze,clang 21.1,2480.7,2396.5,2090234,0.843
+nativejson,canada,parse,nlohmann/json,clang 21.1,28725.8,28314.6,2251051,0.078
+nativejson,canada,write,nlohmann/json,clang 21.1,13121.2,12278.7,2090395,0.159
+nativejson,twitter,parse,daw_json_link from_json,gcc 16.2,1103.0,1063.2,631514,0.573
+nativejson,twitter,write,daw_json_link to_json,gcc 16.2,88.1,81.5,422489,4.796
+nativejson,twitter,parse,daw_json_link from_json_simd,gcc 16.2,426.4,404.5,631514,1.481
+nativejson,twitter,parse,glaze,gcc 16.2,447.6,422.1,631514,1.411
+nativejson,twitter,write,glaze,gcc 16.2,68.6,63.9,422489,6.159
+nativejson,twitter,parse,nlohmann/json,gcc 16.2,4109.3,3874.3,631514,0.154
+nativejson,twitter,write,nlohmann/json,gcc 16.2,3677.4,3515.3,462806,0.126
+nativejson,twitter,parse,simdjson on-demand,gcc 16.2,405.0,367.4,631514,1.559
+nativejson,twitter,write,simdjson builder,gcc 16.2,59.1,58.4,462806,7.831
+nativejson,citm,parse,daw_json_link from_json,gcc 16.2,1674.4,1616.5,1727204,1.032
+nativejson,citm,write,daw_json_link to_json,gcc 16.2,126.8,119.9,479887,3.785
+nativejson,citm,parse,daw_json_link from_json_simd,gcc 16.2,616.9,583.5,1727204,2.800
+nativejson,citm,parse,glaze,gcc 16.2,863.9,834.4,1727204,1.999
+nativejson,citm,write,glaze,gcc 16.2,122.2,118.2,479887,3.927
+nativejson,citm,parse,nlohmann/json,gcc 16.2,8960.8,8424.6,1727204,0.193
+nativejson,citm,write,nlohmann/json,gcc 16.2,4639.3,4422.6,500299,0.108
+nativejson,citm,parse,simdjson on-demand,gcc 16.2,553.0,522.8,1727204,3.123
+nativejson,citm,write,simdjson builder,gcc 16.2,69.3,66.2,500299,7.219
+nativejson,canada,parse,daw_json_link from_json,gcc 16.2,2584.1,2521.2,2251051,0.871
+nativejson,canada,write,daw_json_link to_json,gcc 16.2,2283.6,2204.8,2090234,0.915
+nativejson,canada,parse,daw_json_link from_json_simd,gcc 16.2,1860.0,1798.3,2251051,1.210
+nativejson,canada,parse,glaze,gcc 16.2,2117.3,2064.5,2251051,1.063
+nativejson,canada,write,glaze,gcc 16.2,1701.6,1621.6,2090234,1.228
+nativejson,canada,parse,nlohmann/json,gcc 16.2,26730.7,25797.4,2251051,0.084
+nativejson,canada,write,nlohmann/json,gcc 16.2,10521.5,10070.9,2090395,0.199
+nativejson,canada,parse,simdjson on-demand,gcc 16.2,2304.2,2190.9,2251051,0.977
+nativejson,canada,write,simdjson builder,gcc 16.2,1744.7,1672.3,2090326,1.198
+kostya,kostya,parse,daw_json_link from_json,clang 21.1,79180.0,77120.0,111485440,1.408
+kostya,kostya,parse,daw_json_link json_array_range,clang 21.1,83750.0,82610.0,111471250,1.331
+kostya,kostya,parse,daw_json_link from_json_simd,clang 21.1,54860.0,53270.0,111530380,2.033
+kostya,kostya,parse,daw_json_link json_simd_array_range,clang 21.1,56360.0,54470.0,111536440,1.979
+kostya,kostya,parse,glaze,clang 21.1,68600.0,66680.0,111543600,1.626
+kostya,kostya,parse,nlohmann/json,clang 21.1,995560.0,993870.0,111502720,0.112
+kostya,kostya,parse,daw_json_link from_json,gcc 16.2,90370.0,88770.0,111516580,1.234
+kostya,kostya,parse,daw_json_link json_array_range,gcc 16.2,93830.0,93120.0,111563870,1.189
+kostya,kostya,parse,daw_json_link from_json_simd,gcc 16.2,56080.0,54330.0,111487040,1.988
+kostya,kostya,parse,daw_json_link json_simd_array_range,gcc 16.2,58400.0,55880.0,111485600,1.909
+kostya,kostya,parse,glaze,gcc 16.2,60660.0,59800.0,111493080,1.838
+kostya,kostya,parse,nlohmann/json,gcc 16.2,893030.0,884840.0,111628750,0.125
+kostya,kostya,parse,simdjson on-demand,gcc 16.2,42910.0,42410.0,111523090,2.599

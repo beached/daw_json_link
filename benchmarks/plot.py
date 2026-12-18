@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Turn benchmarks/data/*/results_*.txt into data/summary.csv and images/*.png.
+
+Throughput everywhere is the document size in bytes divided by the median
+time; higher is better.  Write throughput uses each library's own output size.
+Needs matplotlib.
+"""
+import csv
+import re
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
+IMAGES = ROOT / "images"
+
+# file suffix -> compiler label; serde is built by rustc
+COMPILERS = {"gcc": "gcc 16.2", "clang": "clang 21.1", "serde": "rustc"}
+# validated categorical slots 1-3 (light surface), one per compiler
+COLORS = {"gcc 16.2": "#257de0", "clang 21.1": "#f47230", "rustc": "#00b894"}
+TEXT, TEXT2, GRID = "#191919", "#666666", "#e5e5e5"
+
+LIB_NAMES = {
+    "daw": "daw_json_link from_json",
+    "daws": "daw_json_link from_json_simd",
+    "dawi": "daw_json_link json_array_range",
+    "dawsi": "daw_json_link json_simd_array_range",
+    "glz": "glaze",
+    "sj": "simdjson on-demand",
+    "nl": "nlohmann/json",
+    "serde": "serde_json",
+}
+WRITE_NAMES = {"daw": "daw_json_link to_json", "sj": "simdjson builder"}
+DOC_SIZES = {}  # doc -> input bytes, from MB/s * us
+DOCS = ["twitter", "citm", "canada"]
+
+LINE = re.compile(
+    r"^(\w+)\s+(\w+)\s+(parse|write)\s+([\d.]+) us min\s+([\d.]+) us med\s+(\d+) MB/s(?: \((\d+) B\))?")
+KLINE = re.compile(r"^kostya (\w+)\s+([\d.]+) ms min\s+([\d.]+) ms med\s+(\d+) MB/s")
+
+
+def load():
+    rows = []
+    for f in sorted((DATA / "nativejson").glob("results_*.txt")):
+        comp = COMPILERS[f.stem.split("_", 1)[1]]
+        for line in f.read_text().splitlines():
+            m = LINE.match(line)
+            if not m:
+                continue
+            doc, lib, op, mn, md, _mbs, out_bytes = m.groups()
+            # simdjson is always built by gcc (static reflection); count it once
+            if lib == "sj" and comp != "gcc 16.2":
+                continue
+            # from_json_simd shares daw's writer: one write row
+            if lib == "daws" and op == "write":
+                continue
+            md = float(md)
+            if op == "parse":
+                size = round(float(_mbs) * md) if doc not in DOC_SIZES else DOC_SIZES[doc]
+                DOC_SIZES.setdefault(doc, size)
+            rows.append(dict(bench="nativejson", doc=doc, lib=lib, compiler=comp, op=op,
+                             min_us=float(mn), median_us=md,
+                             bytes=int(out_bytes) if out_bytes else None))
+    for f in sorted((DATA / "kostya").glob("results_*.txt")):
+        comp = COMPILERS[f.stem.split("_", 1)[1]]
+        for line in f.read_text().splitlines():
+            m = KLINE.match(line)
+            if not m:
+                continue
+            lib, mn, md, mbs = m.groups()
+            if lib == "sj" and comp != "gcc 16.2":
+                continue
+            rows.append(dict(bench="kostya", doc="kostya", lib=lib, compiler=comp, op="parse",
+                             min_us=float(mn) * 1e3, median_us=float(md) * 1e3,
+                             bytes=round(float(mbs) * float(md) * 1e3)))
+    # exact input sizes from the json files when they are around
+    for doc, name in (("twitter", "twitter.json"), ("citm", "citm_catalog.json"), ("canada", "canada.json")):
+        p = ROOT.parent / "test_data" / name
+        if p.exists():
+            DOC_SIZES[doc] = p.stat().st_size
+    for r in rows:
+        if r["bench"] == "nativejson" and r["op"] == "parse":
+            r["bytes"] = DOC_SIZES[r["doc"]]
+        r["gb_s"] = r["bytes"] / r["median_us"] / 1e3
+    return rows
+
+
+def hbar(ax, entries, title, unit="GB/s", fmt="{:.2f}", notes=None):
+    """entries: [(lib label, {compiler: value})], drawn top to bottom.
+    notes: optional {(lib label, compiler): text} appended after the value."""
+    comps = [c for c in COMPILERS.values() if any(c in v for _, v in entries)]
+    bar_h, gap = 0.8 / max(1, max(len(v) for _, v in entries)), 0.2
+    y, ticks, labels = 0.0, [], []
+    vmax = max(x for _, v in entries for x in v.values())
+    for lib, vals in entries:
+        present = [c for c in comps if c in vals]
+        top = y
+        for c in present:
+            v = vals[c]
+            ax.barh(y + bar_h / 2, v, height=bar_h - 0.04, color=COLORS[c], edgecolor="white", linewidth=0)
+            label = fmt.format(v)
+            if notes and (lib, c) in notes:
+                label += "   " + notes[(lib, c)]
+            ax.text(v + vmax * 0.01, y + bar_h / 2, label, va="center", ha="left", fontsize=8, color=TEXT)
+            y += bar_h
+        ticks.append((top + y) / 2)
+        labels.append(lib)
+        y += gap
+    ax.set_yticks(ticks, labels, fontsize=9, color=TEXT)
+    ax.invert_yaxis()
+    ax.set_xlim(0, vmax * (1.75 if notes else 1.15))
+    ax.set_xlabel(f"{unit} (higher is better)", fontsize=9, color=TEXT2)
+    ax.set_title(title, fontsize=11, color=TEXT, loc="left")
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for s in ("top", "right", "left"):
+        ax.spines[s].set_visible(False)
+    ax.spines["bottom"].set_color(GRID)
+    ax.tick_params(axis="x", colors=TEXT2, labelsize=8)
+    ax.tick_params(axis="y", length=0)
+    return comps
+
+
+def legend(fig, comps):
+    from matplotlib.patches import Patch
+    fig.legend(handles=[Patch(color=COLORS[c], label=c) for c in comps], loc="upper right",
+               ncol=len(comps), frameon=False, fontsize=9)
+
+
+def grouped(rows, pred, value, write=False):
+    """-> [(label, {compiler: value})], libraries ordered by best value, descending."""
+    names = {**LIB_NAMES, **WRITE_NAMES} if write else LIB_NAMES
+    by = {}
+    for r in rows:
+        if pred(r):
+            by.setdefault(r["lib"], {})[r["compiler"]] = value(r)
+    order = sorted(by, key=lambda k: -max(by[k].values()))
+    return [(names[k], by[k]) for k in order]
+
+
+def save(fig, name):
+    IMAGES.mkdir(exist_ok=True)
+    fig.savefig(IMAGES / name, dpi=144, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
+
+
+def combined(rows, op):
+    # nativejson-benchmark style: total bytes of the three documents / total median time
+    # -> entries, notes: total and per-document median times as text beside each bar
+    tot, per_doc = {}, {}
+    for r in rows:
+        if r["bench"] == "nativejson" and r["op"] == op:
+            t = tot.setdefault((r["lib"], r["compiler"]), [0.0, 0])
+            t[0] += r["median_us"]
+            t[1] += r["bytes"]
+            per_doc.setdefault((r["lib"], r["compiler"]), {})[r["doc"]] = r["median_us"]
+    done = {k for k in tot if len(per_doc[k]) == len(DOCS)}
+    flat = [dict(lib=l, compiler=c, gb_s=b / us / 1e3) for (l, c), (us, b) in tot.items() if (l, c) in done]
+    names = {**LIB_NAMES, **WRITE_NAMES} if op == "write" else LIB_NAMES
+    notes = {}
+    for l, c in done:
+        d = per_doc[(l, c)]
+        parts = ", ".join(f"{doc} {d[doc] / 1e3:.2f}" for doc in DOCS)
+        notes[(names[l], c)] = f"{tot[(l, c)][0] / 1e3:.2f} ms  ({parts})"
+    return grouped(flat, lambda r: True, lambda r: r["gb_s"], op == "write"), notes
+
+
+def main():
+    rows = load()
+    with open(DATA / "summary.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["bench", "doc", "op", "lib", "compiler", "median_us", "min_us", "bytes", "gb_s"])
+        w.writeheader()
+        for r in rows:
+            w.writerow({**r, "lib": (WRITE_NAMES if r["op"] == "write" else {}).get(r["lib"], LIB_NAMES[r["lib"]]), "gb_s": f"{r['gb_s']:.3f}"})
+
+    for op, word in (("parse", "parse"), ("write", "serialize")):
+        e, notes = combined(rows, op)
+        fig, ax = plt.subplots(figsize=(11, 0.45 * sum(len(v) for _, v in e) + 1.2))
+        legend(fig, hbar(ax, e, f"nativejson: twitter + citm + canada, {word}  (GB/s, total ms, per-document ms)",
+                         notes=notes))
+        save(fig, f"nativejson_{op}.png")
+
+    for doc in DOCS:
+        fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))
+        comps = set()
+        for ax, op in zip(axes, ("parse", "write")):
+            e = grouped(rows, lambda r: r["doc"] == doc and r["op"] == op, lambda r: r["gb_s"], op == "write")
+            comps |= set(hbar(ax, e, f"{doc}: {'parse' if op == 'parse' else 'serialize'}"))
+        legend(fig, [c for c in COMPILERS.values() if c in comps])
+        fig.tight_layout(rect=(0, 0, 1, 0.94))
+        save(fig, f"{doc}.png")
+
+    e = grouped(rows, lambda r: r["bench"] == "kostya", lambda r: r["gb_s"])
+    fig, ax = plt.subplots(figsize=(8, 0.45 * sum(len(v) for _, v in e) + 1.2))
+    legend(fig, hbar(ax, e, "kostya: parse 111 MB, average x, y, z"))
+    save(fig, "kostya.png")
+
+
+if __name__ == "__main__":
+    main()

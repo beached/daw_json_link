@@ -1,0 +1,45 @@
+# twitter daw   parse same, write 422489 B, round trip same
+# twitter daws  parse same, write 422489 B, round trip same
+# twitter glz   parse same, write 422489 B, round trip same
+# twitter nl    parse same, write 462806 B, round trip same
+# twitter sj    parse same, write 462806 B, round trip same
+twitter  daw   parse    1063.2 us min    1103.0 us med     573 MB/s
+twitter  daw   write      81.5 us min      88.1 us med    4796 MB/s (422489 B)
+twitter  daws  parse     404.5 us min     426.4 us med    1481 MB/s
+twitter  daws  write      84.3 us min      90.2 us med    4683 MB/s (422489 B)
+twitter  glz   parse     422.1 us min     447.6 us med    1411 MB/s
+twitter  glz   write      63.9 us min      68.6 us med    6156 MB/s (422489 B)
+twitter  nl    parse    3874.3 us min    4109.3 us med     154 MB/s
+twitter  nl    write    3515.3 us min    3677.4 us med     126 MB/s (462806 B)
+twitter  sj    parse     367.4 us min     405.0 us med    1559 MB/s
+twitter  sj    write      58.4 us min      59.1 us med    7826 MB/s (462806 B)
+# citm daw   parse same, write 479887 B, round trip same
+# citm daws  parse same, write 479887 B, round trip same
+# citm glz   parse same, write 479887 B, round trip same
+# citm nl    parse same, write 500299 B, round trip same
+# citm sj    parse same, write 500299 B, round trip same
+citm     daw   parse    1616.5 us min    1674.4 us med    1032 MB/s
+citm     daw   write     119.9 us min     126.8 us med    3784 MB/s (479887 B)
+citm     daws  parse     583.5 us min     616.9 us med    2800 MB/s
+citm     daws  write     121.5 us min     125.1 us med    3837 MB/s (479887 B)
+citm     glz   parse     834.4 us min     863.9 us med    1999 MB/s
+citm     glz   write     118.2 us min     122.2 us med    3929 MB/s (479887 B)
+citm     nl    parse    8424.6 us min    8960.8 us med     193 MB/s
+citm     nl    write    4422.6 us min    4639.3 us med     108 MB/s (500299 B)
+citm     sj    parse     522.8 us min     553.0 us med    3123 MB/s
+citm     sj    write      66.2 us min      69.3 us med    7214 MB/s (500299 B)
+# canada daw   parse same, write 2090234 B, round trip same
+# canada daws  parse same, write 2090234 B, round trip same
+# canada glz   parse same, write 2090234 B, round trip same
+# canada nl    parse same, write 2090395 B, round trip same
+# canada sj    parse same, write 2090326 B, round trip same
+canada   daw   parse    2521.2 us min    2584.1 us med     871 MB/s
+canada   daw   write    2204.8 us min    2283.6 us med     915 MB/s (2090234 B)
+canada   daws  parse    1798.3 us min    1860.0 us med    1210 MB/s
+canada   daws  write    2204.9 us min    2277.6 us med     918 MB/s (2090234 B)
+canada   glz   parse    2064.5 us min    2117.3 us med    1063 MB/s
+canada   glz   write    1621.6 us min    1701.6 us med    1228 MB/s (2090234 B)
+canada   nl    parse   25797.4 us min   26730.7 us med      84 MB/s
+canada   nl    write   10070.9 us min   10521.5 us med     199 MB/s (2090395 B)
+canada   sj    parse    2190.9 us min    2304.2 us med     977 MB/s
+canada   sj    write    1672.3 us min    1744.7 us med    1198 MB/s (2090326 B)
