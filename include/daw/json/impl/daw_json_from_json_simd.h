@@ -1487,12 +1487,19 @@ namespace daw::json {
 				return result;
 			}
 
+// MSVC will not force inline consume_fixed_array when the elements need unwinding, such as
+// std::string, and warns with C4714
+#if defined( DAW_HAS_MSVC )
+#define DAW_JSON_FIXED_ARRAY_INLINE inline
+#else
+#define DAW_JSON_FIXED_ARRAY_INLINE DAW_ATTRIB_INLINE
+#endif
 			/// As consume_array with default_constructor<std::array>, after the
 			/// '['.  Elements go straight into the result.  As the iterator
 			/// construction does, missing elements are value initialized and more
 			/// than N elements are an error
 			template<typename Member, typename State>
-			[[nodiscard]] DAW_ATTRIB_INLINE json_result_t<Member>
+			[[nodiscard]] DAW_JSON_FIXED_ARRAY_INLINE json_result_t<Member>
 			consume_fixed_array( reader<State> &r ) {
 				using element = typename Member::json_element_t;
 				using result_t = json_result_t<Member>;
@@ -1575,6 +1582,7 @@ namespace daw::json {
 				}
 				return result;
 			}
+#undef DAW_JSON_FIXED_ARRAY_INLINE
 
 			/// A std::vector with the default constructor of std::arrays that
 			/// consume_fixed_array reads with local positions, which
