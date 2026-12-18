@@ -2199,20 +2199,20 @@ namespace daw::json {
 			/// hint the output how much room to reserve
 			template<typename JsonElement>
 			inline constexpr std::size_t estimated_json_width_v = [] {
-				using value_t = json_result_t<JsonElement>;
+				using element_value_t = json_result_t<JsonElement>;
 				constexpr auto type = JsonElement::expected_type;
 				(void)type;
 				if constexpr( type == JsonParseTypes::Signed ) {
 					// digits and the sign
-					return static_cast<std::size_t>( daw::digits10<value_t> ) + 2U;
+					return static_cast<std::size_t>( daw::digits10<element_value_t> ) + 2U;
 				} else if constexpr( type == JsonParseTypes::Unsigned ) {
-					return static_cast<std::size_t>( daw::digits10<value_t> ) + 1U;
+					return static_cast<std::size_t>( daw::digits10<element_value_t> ) + 1U;
 				} else if constexpr( type == JsonParseTypes::Real ) {
 					// The longest shortest representations, e.g. -1.2345678e-38 and
 					// -1.2345678901234567e-308
-					if constexpr( std::is_same_v<value_t, float> ) {
+					if constexpr( std::is_same_v<element_value_t, float> ) {
 						return std::size_t{ 16 };
-					} else if constexpr( std::is_same_v<value_t, double> ) {
+					} else if constexpr( std::is_same_v<element_value_t, double> ) {
 						return std::size_t{ 24 };
 					} else {
 						return std::size_t{ 0 };
@@ -2357,7 +2357,7 @@ namespace daw::json {
 				  std::is_convertible_v<parse_to_t, json_result_t<JsonMember>>,
 				  "value must be convertible to specified type in class contract" );
 				using key_t = typename JsonMember::json_key_t;
-				using value_t = typename JsonMember::json_value_t;
+				using kv_value_t = typename JsonMember::json_value_t;
 				it.put( '[' );
 				it.add_indent( );
 				auto first = std::begin( value );
@@ -2376,9 +2376,9 @@ namespace daw::json {
 					  it, json_get_key( *first ) );
 
 					// Append Value Name
-					write_member_prefix<value_t>( is_first, it );
+					write_member_prefix<kv_value_t>( is_first, it );
 					// Append Value Value
-					it = to_daw_json_string<value_t, value_t::expected_type>(
+					it = to_daw_json_string<kv_value_t, kv_value_t::expected_type>(
 					  it, json_get_value( *first ) );
 
 					it.del_indent( );
