@@ -34,12 +34,43 @@ LIB_NAMES = {
     "nl": "nlohmann/json",
     "serde": "serde_json",
 }
+# find_tweet: daw/daws/glz/serde parse every status into a vector and search it; dawi/dawsi/sj stop at the match
+FIND_NAMES = {**LIB_NAMES, "daw": "daw_json_link from_json + search", "daws": "daw_json_link from_json_simd + search",
+              "glz": "glaze + search", "nl": "nlohmann/json DOM + search", "serde": "serde_json + search"}
 WRITE_NAMES = {"daw": "daw_json_link to_json", "sj": "simdjson builder"}
 DOC_SIZES = {}  # doc -> input bytes, from MB/s * us
-DOCS = ["twitter", "citm", "canada"]
+DOCS = ["twitter", "citm", "canada"]  # the nativejson combined score
+EXTRA_DOCS = ["cities", "apache"]  # same harness, charted on their own
+FILES = {"twitter": "twitter.json", "citm": "citm_catalog.json", "canada": "canada.json",
+         "cities": "cities.json", "apache": "apache_builds.json", "find_tweet": "find_tweet.json",
+         "amazon": "amazon_cellphones.ndjson"}
+AMAZON_THREADS = {}  # compiler -> thread count of its threaded rows, from "# amazon ... N threads"
+THREAD_RE = re.compile(r"^# amazon\S* .*, (\d+) threads")
+
+
+def amazon_names(threads):
+    t = f"{threads} threads" if threads else "threads"
+    return {"daw": "daw_json_link json_lines_range", "daws": "daw_json_link from_json_simd per line",
+            "dawt": f"daw_json_link json_lines_range, {t}",
+            "dawst": f"daw_json_link from_json_simd per line, {t}",
+            "glz": "glaze per line", "nl": "nlohmann/json DOM per line",
+            "sj": "simdjson iterate_many", "sjt": "simdjson iterate_many, threaded (2 threads)",
+            "sjmt": f"simdjson slice_at, {t}", "serde": "serde_json StreamDeserializer"}
 
 LINE = re.compile(
-    r"^(\w+)\s+(\w+)\s+(parse|write)\s+([\d.]+) us min\s+([\d.]+) us med\s+(\d+) MB/s(?: \((\d+) B\))?")
+    r"^(\w+)\s+(\w+)\s+(parse|write|find)\s+([\d.]+) us min\s+([\d.]+) us med\s+(\d+) MB/s(?: \((\d+) B\))?")
+ALINE = re.compile(r"^amazon_lines (\w+)\s+([\d.]+) ns/line min\s+([\d.]+) ns/line med")
+ALINES_HEAD = re.compile(r"^# (\d+) B, (\d+) lines")
+# amazon_lines: per-line breakdown, one thread (harness/amazon_lines)
+ALINES_NAMES = {
+    "split": "find the line ends only (string_view::find)",
+    "daws": "daw from_json_simd per line, finding line ends",
+    "daws_pre": "daw from_json_simd per line, line ends given",
+    "daw_pre": "daw from_json per line, line ends given",
+    "daw_lines": "daw json_lines_range",
+    "sj": "simdjson iterate_many",
+    "sj_pre": "simdjson iterate() per line, line ends given",
+}
 KLINE = re.compile(r"^kostya (\w+)\s+([\d.]+) ms min\s+([\d.]+) ms med\s+(\d+) MB/s")
 
 
@@ -48,21 +79,24 @@ def load():
     for f in sorted((DATA / "nativejson").glob("results_*.txt")):
         comp = COMPILERS[f.stem.split("_", 1)[1]]
         for line in f.read_text().splitlines():
+            t = THREAD_RE.match(line)
+            if t and int(t.group(1)) > 1:
+                AMAZON_THREADS[comp] = int(t.group(1))
             m = LINE.match(line)
             if not m:
                 continue
             doc, lib, op, mn, md, _mbs, out_bytes = m.groups()
             # simdjson is always built by gcc (static reflection); count it once
-            if lib == "sj" and comp != "gcc 16.2":
+            if lib.startswith("sj") and comp != "gcc 16.2":
                 continue
             # from_json_simd shares daw's writer: one write row
             if lib == "daws" and op == "write":
                 continue
             md = float(md)
-            if op == "parse":
+            if op in ("parse", "find"):
                 size = round(float(_mbs) * md) if doc not in DOC_SIZES else DOC_SIZES[doc]
                 DOC_SIZES.setdefault(doc, size)
-            rows.append(dict(bench="nativejson", doc=doc, lib=lib, compiler=comp, op=op,
+            rows.append(dict(bench="nativejson" if doc in DOCS else doc, doc=doc, lib=lib, compiler=comp, op=op,
                              min_us=float(mn), median_us=md,
                              bytes=int(out_bytes) if out_bytes else None))
     for f in sorted((DATA / "kostya").glob("results_*.txt")):
@@ -77,19 +111,41 @@ def load():
             rows.append(dict(bench="kostya", doc="kostya", lib=lib, compiler=comp, op="parse",
                              min_us=float(mn) * 1e3, median_us=float(md) * 1e3,
                              bytes=round(float(mbs) * float(md) * 1e3)))
+    for f in sorted((DATA / "amazon_lines").glob("results_*.txt")):
+        comp = COMPILERS[f.stem.split("_", 1)[1]]
+        size = lines = 0
+        for line in f.read_text().splitlines():
+            h = ALINES_HEAD.match(line)
+            if h:
+                size, lines = int(h.group(1)), int(h.group(2))
+            m = ALINE.match(line)
+            if not m:
+                continue
+            mode, mn, md = m.groups()
+            # stored as the time for the whole document, like every other row; charted per line
+            rows.append(dict(bench="amazon_lines", doc="amazon_lines", lib=mode, compiler=comp, op="parse",
+                             min_us=float(mn) * lines / 1e3, median_us=float(md) * lines / 1e3, bytes=size,
+                             ns_line=float(md)))
     # exact input sizes from the json files when they are around
-    for doc, name in (("twitter", "twitter.json"), ("citm", "citm_catalog.json"), ("canada", "canada.json")):
+    for doc, name in FILES.items():
         p = ROOT.parent / "test_data" / name
         if p.exists():
             DOC_SIZES[doc] = p.stat().st_size
+            if doc == "amazon":
+                # amazon_large: the file, then its lines without the header until >= 10 MiB
+                body = p.stat().st_size - (p.read_bytes().index(b"\n") + 1)
+                size = p.stat().st_size
+                while size < 10 * 1024 * 1024:
+                    size += body
+                DOC_SIZES["amazon_large"] = size
     for r in rows:
-        if r["bench"] == "nativejson" and r["op"] == "parse":
+        if r["bench"] not in ("kostya", "amazon_lines") and r["op"] in ("parse", "find"):
             r["bytes"] = DOC_SIZES[r["doc"]]
         r["gb_s"] = r["bytes"] / r["median_us"] / 1e3
     return rows
 
 
-def hbar(ax, entries, title, unit="GB/s", fmt="{:.2f}", notes=None):
+def hbar(ax, entries, title, unit="GB/s", fmt="{:.2f}", notes=None, better="higher"):
     """entries: [(lib label, {compiler: value})], drawn top to bottom.
     notes: optional {(lib label, compiler): text} appended after the value."""
     comps = [c for c in COMPILERS.values() if any(c in v for _, v in entries)]
@@ -113,7 +169,7 @@ def hbar(ax, entries, title, unit="GB/s", fmt="{:.2f}", notes=None):
     ax.set_yticks(ticks, labels, fontsize=9, color=TEXT)
     ax.invert_yaxis()
     ax.set_xlim(0, vmax * (1.75 if notes else 1.15))
-    ax.set_xlabel(f"{unit} (higher is better)", fontsize=9, color=TEXT2)
+    ax.set_xlabel(f"{unit} ({better} is better)", fontsize=9, color=TEXT2)
     ax.set_title(title, fontsize=11, color=TEXT, loc="left")
     ax.grid(axis="x", color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
@@ -127,18 +183,18 @@ def hbar(ax, entries, title, unit="GB/s", fmt="{:.2f}", notes=None):
 
 def legend(fig, comps):
     from matplotlib.patches import Patch
-    fig.legend(handles=[Patch(color=COLORS[c], label=c) for c in comps], loc="upper right",
+    fig.legend(handles=[Patch(color=COLORS[c], label=c) for c in comps], loc="upper right", bbox_to_anchor=(0.97, 1.0),
                ncol=len(comps), frameon=False, fontsize=9)
 
 
-def grouped(rows, pred, value, write=False):
+def grouped(rows, pred, value, write=False, names=None, ascending=False):
     """-> [(label, {compiler: value})], libraries ordered by best value, descending."""
-    names = {**LIB_NAMES, **WRITE_NAMES} if write else LIB_NAMES
+    names = names or ({**LIB_NAMES, **WRITE_NAMES} if write else LIB_NAMES)
     by = {}
     for r in rows:
         if pred(r):
             by.setdefault(r["lib"], {})[r["compiler"]] = value(r)
-    order = sorted(by, key=lambda k: -max(by[k].values()))
+    order = sorted(by, key=lambda k: -max(by[k].values()) if not ascending else min(by[k].values()))
     return [(names[k], by[k]) for k in order]
 
 
@@ -172,10 +228,10 @@ def combined(rows, op):
 def main():
     rows = load()
     with open(DATA / "summary.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["bench", "doc", "op", "lib", "compiler", "median_us", "min_us", "bytes", "gb_s"])
+        w = csv.DictWriter(f, fieldnames=["bench", "doc", "op", "lib", "compiler", "median_us", "min_us", "bytes", "gb_s"], extrasaction="ignore")
         w.writeheader()
         for r in rows:
-            w.writerow({**r, "lib": (WRITE_NAMES if r["op"] == "write" else {}).get(r["lib"], LIB_NAMES[r["lib"]]), "gb_s": f"{r['gb_s']:.3f}"})
+            w.writerow({**r, "lib": (ALINES_NAMES if r["bench"] == "amazon_lines" else amazon_names(max(AMAZON_THREADS.values(), default=0)) if r["doc"].startswith("amazon") else {"write": {**LIB_NAMES, **WRITE_NAMES}, "find": FIND_NAMES}.get(r["op"], LIB_NAMES))[r["lib"]], "gb_s": f"{r['gb_s']:.3f}"})
 
     for op, word in (("parse", "parse"), ("write", "serialize")):
         e, notes = combined(rows, op)
@@ -184,7 +240,7 @@ def main():
                          notes=notes))
         save(fig, f"nativejson_{op}.png")
 
-    for doc in DOCS:
+    for doc in DOCS + EXTRA_DOCS:
         fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))
         comps = set()
         for ax, op in zip(axes, ("parse", "write")):
@@ -193,6 +249,30 @@ def main():
         legend(fig, [c for c in COMPILERS.values() if c in comps])
         fig.tight_layout(rect=(0, 0, 1, 0.94))
         save(fig, f"{doc}.png")
+
+    threads = max(AMAZON_THREADS.values(), default=0)
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.6))
+    comps = set()
+    for ax, doc, title in zip(axes, ("amazon", "amazon_large"),
+                              ("amazon_cellphones: 277 KB, 792 lines", "amazon_cellphones x38: 10 MiB")):
+        e = grouped(rows, lambda r: r["doc"] == doc, lambda r: r["gb_s"], names=amazon_names(threads))
+        if e:
+            comps |= set(hbar(ax, e, title))
+    legend(fig, [c for c in COMPILERS.values() if c in comps])
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    save(fig, "amazon.png")
+
+    e = grouped(rows, lambda r: r["bench"] == "amazon_lines", lambda r: r["ns_line"], names=ALINES_NAMES,
+                ascending=True)
+    fig, ax = plt.subplots(figsize=(9, 0.45 * sum(len(v) for _, v in e) + 1.2))
+    legend(fig, hbar(ax, e, "amazon_cellphones 10 MiB, one thread: time per line (30,096 lines)", unit="ns per line",
+                     fmt="{:.1f}", better="lower"))
+    save(fig, "amazon_lines.png")
+
+    e = grouped(rows, lambda r: r["op"] == "find", lambda r: r["gb_s"], names=FIND_NAMES)
+    fig, ax = plt.subplots(figsize=(8, 0.45 * sum(len(v) for _, v in e) + 1.2))
+    legend(fig, hbar(ax, e, "find_tweet: text of one tweet by id (631 KB)"))
+    save(fig, "find_tweet.png")
 
     e = grouped(rows, lambda r: r["bench"] == "kostya", lambda r: r["gb_s"])
     fig, ax = plt.subplots(figsize=(8, 0.45 * sum(len(v) for _, v in e) + 1.2))

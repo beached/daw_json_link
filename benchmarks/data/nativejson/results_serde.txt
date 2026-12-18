@@ -1,0 +1,21 @@
+# twitter serde parse ok, write 462806 B, round trip same
+twitter  serde parse     591.0 us min     637.1 us med     991 MB/s
+twitter  serde write     224.0 us min     243.9 us med    1897 MB/s (462806 B)
+# citm serde parse ok, write 500299 B, round trip same
+citm     serde parse    1533.8 us min    1626.0 us med    1062 MB/s
+citm     serde write     282.5 us min     304.8 us med    1641 MB/s (500299 B)
+# canada serde parse ok, write 2090326 B, round trip same
+canada   serde parse    4839.7 us min    4999.6 us med     450 MB/s
+canada   serde write    2149.9 us min    2214.8 us med     944 MB/s (2090326 B)
+# cities serde parse ok, write 9114651 B, round trip same
+cities   serde parse   28942.2 us min   29788.1 us med     436 MB/s
+cities   serde write    8576.9 us min    8893.3 us med    1025 MB/s (9114651 B)
+# apache serde parse ok, write 94595 B, round trip same
+apache   serde parse     159.5 us min     165.0 us med     771 MB/s
+apache   serde write      65.0 us min      67.2 us med    1407 MB/s (94595 B)
+# find_tweet serde found "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
+find_tweet serde find      307.4 us min     326.4 us med    1935 MB/s
+# amazon 277673 B, 10 brands, 82551 reviews, rating sum 303194.200000
+amazon   serde parse     144.5 us min     161.1 us med    1723 MB/s
+# amazon_large 10548466 B, 10 brands, 3136938 reviews, rating sum 11521379.600000
+amazon_large serde parse    5644.0 us min    5929.2 us med    1779 MB/s

@@ -1,6 +1,7 @@
 // serde_json twin of the C++ harness: same structs, same timing loop (20 warmup, >=50 samples and >=1.5 s, median)
 mod types;
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{de::DeserializeOwned, de::IgnoredAny, Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 use types::*;
@@ -38,6 +39,46 @@ fn run_doc<T: DeserializeOwned + Serialize + PartialEq>(doc: &str, file: &str) {
     println!("{:<8} {:<5} write {:9.1} us min {:9.1} us med {:7.0} MB/s ({} B)", doc, "serde", mn, md, s.len() as f64 / md, s.len());
 }
 
+fn find(json: &str, id: u64) -> Option<String> {
+    let d: FindDocT = serde_json::from_str(json).ok()?;
+    d.statuses.into_iter().find(|t| t.id == id).map(|t| t.text)
+}
+
+fn find_tweet(file: &str) {
+    let json = std::fs::read_to_string(file).unwrap();
+    let r = find(&json, FIND_TWEET_ID);
+    println!("# find_tweet serde {} {:?}", if r.is_some() { "found" } else { "NOT FOUND" }, r.unwrap_or_default());
+    let (mn, md) = bench(|| { black_box(find(black_box(&json), FIND_TWEET_ID)); });
+    println!("{:<8} {:<5} find  {:9.1} us min {:9.1} us med {:7.0} MB/s", "find_tweet", "serde", mn, md, json.len() as f64 / md);
+}
+
+// amazon_cellphones: serde_json's StreamDeserializer over the lines after the header; each line
+// an array read as a tuple, IgnoredAny for the unused positions
+type AmazonLine<'a> = (IgnoredAny, &'a str, IgnoredAny, IgnoredAny, IgnoredAny, f64, IgnoredAny, u64, IgnoredAny);
+
+fn amazon(body: &str) -> BTreeMap<String, (f64, u64)> {
+    let mut r: BTreeMap<String, (f64, u64)> = BTreeMap::new();
+    for line in serde_json::Deserializer::from_str(body).into_iter::<AmazonLine>() {
+        let (_, brand, _, _, _, rating, _, reviews, _) = line.unwrap();
+        let v = rating * reviews as f64;
+        match r.get_mut(brand) {
+            Some(b) => { b.0 += v; b.1 += reviews; }
+            None => { r.insert(brand.to_string(), (v, reviews)); }
+        }
+    }
+    r
+}
+
+fn run_amazon(doc: &str, json: &str) {
+    let body = &json[json.find('\n').unwrap() + 1..];
+    let r = amazon(body);
+    let total: f64 = r.values().map(|b| b.0).sum();
+    let reviews: u64 = r.values().map(|b| b.1).sum();
+    println!("# {} {} B, {} brands, {} reviews, rating sum {:.6}", doc, json.len(), r.len(), reviews, total);
+    let (mn, md) = bench(|| { black_box(amazon(black_box(body))); });
+    println!("{:<8} {:<5} parse {:9.1} us min {:9.1} us med {:7.0} MB/s", doc, "serde", mn, md, json.len() as f64 / md);
+}
+
 #[derive(Deserialize)]
 struct Coord { x: f64, y: f64, z: f64 }
 #[derive(Deserialize)]
@@ -72,5 +113,19 @@ fn main() {
     if want("twitter") { run_doc::<TwitterT>("twitter", &format!("{}/twitter.json", dir)); }
     if want("citm") { run_doc::<CitmT>("citm", &format!("{}/citm_catalog.json", dir)); }
     if want("canada") { run_doc::<CanadaT>("canada", &format!("{}/canada.json", dir)); }
+    if want("cities") { run_doc::<CitiesT>("cities", &format!("{}/cities.json", dir)); }
+    if want("apache") { run_doc::<ApacheT>("apache", &format!("{}/apache_builds.json", dir)); }
+    if want("find_tweet") { find_tweet(&format!("{}/find_tweet.json", dir)); }
+    if want("amazon") || want("amazon_large") {
+        let json = std::fs::read_to_string(format!("{}/amazon_cellphones.ndjson", dir)).unwrap();
+        if want("amazon") { run_amazon("amazon", &json); }
+        if want("amazon_large") {
+            // as the C++ harness: the file, then its lines without the header until >= 10 MiB
+            let lines = &json[json.find('\n').unwrap() + 1..];
+            let mut big = json.clone();
+            while big.len() < 10 * 1024 * 1024 { big.push_str(lines); }
+            run_amazon("amazon_large", &big);
+        }
+    }
     if a.len() > 1 && a[1] == "kostya" { kostya(&std::env::var("KJ_FILE").unwrap_or("kostya.json".into())); }
 }

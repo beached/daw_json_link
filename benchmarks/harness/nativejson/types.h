@@ -5,6 +5,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifndef NJ_RENAME
@@ -97,6 +98,63 @@ namespace nj {
 	struct geometry_t { std::string type; std::vector<std::vector<point_t>> coordinates; };
 	struct feature_t { std::string type; properties_t properties; geometry_t geometry; };
 	struct canada_t { std::string type; std::vector<feature_t> features; };
+
+	// cities: a top-level array; lat and lng are numbers in strings, kept as text
+	struct city_t { std::string country; std::string name; std::string lat; std::string lng; };
+	using cities_t = std::vector<city_t>;
+
+	// apache_builds: the empty assignedLabels/overallLoad/unlabeledLoad objects are skipped
+	struct job_t { std::string name; std::string url; std::string color; };
+	struct view_t { std::string name; std::string url; };
+	struct apache_t {
+		std::string mode; std::string nodeDescription; std::string nodeName; std::int64_t numExecutors;
+		std::string description; std::vector<job_t> jobs; view_t primaryView; bool quietingDown;
+		std::int64_t slaveAgentPort; bool useCrumbs; bool useSecurity; std::vector<view_t> views;
+	};
+
+	// find_tweet: simdjson's find_tweet. find_tweet.json is twitter.json with exact integer ids; the text of
+	// "statuses" entry 505874901689851904 (14th of 100) is looked up
+	struct tweet_min_t { std::uint64_t id; std::string text; };
+	struct find_doc_t { std::vector<tweet_min_t> statuses; };
+	inline constexpr std::uint64_t find_tweet_id = 505874901689851904ULL;
+
+	// amazon_cellphones: simdjson's benchmark. Each ndjson line is an array; per brand (index 1), sum
+	// rating (5) * reviews (7) and reviews. The libraries are given the lines after the header line
+	struct brand_t { double cumulative_rating; std::uint64_t reviews_count; };
+	using amazon_t = std::map<std::string, brand_t, std::less<>>;
+	inline void amazon_add( amazon_t &r, std::string_view brand, double rating, std::uint64_t reviews ) {
+		auto const v = rating * static_cast<double>( reviews );
+		if( auto it = r.find( brand ); it != r.end( ) ) {
+			it->second.cumulative_rating += v;
+			it->second.reviews_count += reviews;
+		} else {
+			r.emplace( std::string( brand ), brand_t{ v, reviews } );
+		}
+	}
+	// Threaded versions sum per part and merge the parts in document order
+	inline void amazon_merge( amazon_t &into, amazon_t const &part ) {
+		for( auto const &[k, b] : part ) {
+			if( auto it = into.find( k ); it != into.end( ) ) {
+				it->second.cumulative_rating += b.cumulative_rating;
+				it->second.reviews_count += b.reviews_count;
+			} else {
+				into.emplace( k, b );
+			}
+		}
+	}
+	// Calls f( line ) for each non-empty line
+	template<typename F>
+	void for_each_line( std::string_view s, F &&f ) {
+		while( not s.empty( ) ) {
+			auto const pos = s.find( '\n' );
+			auto const line = s.substr( 0, pos );
+			if( not line.empty( ) ) { f( line ); }
+			if( pos == std::string_view::npos ) { break; }
+			s.remove_prefix( pos + 1 );
+		}
+	}
+	// Threads for the threaded versions: the CPUs this process may run on (main.cpp)
+	unsigned thread_count( );
 } // namespace nj
 
 // Each library's part
@@ -104,7 +162,15 @@ namespace nj {
 	bool lib##_parse( std::string_view, nj::twitter_t & );                      \
 	bool lib##_parse( std::string_view, nj::citm_t & );                         \
 	bool lib##_parse( std::string_view, nj::canada_t & );                       \
+	bool lib##_parse( std::string_view, nj::cities_t & );                       \
+	bool lib##_parse( std::string_view, nj::apache_t & );                       \
 	bool lib##_write( nj::twitter_t const &, std::string & );                   \
 	bool lib##_write( nj::citm_t const &, std::string & );                      \
-	bool lib##_write( nj::canada_t const &, std::string & );
+	bool lib##_write( nj::canada_t const &, std::string & );                   \
+	bool lib##_write( nj::cities_t const &, std::string & );                   \
+	bool lib##_write( nj::apache_t const &, std::string & );
+// find_tweet: true and the text in out when the id is found
+#define NJ_FIND_DECL( lib ) bool lib##_find( std::string_view, std::uint64_t, std::string & );
+// amazon_cellphones: lines after the header -> per-brand sums
+#define NJ_AMAZON_DECL( lib ) bool lib##_amazon( std::string_view, nj::amazon_t & );
 #include <string_view>

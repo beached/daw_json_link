@@ -28,7 +28,25 @@ static bool write_impl( T const &v, std::string &out ) {
 	out = json( v ).dump( );
 	return true;
 }''')
-for t in ('twitter_t', 'citm_t', 'canada_t'):
+out.append('''bool nl_find( std::string_view s, std::uint64_t id, std::string &out ) {
+	auto const j = json::parse( s );
+	for( auto const &t : j.at( "statuses" ) ) {
+		if( t.at( "id" ).get<std::uint64_t>( ) == id ) {
+			out = t.at( "text" ).get<std::string>( );
+			return true;
+		}
+	}
+	return false;
+}''')
+out.append('''// amazon_cellphones: a DOM per line
+bool nl_amazon( std::string_view s, nj::amazon_t &out ) {
+	nj::for_each_line( s, [&]( std::string_view line ) {
+		auto const j = json::parse( line );
+		nj::amazon_add( out, j[1].get_ref<std::string const &>( ), j[5].get<double>( ), j[7].get<std::uint64_t>( ) );
+	} );
+	return true;
+}''')
+for t in ('twitter_t', 'citm_t', 'canada_t', 'cities_t', 'apache_t'):
     out.append(f'bool nl_parse( std::string_view s, nj::{t} &o ) {{ return parse_impl( s, o ); }}')
     out.append(f'bool nl_write( nj::{t} const &v, std::string &o ) {{ return write_impl( v, o ); }}')
 print('\n'.join(out))

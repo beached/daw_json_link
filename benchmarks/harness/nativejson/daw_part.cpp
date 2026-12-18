@@ -1,6 +1,12 @@
 #include "types.h"
 #include <daw/json/daw_json_link.h>
 #include <daw/json/daw_from_json_simd.h>
+#include <daw/json/daw_json_iterator.h>
+#include <daw/json/daw_json_simd_iterator.h>
+#include <daw/json/daw_json_lines_iterator.h>
+#include <algorithm>
+#include <atomic>
+#include <thread>
 
 namespace daw::json {
 	template<> struct json_data_contract<nj::metadata_t> {
@@ -327,7 +333,73 @@ namespace daw::json {
 			return std::forward_as_tuple( v.type, v.features );
 		}
 	};
+	template<> struct json_data_contract<nj::city_t> {
+		using type = json_member_list<
+		  json_link<"country", std::string>,
+		  json_link<"name", std::string>,
+		  json_link<"lat", std::string>,
+		  json_link<"lng", std::string>>;
+		static constexpr auto to_json_data( nj::city_t const &v ) {
+			return std::forward_as_tuple( v.country, v.name, v.lat, v.lng );
+		}
+	};
+	template<> struct json_data_contract<nj::job_t> {
+		using type = json_member_list<
+		  json_link<"name", std::string>,
+		  json_link<"url", std::string>,
+		  json_link<"color", std::string>>;
+		static constexpr auto to_json_data( nj::job_t const &v ) {
+			return std::forward_as_tuple( v.name, v.url, v.color );
+		}
+	};
+	template<> struct json_data_contract<nj::view_t> {
+		using type = json_member_list<
+		  json_link<"name", std::string>,
+		  json_link<"url", std::string>>;
+		static constexpr auto to_json_data( nj::view_t const &v ) {
+			return std::forward_as_tuple( v.name, v.url );
+		}
+	};
+	template<> struct json_data_contract<nj::apache_t> {
+		using type = json_member_list<
+		  json_link<"mode", std::string>,
+		  json_link<"nodeDescription", std::string>,
+		  json_link<"nodeName", std::string>,
+		  json_link<"numExecutors", std::int64_t>,
+		  json_link<"description", std::string>,
+		  json_link<"jobs", std::vector<nj::job_t>>,
+		  json_link<"primaryView", nj::view_t>,
+		  json_link<"quietingDown", bool>,
+		  json_link<"slaveAgentPort", std::int64_t>,
+		  json_link<"useCrumbs", bool>,
+		  json_link<"useSecurity", bool>,
+		  json_link<"views", std::vector<nj::view_t>>>;
+		static constexpr auto to_json_data( nj::apache_t const &v ) {
+			return std::forward_as_tuple( v.mode, v.nodeDescription, v.nodeName, v.numExecutors, v.description, v.jobs, v.primaryView, v.quietingDown, v.slaveAgentPort, v.useCrumbs, v.useSecurity, v.views );
+		}
+	};
+	template<> struct json_data_contract<nj::tweet_min_t> {
+		using type = json_member_list<
+		  json_link<"id", std::uint64_t>,
+		  json_link<"text", std::string>>;
+		static constexpr auto to_json_data( nj::tweet_min_t const &v ) {
+			return std::forward_as_tuple( v.id, v.text );
+		}
+	};
+	template<> struct json_data_contract<nj::find_doc_t> {
+		using type = json_member_list<
+		  json_link<"statuses", std::vector<nj::tweet_min_t>>>;
+		static constexpr auto to_json_data( nj::find_doc_t const &v ) {
+			return std::forward_as_tuple( v.statuses );
+		}
+	};
 } // namespace daw::json
+
+// The lazy find keeps text as a view into the document, as tests/src/find_tweet_test.cpp does
+struct tweet_view_t { std::uint64_t id; std::string_view text; };
+template<> struct daw::json::json_data_contract<tweet_view_t> {
+	using type = json_member_list<json_link<"id", std::uint64_t>, json_link<"text", std::string_view>>;
+};
 
 template<typename T>
 static bool parse_impl( std::string_view s, T &out ) {
@@ -354,6 +426,101 @@ static bool write_impl( T const &v, std::string &out ) {
 bool CAT( LIB, _parse )( std::string_view s, nj::twitter_t &o ) { return parse_impl( s, o ); }
 bool CAT( LIB, _parse )( std::string_view s, nj::citm_t &o ) { return parse_impl( s, o ); }
 bool CAT( LIB, _parse )( std::string_view s, nj::canada_t &o ) { return parse_impl( s, o ); }
+bool CAT( LIB, _parse )( std::string_view s, nj::cities_t &o ) { return parse_impl( s, o ); }
+bool CAT( LIB, _parse )( std::string_view s, nj::apache_t &o ) { return parse_impl( s, o ); }
 bool CAT( LIB, _write )( nj::twitter_t const &v, std::string &o ) { return write_impl( v, o ); }
 bool CAT( LIB, _write )( nj::citm_t const &v, std::string &o ) { return write_impl( v, o ); }
 bool CAT( LIB, _write )( nj::canada_t const &v, std::string &o ) { return write_impl( v, o ); }
+bool CAT( LIB, _write )( nj::cities_t const &v, std::string &o ) { return write_impl( v, o ); }
+bool CAT( LIB, _write )( nj::apache_t const &v, std::string &o ) { return write_impl( v, o ); }
+
+// find_tweet, two ways: parse every status into a vector then search it (as glaze and serde do),
+// or walk "statuses" lazily and stop at the match (dawi/dawsi, like simdjson on-demand)
+bool CAT( LIB, _find )( std::string_view s, std::uint64_t id, std::string &out ) {
+	nj::find_doc_t d;
+	if( not parse_impl( s, d ) ) { return false; }
+	auto it = std::find_if( d.statuses.begin( ), d.statuses.end( ), [&]( auto const &t ) { return t.id == id; } );
+	if( it == d.statuses.end( ) ) { return false; }
+	out = std::move( it->text );
+	return true;
+}
+#if defined( NJ_DAW_SIMD )
+bool dawsi_find( std::string_view s, std::uint64_t id, std::string &out ) {
+	for( tweet_view_t t : daw::json::experimental::json_simd_array_range<tweet_view_t>( s, "statuses" ) ) {
+#else
+bool dawi_find( std::string_view s, std::uint64_t id, std::string &out ) {
+	for( tweet_view_t t : daw::json::json_array_range<tweet_view_t>( s, "statuses" ) ) {
+#endif
+		if( t.id == id ) {
+			out.assign( t.text );
+			return true;
+		}
+	}
+	return false;
+}
+
+// amazon_cellphones: a line is an array; only positions 1, 5 and 7 are mapped, as in
+// tests/src/amazon_cellphones_test.cpp
+using amazon_line_t = daw::json::json_tuple_no_name<
+  std::tuple<std::string_view, double, std::uint64_t>,
+  daw::json::json_tuple_member_list<daw::json::json_tuple_member<1, std::string_view>,
+                                    daw::json::json_tuple_member<5, double>,
+                                    daw::json::json_tuple_member<7, std::uint64_t>>>;
+
+// Multithreaded: json_lines_blocks cuts the document into 64 KiB blocks at line ends; threads
+// claim blocks from a shared counter, each sums into its own map, and the maps are merged after
+// the join. The same scheme as simdjson's slice_at row
+template<typename Block>
+static void amazon_threaded( std::string_view s, nj::amazon_t &out, Block &&block ) {
+	auto const blocks = daw::json::json_lines_blocks<amazon_line_t>( s, 64 * 1024 );
+	auto const n = nj::thread_count( );
+	std::atomic<std::size_t> next{ 0 };
+	std::vector<nj::amazon_t> parts( n );
+	std::vector<std::thread> pool;
+	pool.reserve( n );
+	for( unsigned t = 0; t < n; ++t ) {
+		pool.emplace_back( [&, t] {
+			for( std::size_t i; ( i = next.fetch_add( 1, std::memory_order_relaxed ) ) < blocks.size( ); ) {
+				block( blocks, i, parts[t] );
+			}
+		} );
+	}
+	for( auto &th : pool ) { th.join( ); }
+	for( auto const &p : parts ) { nj::amazon_merge( out, p ); }
+}
+
+#if not defined( NJ_DAW_SIMD )
+bool daw_amazon( std::string_view s, nj::amazon_t &out ) {
+	for( auto [brand, rating, reviews] : daw::json::json_lines_range<amazon_line_t>( s ) ) {
+		nj::amazon_add( out, brand, rating, reviews );
+	}
+	return true;
+}
+
+bool dawt_amazon( std::string_view s, nj::amazon_t &out ) {
+	amazon_threaded( s, out, []( auto const &blocks, std::size_t i, nj::amazon_t &r ) {
+		for( auto [brand, rating, reviews] : blocks[i] ) { nj::amazon_add( r, brand, rating, reviews ); }
+	} );
+	return true;
+}
+#else
+// from_json_simd on each line
+static void amazon_lines( std::string_view s, nj::amazon_t &out ) {
+	nj::for_each_line( s, [&]( std::string_view line ) {
+		auto [brand, rating, reviews] = daw::json::experimental::from_json_simd<amazon_line_t>( line );
+		nj::amazon_add( out, brand, rating, reviews );
+	} );
+}
+
+bool daws_amazon( std::string_view s, nj::amazon_t &out ) {
+	amazon_lines( s, out );
+	return true;
+}
+
+bool dawst_amazon( std::string_view s, nj::amazon_t &out ) {
+	amazon_threaded( s, out, []( auto const &blocks, std::size_t i, nj::amazon_t &r ) {
+		amazon_lines( blocks.block_document( i ), r );
+	} );
+	return true;
+}
+#endif

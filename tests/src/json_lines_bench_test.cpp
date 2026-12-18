@@ -21,7 +21,9 @@
 #include <daw/daw_ensure.h>
 
 #include <cstdlib>
-#include <future>
+#include <algorithm>
+#include <atomic>
+#include <vector>
 #include <iostream>
 #include <numeric>
 #include <thread>
@@ -46,6 +48,32 @@ namespace daw::json {
 		using type = json_member_list<json_link<body, std::string_view>>;
 	};
 } // namespace daw::json
+
+/// Sum the body sizes on every hardware thread. The threads claim blocks from a
+/// shared counter, so a thread that starts late or gets slow blocks takes fewer
+template<typename Blocks>
+std::size_t threaded_body_size( Blocks const &blocks ) {
+	auto next = std::atomic<std::size_t>{ 0 };
+	auto const num_threads = std::max( 1U, std::thread::hardware_concurrency( ) );
+	auto counts = std::vector<std::size_t>( num_threads );
+	auto threads = std::vector<std::thread>( );
+	threads.reserve( num_threads );
+	for( std::size_t t = 0; t < num_threads; ++t ) {
+		threads.emplace_back( [&, t] {
+			for( std::size_t i;
+			     ( i = next.fetch_add( 1, std::memory_order_relaxed ) ) <
+			     blocks.size( ); ) {
+				for( jsonl_entry entry : blocks[i] ) {
+					counts[t] += entry.body.size( );
+				}
+			}
+		} );
+	}
+	for( auto &th : threads ) {
+		th.join( );
+	}
+	return std::accumulate( counts.begin( ), counts.end( ), std::size_t{ 0 } );
+}
 
 int main( int argc, char **argv ) {
 	if( argc < 2 ) {
@@ -139,73 +167,29 @@ int main( int argc, char **argv ) {
 	daw_ensure( typed_uncheck_count.has_value( ) );
 	daw_ensure( typed_uncheck_count.get( ) == real_count.get( ) );
 
-	auto const chkpartitions = daw::json::partition_jsonl_document<jsonl_entry>(
-	  std::thread::hardware_concurrency( ), jsonl_doc );
-
 	auto typed_checked_threaded_count = daw::json::benchmark::benchmark(
 	  DAW_NUM_RUNS * 10,
 	  jsonl_doc.size( ),
 	  "json_lines typed threaded checked",
-	  []( auto const &parts ) {
-		  auto results = std::vector<std::future<std::size_t>>( );
-		  for( auto const &part : parts ) {
-			  results.push_back( std::async( std::launch::async, [&] {
-				  std::size_t count =
-				    daw::algorithm::accumulate( part.begin( ),
-				                                part.end( ),
-				                                std::size_t{ 0 },
-				                                []( std::size_t c, jsonl_entry entry ) {
-					                                return c += entry.body.size( );
-				                                } );
-				  return count;
-			  } ) );
-		  }
-		  std::size_t count =
-		    daw::algorithm::accumulate( std::begin( results ),
-		                                std::end( results ),
-		                                std::size_t{ 0 },
-		                                []( auto lhs, auto &rhs ) {
-			                                return lhs + rhs.get( );
-		                                } );
-		  return count;
+	  []( daw::string_view jd ) {
+		  return threaded_body_size(
+		    daw::json::json_lines_blocks<jsonl_entry>( jd ) );
 	  },
-	  chkpartitions );
+	  jsonl_doc );
 	daw_ensure( typed_checked_threaded_count.has_value( ) );
 	daw_ensure( typed_checked_threaded_count.get( ) == real_count.get( ) );
-
-	auto const unchkpartitions = daw::json::partition_jsonl_document<
-	  jsonl_entry,
-	  daw::json::options::CheckedParseMode::no>(
-	  std::thread::hardware_concurrency( ), jsonl_doc );
 
 	auto typed_unchecked_threaded_count = daw::json::benchmark::benchmark(
 	  DAW_NUM_RUNS * 10,
 	  jsonl_doc.size( ),
 	  "json_lines typed threaded unchecked",
-	  []( auto const &parts ) {
-		  auto results = std::vector<std::future<std::size_t>>( );
-		  for( auto const &part : parts ) {
-			  results.push_back( std::async( std::launch::async, [&] {
-				  std::size_t count =
-				    daw::algorithm::accumulate( part.begin( ),
-				                                part.end( ),
-				                                std::size_t{ 0 },
-				                                []( std::size_t c, jsonl_entry entry ) {
-					                                return c += entry.body.size( );
-				                                } );
-				  return count;
-			  } ) );
-		  }
-		  std::size_t count =
-		    daw::algorithm::accumulate( std::begin( results ),
-		                                std::end( results ),
-		                                std::size_t{ 0 },
-		                                []( auto lhs, auto &rhs ) {
-			                                return lhs + rhs.get( );
-		                                } );
-		  return count;
+	  []( daw::string_view jd ) {
+		  return threaded_body_size(
+		    daw::json::json_lines_blocks<jsonl_entry,
+		                                 daw::json::options::CheckedParseMode::no>(
+		      jd ) );
 	  },
-	  unchkpartitions );
+	  jsonl_doc );
 	daw_ensure( typed_unchecked_threaded_count.has_value( ) );
 	daw_ensure( typed_unchecked_threaded_count.get( ) == real_count.get( ) );
 }

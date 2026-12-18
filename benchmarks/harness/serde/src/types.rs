@@ -1,3 +1,4 @@
+#![allow(non_snake_case)]
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -251,3 +252,50 @@ pub struct CanadaT {
     pub r#type: String,
     pub features: Vec<FeatureT>,
 }
+// cities: a top-level array; lat and lng are numbers in strings, kept as text
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub struct CityT {
+    pub country: String,
+    pub name: String,
+    pub lat: String,
+    pub lng: String,
+}
+pub type CitiesT = Vec<CityT>;
+// apache_builds: the empty assignedLabels/overallLoad/unlabeledLoad objects are skipped
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub struct JobT {
+    pub name: String,
+    pub url: String,
+    pub color: String,
+}
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub struct ViewT {
+    pub name: String,
+    pub url: String,
+}
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub struct ApacheT {
+    pub mode: String,
+    pub nodeDescription: String,
+    pub nodeName: String,
+    pub numExecutors: i64,
+    pub description: String,
+    pub jobs: Vec<JobT>,
+    pub primaryView: ViewT,
+    pub quietingDown: bool,
+    pub slaveAgentPort: i64,
+    pub useCrumbs: bool,
+    pub useSecurity: bool,
+    pub views: Vec<ViewT>,
+}
+// find_tweet: find_tweet.json (twitter.json with exact integer ids), unknown members skipped
+#[derive(Deserialize)]
+pub struct TweetMinT {
+    pub id: u64,
+    pub text: String,
+}
+#[derive(Deserialize)]
+pub struct FindDocT {
+    pub statuses: Vec<TweetMinT>,
+}
+pub const FIND_TWEET_ID: u64 = 505874901689851904;

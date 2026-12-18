@@ -206,42 +206,87 @@ namespace daw::json {
 		                  json_lines_iterator<JsonElement, PolicyFlags...> )
 		  -> json_lines_range<JsonElement, PolicyFlags...>;
 
-		/// @brief parition the jsonl/nbjson document into num_partition non
-		/// overlapping sub-ranges. This can be used to parallelize json lines
-		/// parsing
-		template<typename JsonElement = json_value, auto... ParsePolicies>
-		std::vector<json_lines_range<JsonElement, ParsePolicies...>>
-		partition_jsonl_document( std::size_t num_partitions,
-		                          daw::string_view jsonl_doc ) {
-			using result_t =
-			  std::vector<json_lines_range<JsonElement, ParsePolicies...>>;
-			if( num_partitions <= 1 ) {
-				return result_t{
-				  json_lines_range<JsonElement, ParsePolicies...>( jsonl_doc ) };
+		/// @brief Divides a JSON Lines document into blocks of about block_size
+		/// bytes that can be parsed independently, for parsing on several threads
+		/// (this replaces partition_jsonl_document).
+		/// Each block boundary is moved forward to just after a line feed, so no
+		/// line is split: block i holds the lines that start in
+		/// [i * block_size, (i + 1) * block_size). The blocks cover the document
+		/// and do not overlap. A block is empty when its bytes all fall inside one
+		/// line that started in an earlier block.
+		/// Threads should claim blocks from a shared counter rather than each
+		/// taking a fixed share: threads start one after another, and with fixed
+		/// shares the call lasts until the last thread to start finishes its share.
+		/// @code
+		/// auto const blocks = json_lines_blocks<T>( doc );
+		/// std::atomic<std::size_t> next{ 0 };
+		/// // on each thread
+		/// for( std::size_t i; ( i = next.fetch_add( 1 ) ) < blocks.size( ); ) {
+		///   for( T const & v : blocks[i] ) { ... }
+		/// }
+		/// @endcode
+		/// @pre Each document is on one line: a line feed only occurs between
+		/// documents
+		/// @tparam JsonElement The type of each line, as for json_lines_range
+		template<typename JsonElement = json_value, auto... PolicyFlags>
+		class json_lines_blocks {
+			daw::string_view m_doc{ };
+			std::size_t m_block_size = 1;
+
+			/// The first line start at or after pos
+			[[nodiscard]] constexpr std::size_t line_start( std::size_t pos ) const {
+				if( pos == 0 ) {
+					return 0;
+				}
+				if( pos >= m_doc.size( ) ) {
+					return m_doc.size( );
+				}
+				// pos starts a line when the byte before it is a line feed
+				auto const lf = m_doc.find( '\n', pos - 1 );
+				if( lf == daw::string_view::npos ) {
+					return m_doc.size( );
+				}
+				return lf + 1;
 			}
-			auto approx_segsize = jsonl_doc.size( ) / num_partitions;
-			auto result = result_t{ };
-			char const *const last = daw::data_end( jsonl_doc );
-			while( not jsonl_doc.empty( ) ) {
-				char const *tmp = std::data( jsonl_doc ) + approx_segsize;
-				if( tmp >= last ) {
-					result.emplace_back( jsonl_doc );
-					break;
-				}
-				while( tmp < last and *tmp != '\n' ) {
-					++tmp;
-				}
-				if( tmp < last ) {
-					++tmp;
-				}
-				auto sz = static_cast<std::size_t>( tmp - std::data( jsonl_doc ) );
-				auto doc = jsonl_doc.pop_front( sz );
-				doc.trim_suffix( );
-				if( not doc.empty( ) ) {
-					result.emplace_back( doc );
-				}
+
+		public:
+			using range_type = json_lines_range<JsonElement, PolicyFlags...>;
+
+			explicit json_lines_blocks( ) = default;
+
+			/// @param jsonl_doc The JSON Lines document. It must outlive the blocks
+			/// @param block_size Nominal block size, before moving to line ends. A
+			/// line longer than this is not split; it leaves the blocks it covers
+			/// empty. Larger than most lines; smaller blocks balance the work
+			/// between threads better
+			explicit constexpr json_lines_blocks( daw::string_view jsonl_doc,
+			                                      std::size_t block_size = 64U *
+			                                                               1024U )
+			  : m_doc( jsonl_doc )
+			  , m_block_size( block_size == 0 ? 1 : block_size ) {}
+
+			/// @return The number of blocks, including empty ones
+			[[nodiscard]] constexpr std::size_t size( ) const {
+				return m_doc.size( ) / m_block_size +
+				       static_cast<std::size_t>( m_doc.size( ) % m_block_size != 0 );
 			}
-			return result;
-		}
+
+			/// @return The text of block index; empty when no line starts in it
+			/// @pre index < size( )
+			[[nodiscard]] constexpr std::string_view
+			block_document( std::size_t index ) const {
+				auto const first = line_start( index * m_block_size );
+				auto const last = line_start( ( index + 1 ) * m_block_size );
+				return std::string_view( m_doc.data( ) + first,
+				                         first < last ? last - first : 0 );
+			}
+
+			/// @return The lines of block index
+			/// @pre index < size( )
+			[[nodiscard]] constexpr range_type
+			operator[]( std::size_t index ) const {
+				return range_type( block_document( index ) );
+			}
+		};
 	} // namespace DAW_JSON_VER
 } // namespace daw::json

@@ -305,6 +305,60 @@ void from_json( json const &j, canada_t &v ) {
 void to_json( json &j, canada_t const &v ) {
 	j = json{ { "type", v.type }, { "features", v.features } };
 }
+void from_json( json const &j, city_t &v ) {
+	nj_get( j, "country", v.country );
+	nj_get( j, "name", v.name );
+	nj_get( j, "lat", v.lat );
+	nj_get( j, "lng", v.lng );
+}
+void to_json( json &j, city_t const &v ) {
+	j = json{ { "country", v.country }, { "name", v.name }, { "lat", v.lat }, { "lng", v.lng } };
+}
+void from_json( json const &j, job_t &v ) {
+	nj_get( j, "name", v.name );
+	nj_get( j, "url", v.url );
+	nj_get( j, "color", v.color );
+}
+void to_json( json &j, job_t const &v ) {
+	j = json{ { "name", v.name }, { "url", v.url }, { "color", v.color } };
+}
+void from_json( json const &j, view_t &v ) {
+	nj_get( j, "name", v.name );
+	nj_get( j, "url", v.url );
+}
+void to_json( json &j, view_t const &v ) {
+	j = json{ { "name", v.name }, { "url", v.url } };
+}
+void from_json( json const &j, apache_t &v ) {
+	nj_get( j, "mode", v.mode );
+	nj_get( j, "nodeDescription", v.nodeDescription );
+	nj_get( j, "nodeName", v.nodeName );
+	nj_get( j, "numExecutors", v.numExecutors );
+	nj_get( j, "description", v.description );
+	nj_get( j, "jobs", v.jobs );
+	nj_get( j, "primaryView", v.primaryView );
+	nj_get( j, "quietingDown", v.quietingDown );
+	nj_get( j, "slaveAgentPort", v.slaveAgentPort );
+	nj_get( j, "useCrumbs", v.useCrumbs );
+	nj_get( j, "useSecurity", v.useSecurity );
+	nj_get( j, "views", v.views );
+}
+void to_json( json &j, apache_t const &v ) {
+	j = json{ { "mode", v.mode }, { "nodeDescription", v.nodeDescription }, { "nodeName", v.nodeName }, { "numExecutors", v.numExecutors }, { "description", v.description }, { "jobs", v.jobs }, { "primaryView", v.primaryView }, { "quietingDown", v.quietingDown }, { "slaveAgentPort", v.slaveAgentPort }, { "useCrumbs", v.useCrumbs }, { "useSecurity", v.useSecurity }, { "views", v.views } };
+}
+void from_json( json const &j, tweet_min_t &v ) {
+	nj_get( j, "id", v.id );
+	nj_get( j, "text", v.text );
+}
+void to_json( json &j, tweet_min_t const &v ) {
+	j = json{ { "id", v.id }, { "text", v.text } };
+}
+void from_json( json const &j, find_doc_t &v ) {
+	nj_get( j, "statuses", v.statuses );
+}
+void to_json( json &j, find_doc_t const &v ) {
+	j = json{ { "statuses", v.statuses } };
+}
 } // namespace nj
 template<typename T>
 static bool parse_impl( std::string_view s, T &out ) {
@@ -316,9 +370,31 @@ static bool write_impl( T const &v, std::string &out ) {
 	out = json( v ).dump( );
 	return true;
 }
+bool nl_find( std::string_view s, std::uint64_t id, std::string &out ) {
+	auto const j = json::parse( s );
+	for( auto const &t : j.at( "statuses" ) ) {
+		if( t.at( "id" ).get<std::uint64_t>( ) == id ) {
+			out = t.at( "text" ).get<std::string>( );
+			return true;
+		}
+	}
+	return false;
+}
+// amazon_cellphones: a DOM per line
+bool nl_amazon( std::string_view s, nj::amazon_t &out ) {
+	nj::for_each_line( s, [&]( std::string_view line ) {
+		auto const j = json::parse( line );
+		nj::amazon_add( out, j[1].get_ref<std::string const &>( ), j[5].get<double>( ), j[7].get<std::uint64_t>( ) );
+	} );
+	return true;
+}
 bool nl_parse( std::string_view s, nj::twitter_t &o ) { return parse_impl( s, o ); }
 bool nl_write( nj::twitter_t const &v, std::string &o ) { return write_impl( v, o ); }
 bool nl_parse( std::string_view s, nj::citm_t &o ) { return parse_impl( s, o ); }
 bool nl_write( nj::citm_t const &v, std::string &o ) { return write_impl( v, o ); }
 bool nl_parse( std::string_view s, nj::canada_t &o ) { return parse_impl( s, o ); }
 bool nl_write( nj::canada_t const &v, std::string &o ) { return write_impl( v, o ); }
+bool nl_parse( std::string_view s, nj::cities_t &o ) { return parse_impl( s, o ); }
+bool nl_write( nj::cities_t const &v, std::string &o ) { return write_impl( v, o ); }
+bool nl_parse( std::string_view s, nj::apache_t &o ) { return parse_impl( s, o ); }
+bool nl_write( nj::apache_t const &v, std::string &o ) { return write_impl( v, o ); }

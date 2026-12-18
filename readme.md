@@ -258,9 +258,17 @@ After the build there the individual examples can be tested too. ```city_test_bi
 The order of the members in the data structures should generally match that of the JSON data, if possible. The parser is faster if it doesn't have to back track for values. Optional values, when missing in the JSON data, can slow down the parsing too. If possible have them sent as null. The parser does not allocate. The parsed to data types may and this allows one to use custom allocators or a mix as their data structures will do the allocation. The defaults for arrays is to use the std::vector<T> and if this isn't desirable, you must supply the type.
 
 ### Benchmarks
-* [Kostya results](docs/kostya_benchmark_results.md) using [test_dawjsonlink.cpp](tests/src/test_dawjsonlink.cpp) See [Kostya Benchmarks](https://github.com/kostya/benchmarks#json) for latest results.
+daw_json_link (`from_json` and `from_json_simd`) compared with glaze, simdjson, nlohmann/json and serde_json. Every library reads the same documents into the same structs, and the harness checks that the results match. See [benchmarks](benchmarks/README.md) for the charts, the test machine, and how to run the harnesses:
 
-![chart describing Kostya benchmark results](docs/images/kostya_bench_chart_2021_04_03.png)
+* [nativejson](benchmarks/README.md#nativejson-combined): twitter, citm_catalog and canada, parsed and serialized
+* [cities](benchmarks/README.md#citiesjson) and [apache_builds](benchmarks/README.md#apache_buildsjson), parsed and serialized
+* [find_tweet](benchmarks/README.md#find_tweet): one tweet's text by id, parsing everything or stopping at the match
+* [amazon_cellphones](benchmarks/README.md#amazon_cellphones): JSON Lines on one thread and on several, with [`json_lines_blocks`](docs/cookbook/json_lines.md#parsing-on-several-threads), and a per-line breakdown
+* [kostya](benchmarks/README.md#kostya): a 111 MB array of coordinates
+
+![nativejson combined parse throughput](benchmarks/images/nativejson_parse.png)
+
+![nativejson combined serialize throughput](benchmarks/images/nativejson_write.png)
 
 ## Floating point support
 ###### [Top](#content)

@@ -1,0 +1,2 @@
+# kostya serde 0.499513834878 0.500034910219 0.499312582422
+kostya serde    141.75 ms min    143.76 ms med     776 MB/s ok
