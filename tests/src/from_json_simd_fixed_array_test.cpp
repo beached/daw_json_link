@@ -19,6 +19,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -117,23 +118,20 @@ namespace {
 	void same( std::string_view doc ) {
 		++cases;
 #if defined( DAW_USE_EXCEPTIONS )
-		bool scalar_ok = true;
-		bool simd_ok = true;
-		T scalar{ };
-		T simd{ };
+		std::optional<T> scalar;
+		std::optional<T> simd;
 		try {
-			scalar = daw::json::from_json<T>( doc );
-		} catch( daw::json::json_exception const & ) { scalar_ok = false; }
+			scalar.emplace( daw::json::from_json<T>( doc ) );
+		} catch( daw::json::json_exception const & ) {}
 		try {
-			simd = daw::json::experimental::from_json_simd<T>( doc );
-		} catch( daw::json::json_exception const & ) { simd_ok = false; }
-		if( scalar_ok != simd_ok or ( scalar_ok and not( scalar == simd ) ) ) {
+			simd.emplace( daw::json::experimental::from_json_simd<T>( doc ) );
+		} catch( daw::json::json_exception const & ) {}
+		if( not( scalar == simd ) ) {
 			std::fprintf( stderr, "mismatch: scalar %s, simd %s\n%.*s\n",
-			             scalar_ok ? "ok" : "error", simd_ok ? "ok" : "error",
+			             scalar ? "ok" : "error", simd ? "ok" : "error",
 			             static_cast<int>( doc.size( ) ), doc.data( ) );
 		}
-		daw_ensure( scalar_ok == simd_ok );
-		daw_ensure( not scalar_ok or scalar == simd );
+		daw_ensure( scalar == simd );
 #else
 		// Errors terminate without exceptions, so only valid documents
 		auto const scalar = daw::json::from_json<T>( doc );
@@ -172,13 +170,13 @@ namespace {
 	}
 
 	// Valid with any element type
-	constexpr std::string_view valid_reals[] = {
+	inline constexpr std::string_view valid_reals[] = {
 	  "[1,2]",         "[1]",          "[]",         "[1,2,]",
 	  "[ 1 , 2 ] ",    "[-0.0,1e308]", "[1e400,2]",  "[0.1,-2.5e-3]",
 	  "[1,2],",        "[123456789012345678,2]",
 	};
 	// Errors in every parser
-	constexpr std::string_view invalid_reals[] = {
+	inline constexpr std::string_view invalid_reals[] = {
 	  "[1,2,3]", "[1,\"x\"]", "[1 2]",   "[1,2,[5]]", "[,]",    "5",
 	  "[1,2] [3,4]", "[1,2],,", "[01,2]", "[1.,2]",   "{}",     "[1,2]]",
 	  "[1,2,3,4]", "[null,2]", "[1,2",
