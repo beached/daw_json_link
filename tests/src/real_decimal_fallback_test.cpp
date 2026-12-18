@@ -139,11 +139,15 @@ namespace {
 
 		/// Subtract one; the value is not zero
 		void decrement( ) {
-			auto it = digits.rbegin( );
-			while( *it == 0 ) {
-				*it++ = 9;
+			// Indexed so that no write can leave the vector; with an iterator
+			// gcc 14 warns that --*it can write before the first digit
+			for( auto n = digits.size( ); n-- > 0; ) {
+				if( digits[n] != 0 ) {
+					--digits[n];
+					break;
+				}
+				digits[n] = 9;
 			}
-			--*it;
 			if( digits.size( ) > 1 and digits.front( ) == 0 ) {
 				digits.erase( digits.begin( ) );
 			}
