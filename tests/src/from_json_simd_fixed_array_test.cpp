@@ -160,6 +160,13 @@ namespace {
 		auto const e = std::string( element );
 		same<T>( "{\"c\":[" + e + "],\"z\":1}" );
 		same<T>( "{\"c\":[" + pre + e + "],\"z\":1" + pad + "}" );
+#if not defined( DAW_USE_EXCEPTIONS )
+		// A trailing comma element followed by another is ",,", an error,
+		// which terminates without exceptions
+		if( e.back( ) == ',' ) {
+			return;
+		}
+#endif
 		same<T>( "{\"c\":[" + pre + e + "," + pre + std::string( filler ) +
 		         "],\"z\":1" + pad + "}" );
 	}
