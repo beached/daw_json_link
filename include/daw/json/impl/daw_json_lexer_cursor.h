@@ -410,7 +410,9 @@ namespace daw::json {
 				}
 
 				/// Write the events of the block at block_offset as offsets from first,
-				/// returning how many were written
+				/// returning how many were written.  Dense uses flatten_bits_dense,
+				/// for blocks that usually have many events
+				template<bool Dense = false>
 				DAW_ATTRIB_INLINE static std::uint32_t
 				index_block( char const *first, std::size_t block_offset,
 				             std::size_t count, carry_state &carry,
@@ -418,6 +420,15 @@ namespace daw::json {
 					auto const classified =
 					  classify_block<false>( first + block_offset, count, carry );
 					carry = classified.carry;
+#if defined( DAW_SIMD_HAS_FLATTEN_BITS_DENSE )
+					if constexpr( Dense ) {
+						return static_cast<std::uint32_t>(
+						  daw::simd_impl::flatten_bits_dense(
+						    classified.events,
+						    static_cast<std::uint32_t>( block_offset ),
+						    offsets ) );
+					}
+#endif
 					return static_cast<std::uint32_t>( daw::simd_impl::flatten_bits(
 					  classified.events,
 					  static_cast<std::uint32_t>( block_offset ),
@@ -477,6 +488,59 @@ namespace daw::json {
 				/// build_structural_chunk.  A value initialized one starts outside of a
 				/// string
 				using chunk_carry = carry_state;
+
+#if defined( __aarch64__ ) and defined( DAW_SIMD_HAS_FLATTEN_BITS_DENSE )
+				/// build_structural_chunk in runs of 32 blocks, using flatten_bits_dense
+				/// after a run with more than 7.5 events a block.  dense carries that
+				/// choice from the previous chunk to the next, as a chunk is only 64
+				/// blocks.  4-5% faster for json_simd_array_range on kostya with Apple
+				/// silicon, and 3% on a file of integer classes.  Shorter runs were
+				/// 2-5% slower on twitter, not measured elsewhere
+				[[nodiscard]] static inline std::uint32_t
+				build_structural_chunk_adaptive( char const *first, std::size_t count,
+				                                 chunk_carry &carry_io,
+				                                 std::uint32_t *offsets, bool &dense_io ) {
+					auto carry = carry_io;
+					auto dense = dense_io;
+					auto token_count = std::uint32_t{ 0 };
+					auto const full_end = count - count % block_size;
+					auto block_offset = std::size_t{ 0 };
+					constexpr std::size_t run_size = 32U * block_size;
+					while( block_offset < full_end ) {
+						auto const run_first = block_offset;
+						auto const run_count = token_count;
+						auto const run_end = full_end - block_offset > run_size
+						                       ? block_offset + run_size
+						                       : full_end;
+						if( dense ) {
+							do {
+								token_count += index_block<true>(
+								  first, block_offset, block_size, carry, &offsets[token_count] );
+								block_offset += block_size;
+							} while( block_offset < run_end );
+						} else {
+							do {
+								token_count += index_block(
+								  first, block_offset, block_size, carry, &offsets[token_count] );
+								block_offset += block_size;
+							} while( block_offset < run_end );
+						}
+						dense = static_cast<std::size_t>( token_count - run_count ) * 2U *
+						          block_size >
+						        15U * ( block_offset - run_first );
+					}
+					if( block_offset < count ) {
+						token_count += index_block( first,
+						                            block_offset,
+						                            count - block_offset,
+						                            carry,
+						                            &offsets[token_count] );
+					}
+					carry_io = carry;
+					dense_io = dense;
+					return token_count;
+				}
+#endif
 
 				/// Write the structural offsets of [first, first + count), relative to
 				/// first, like build_structural_index does for a whole document.  carry
@@ -599,12 +663,48 @@ namespace daw::json {
 					}
 #else
 					auto *const out_last = offsets + ( capacity - 2U * block_size );
+#if defined( __aarch64__ ) and defined( DAW_SIMD_HAS_FLATTEN_BITS_DENSE )
+					// Runs of 16 pairs of blocks.  After a run with more than 7.5 events
+					// a block, the next writes its first events without a branch on
+					// their count, see flatten_bits_dense.  The choice is made once a
+					// run, so it is predicted.  15% faster stage 1 on kostya with Apple
+					// silicon, and 3% on canada, not measured elsewhere
+					constexpr std::size_t run_size = 32U * block_size;
+					bool dense = false;
+					while( block_offset < pair_end and out <= out_last ) {
+						auto const run_first = block_offset;
+						auto *const run_out = out;
+						auto const run_end = pair_end - block_offset > run_size
+						                       ? block_offset + run_size
+						                       : pair_end;
+						if( dense ) {
+							do {
+								out += index_block<true>(
+								  doc, block_offset, block_size, carry, out );
+								out += index_block<true>(
+								  doc, block_offset + block_size, block_size, carry, out );
+								block_offset += 2U * block_size;
+							} while( block_offset < run_end and out <= out_last );
+						} else {
+							do {
+								out += index_block( doc, block_offset, block_size, carry, out );
+								out += index_block(
+								  doc, block_offset + block_size, block_size, carry, out );
+								block_offset += 2U * block_size;
+							} while( block_offset < run_end and out <= out_last );
+						}
+						// events / blocks > 7.5
+						dense = static_cast<std::size_t>( out - run_out ) * 2U * block_size >
+						        15U * ( block_offset - run_first );
+					}
+#else
 					while( block_offset < pair_end and out <= out_last ) {
 						out += index_block( doc, block_offset, block_size, carry, out );
 						out += index_block(
 						  doc, block_offset + block_size, block_size, carry, out );
 						block_offset += 2U * block_size;
 					}
+#endif
 #endif
 					size = static_cast<std::uint32_t>( out - offsets );
 					// The last full block, or what minimum needs when there was no room

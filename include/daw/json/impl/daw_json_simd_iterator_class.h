@@ -43,9 +43,17 @@ namespace daw::json {
 			 * block.
 			 */
 			struct simd_class_event_buffer {
+				/// Blocks of input indexed by a refill.  On Apple silicon 64 blocks are
+				/// 5% faster on kostya than 16, as classes are less often split
+				/// between chunks, where the walk leaves its fast paths
+#if defined( __aarch64__ )
+				static constexpr std::size_t chunk_blocks = 64U;
+#else
+				static constexpr std::size_t chunk_blocks = 16U;
+#endif
 				/// Bytes of input indexed by a refill
 				static constexpr std::size_t chunk_size =
-				  16U * lexer_cursor::block_size;
+				  chunk_blocks * lexer_cursor::block_size;
 				static constexpr std::size_t capacity =
 				  chunk_size + lexer_cursor::structural_index_padding;
 
@@ -55,6 +63,11 @@ namespace daw::json {
 				std::uint32_t position = 0U;
 				std::uint32_t size = 0U;
 				lexer_cursor::chunk_carry carry{ };
+#if defined( __aarch64__ ) and defined( DAW_SIMD_HAS_FLATTEN_BITS_DENSE )
+				// Whether the last run of blocks indexed was dense, see
+				// build_structural_chunk_adaptive
+				bool dense = false;
+#endif
 				// Only [0, size) is read, so it is not initialized
 				std::uint32_t offsets[capacity];
 
@@ -63,6 +76,9 @@ namespace daw::json {
 					next_chunk = first;
 					last = last_ptr;
 					carry = { };
+#if defined( __aarch64__ ) and defined( DAW_SIMD_HAS_FLATTEN_BITS_DENSE )
+					dense = false;
+#endif
 					refill( );
 				}
 
@@ -75,8 +91,13 @@ namespace daw::json {
 						  static_cast<std::size_t>( last - next_chunk );
 						auto const count = remaining < chunk_size ? remaining : chunk_size;
 						chunk_first = next_chunk;
+#if defined( __aarch64__ ) and defined( DAW_SIMD_HAS_FLATTEN_BITS_DENSE )
+						size = lexer_cursor::build_structural_chunk_adaptive(
+						  next_chunk, count, carry, offsets, dense );
+#else
 						size = lexer_cursor::build_structural_chunk(
 						  next_chunk, count, carry, offsets );
+#endif
 						next_chunk += count;
 						if( size != 0U ) {
 							return;
@@ -122,6 +143,77 @@ namespace daw::json {
 					operator++( );
 					return event;
 				}
+
+#if defined( __aarch64__ )
+				/// Skip the members of a class from name, the name event of one that
+				/// was taken, while they are in this chunk, checking what
+				/// skip_class_tail does except for an unusual name, which it scans.
+				/// Returns the closing brace, moving past it.  Otherwise returns
+				/// nullptr with name and the position at the start of the member that
+				/// was not finished, for skip_class_tail to read or report
+				[[nodiscard]] DAW_ATTRIB_INLINE char const *
+				skip_tail_members( char const *&name ) {
+					auto const sz = size;
+					auto const base = chunk_first;
+					auto pos = position;
+					auto member = name;
+					auto member_pos = pos;
+					for( ;; ) {
+						member = name;
+						member_pos = pos;
+						// The colon, value, delimiter and next name or brace
+						if( sz - pos < 4U or *name != '"' ) {
+							break;
+						}
+						auto const colon = base + offsets[pos];
+						if( *colon != ':' or colon[-1] != '"' or colon - 1 == name ) {
+							break;
+						}
+						auto const value = *( base + offsets[pos + 1U] );
+						pos += 2U;
+						if( value == '{' or value == '[' ) {
+							auto depth = std::size_t{ 1 };
+							while( depth != 0U and pos != sz ) {
+								auto const c = *( base + offsets[pos] );
+								++pos;
+								if( c == '{' or c == '[' ) {
+									++depth;
+								} else if( c == '}' or c == ']' ) {
+									--depth;
+								}
+							}
+							if( depth != 0U or pos == sz ) {
+								break;
+							}
+						} else if( value == ',' or value == '}' or value == ']' or
+						           value == ':' ) {
+							break;
+						}
+						auto const delimiter = base + offsets[pos];
+						if( *delimiter == '}' ) {
+							position = pos;
+							operator++( );
+							return delimiter;
+						}
+						if( *delimiter != ',' or pos + 1U == sz ) {
+							break;
+						}
+						name = base + offsets[pos + 1U];
+						pos += 2U;
+						if( *name == '}' and simd_class_allows_trailing_comma ) {
+							position = pos - 1U;
+							operator++( );
+							return name;
+						}
+						if( pos == sz ) {
+							break;
+						}
+					}
+					name = member;
+					position = member_pos;
+					return nullptr;
+				}
+#endif
 
 				/// Take events up to and including the closing bracket at depth 0,
 				/// starting inside a container whose opening event was taken, and
@@ -382,6 +474,18 @@ namespace daw::json {
 				return events.take( );
 			}
 
+#if defined( __aarch64__ )
+			/// Whether Value, a number or bool, is never in a string.  Types without
+			/// the option are not literals that may be
+			template<typename Value, typename = void>
+			inline constexpr bool literal_never_as_string_v = true;
+
+			template<typename Value>
+			inline constexpr bool literal_never_as_string_v<
+			  Value, std::void_t<decltype( Value::literal_as_string )>> =
+			  Value::literal_as_string == options::LiteralAsStringOpt::Never;
+#endif
+
 			template<typename JsonMemberList>
 			struct simd_class_parser;
 
@@ -420,6 +524,39 @@ namespace daw::json {
 					return make_locations_info<ParseState, JsonMembers...>( );
 				}
 
+#if defined( __aarch64__ )
+				/// How many of the leading number members construct_class reads from
+				/// the positions scan_class saved, those parse_member scans with the
+				/// zero-terminated policy
+				template<typename ParseState>
+				[[nodiscard]] static DAW_CONSTEVAL std::size_t fast_number_count( ) {
+					if constexpr( ParseState::is_zero_terminated_string or
+					              ParseState::is_unchecked_input or
+					              ParseState::has_allocator ) {
+						return 0;
+					} else {
+						return leading_number_count( );
+					}
+				}
+
+				template<std::size_t N>
+				struct fast_numbers {
+					// The delimiter after the value of leading member n
+					char const *delimiters[N]{ };
+					// The leading members located by the first loop of scan_class
+					std::size_t count = 0;
+				};
+				struct no_fast_numbers {};
+
+				template<typename ParseState>
+				using scanned_type =
+				  std::conditional_t<( fast_number_count<ParseState>( ) > 0 ),
+				                     fast_numbers<( fast_number_count<ParseState>( ) > 0
+				                                      ? fast_number_count<ParseState>( )
+				                                      : 1 )>,
+				                     no_fast_numbers>;
+#endif
+
 				/// Record where the members of the class whose opening brace is
 				/// parse_state.first start, the brace's event was taken from events.
 				/// Returns one past the closing brace.  Members not mapped, and repeats
@@ -428,6 +565,9 @@ namespace daw::json {
 				[[nodiscard]] static char const *
 				scan_class( ParseState &parse_state,
 				            locations_type<ParseState> &locations,
+#if defined( __aarch64__ )
+				            scanned_type<ParseState> &scanned,
+#endif
 				            simd_class_event_buffer &events ) {
 					using result_t = json_result_t<JsonClass>;
 					DAW_CPP23_STATIC_LOCAL constexpr bool must_exist =
@@ -438,15 +578,15 @@ namespace daw::json {
 					// The end event, a ']', fails each of the checks below, which only
 					// look at it to name the error
 					using events_t = simd_class_event_buffer;
+					// The mapped members located so far.  Once all are, the rest of the
+					// class is skipped by skip_class_tail
+					auto found = std::size_t{ 0 };
 					// Consume the leading numeric members directly from this chunk while
 					// they are in mapped order.  An event must remain after the comma,
 					// so that position stays below size.  What it is gets checked by
 					// the next iteration or the loop below
 					DAW_CPP23_STATIC_LOCAL constexpr std::size_t number_count =
 					  leading_number_count( );
-					// The mapped members located so far.  Once all are, the rest of the
-					// class is skipped by skip_class_tail
-					auto found = std::size_t{ 0 };
 					if constexpr( number_count != 0U ) {
 						for( std::size_t n = 0;
 						     n < number_count and events.size - events.position > 4U;
@@ -475,10 +615,31 @@ namespace daw::json {
 							}
 							locations[n].set_range(
 							  ParseState( value, last, class_first, last ) );
+#if defined( __aarch64__ )
+							if constexpr( fast_number_count<ParseState>( ) != 0U ) {
+								scanned.delimiters[n] = delimiter;
+							}
+#endif
 							events.position += 4U;
 							++found;
 						}
+#if defined( __aarch64__ )
+						if constexpr( fast_number_count<ParseState>( ) != 0U ) {
+							scanned.count = found;
+						}
+#endif
 					}
+#if defined( __aarch64__ )
+					(void)scanned;
+					// The other members in mapped order are located in one step each,
+					// while they are in this chunk.  Any member qualifies, its value is
+					// parsed when the class is constructed.  A container, or anything
+					// unusual, is left to the loop below.  9-12% faster with Apple
+					// silicon on classes of strings, bools or nullables, not measured
+					// elsewhere
+					found =
+					  step_members<ParseState>( locations, events, class_first, last, found );
+#endif
 					auto event = events.take( );
 					while( true ) {
 						if( *event == '}' ) {
@@ -544,6 +705,106 @@ namespace daw::json {
 				}
 
 			private:
+#if defined( __aarch64__ )
+				/// How step_members checks the first byte of a member's value: a digit
+				/// or '-' for a number, a quote for a string, anything that is not a
+				/// container or structural for the others, with literals spelled
+				/// correctly
+				enum class step_kind : unsigned char { number, string, other };
+
+				template<typename Value>
+				static constexpr step_kind step_kind_v =
+				  ( Value::expected_type == JsonParseTypes::Real or
+				    Value::expected_type == JsonParseTypes::Signed or
+				    Value::expected_type == JsonParseTypes::Unsigned ) and
+				      literal_never_as_string_v<Value>
+				    ? step_kind::number
+				  : Value::expected_type == JsonParseTypes::StringRaw or
+				      Value::expected_type == JsonParseTypes::StringEscaped or
+				      Value::expected_type == JsonParseTypes::StringInsitu
+				    ? step_kind::string
+				    : step_kind::other;
+
+				static constexpr step_kind step_kinds[] = {
+				  step_kind_v<without_name<JsonMembers>>... };
+
+				/// Locate the members from member n, in mapped order, while each is
+				/// spelled exactly, with its colon right after the closing quote, has a
+				/// value its step_kind allows, and is followed by a comma, or by the
+				/// closing brace.  The event after the delimiter must be in the chunk.
+				/// Returns how many are located, n included, with the position at the
+				/// next member's name or at the closing brace.  A member that was not
+				/// located is read by the scan_class loop
+				template<typename ParseState>
+				[[nodiscard]] DAW_ATTRIB_INLINE static std::size_t
+				step_members( locations_type<ParseState> &locations,
+				              simd_class_event_buffer &events, char const *class_first,
+				              char const *last, std::size_t n ) {
+					auto const base = events.chunk_first;
+					auto const offsets = +events.offsets;
+					auto const sz = events.size;
+					auto pos = events.position;
+					for( ; n < sizeof...( JsonMembers ); ++n ) {
+						// The name, colon, value, delimiter and the event after it
+						if( sz - pos <= 4U ) {
+							break;
+						}
+						auto const key = base + offsets[pos];
+						auto const colon = base + offsets[pos + 1U];
+						auto const value = base + offsets[pos + 2U];
+						auto const delimiter = base + offsets[pos + 3U];
+						auto const name = locations.name( n );
+						if( *key != '"' or *colon != ':' or
+						    colon - key != static_cast<std::ptrdiff_t>( name.size( ) + 2 ) or
+						    colon[-1] != '"' or
+						    not names_equal( daw::string_view( key + 1, name.size( ) ),
+						                     name ) ) {
+							break;
+						}
+						auto const c = *value;
+						auto const kind = step_kinds[n];
+						if( kind == step_kind::number ) {
+							if( c != '-' and parse_digit( c ) >= 10U ) {
+								break;
+							}
+						} else if( kind == step_kind::string ) {
+							if( c != '"' ) {
+								break;
+							}
+						} else {
+							if( c == '{' or c == '[' or c == ',' or c == '}' or c == ']' or
+							    c == ':' ) {
+								break;
+							}
+							if constexpr( not ParseState::is_unchecked_input ) {
+								// As scan_mapped_value does
+								if( c == 't' or c == 'f' or c == 'n' ) {
+									auto const value_last = trim_value_right( value, delimiter );
+									if( not( c == 't'   ? matches_literal( value, value_last, "true" )
+									         : c == 'f' ? matches_literal( value, value_last, "false" )
+									                    : matches_literal( value, value_last, "null" ) ) ) {
+										break;
+									}
+								}
+							}
+						}
+						if( *delimiter == ',' ) {
+							locations[n].set_range( ParseState( value, last, class_first, last ) );
+							pos += 4U;
+							continue;
+						}
+						if( *delimiter == '}' ) {
+							locations[n].set_range( ParseState( value, last, class_first, last ) );
+							pos += 3U;
+							++n;
+						}
+						break;
+					}
+					events.position = pos;
+					return n;
+				}
+#endif
+
 				/// Skip the members left in the class once every mapped member has been
 				/// located, from event, the event of the next member's name, to the
 				/// closing brace, which is returned.  The checks are those of the
@@ -556,6 +817,17 @@ namespace daw::json {
 				                 simd_class_event_buffer &events ) {
 					using events_t = simd_class_event_buffer;
 					auto const last = parse_state.last;
+#if defined( __aarch64__ )
+					// The members are skipped in one loop while they are in the chunk.
+					// 3% faster on kostya with Apple silicon, not measured elsewhere
+					if constexpr( not MustExist and
+					              ( ParseState::is_unchecked_input or
+					                not ParseState::strict_skip_checks ) ) {
+						if( auto const close = events.skip_tail_members( event ) ) {
+							return close;
+						}
+					}
+#endif
 					while( true ) {
 						daw_json_assert_weak(
 						  *event == '"',
@@ -687,23 +959,70 @@ namespace daw::json {
 					}
 				}
 
+#if defined( __aarch64__ )
+				/// Member I.  A leading number located by the first loop of scan_class
+				/// is parsed from its position, with the end checked against the
+				/// delimiter found then.  6.6% faster on kostya with Apple silicon,
+				/// not measured elsewhere.  Parsing it in scan_class instead was
+				/// slower
+				template<std::size_t I, typename ParseState>
+				[[nodiscard]] DAW_ATTRIB_INLINE static constexpr json_result_t<
+				  std::tuple_element_t<I, std::tuple<JsonMembers...>>>
+				member_value( ParseState &parse_state,
+				              locations_type<ParseState> const &locations,
+				              scanned_type<ParseState> const &scanned ) {
+					using member_t = std::tuple_element_t<I, std::tuple<JsonMembers...>>;
+					if constexpr( I < fast_number_count<ParseState>( ) ) {
+						if( DAW_LIKELY( I < scanned.count ) ) {
+							auto const &location = locations[I];
+							using number_state = zstring_policy_t<ParseState>;
+							auto state = number_state( location.first,
+							                           location.last,
+							                           location.class_first,
+							                           location.class_last );
+							auto result = parse_value<without_name<member_t>, false,
+							                          member_t::expected_type>( state );
+							if( state.first != scanned.delimiters[I] ) {
+								check_member_end( state );
+							}
+							return result;
+						}
+					}
+					return parse_member<member_t>( parse_state, locations[I] );
+				}
+#endif
+
 				template<typename JsonClass, typename ParseState, std::size_t... Is>
 				[[nodiscard]] static constexpr json_result_t<JsonClass>
 				construct_class_impl( ParseState &parse_state,
 				                      locations_type<ParseState> const &locations,
+#if defined( __aarch64__ )
+				                      scanned_type<ParseState> const &scanned,
+#endif
 				                      std::index_sequence<Is...> ) {
 					using result_t = json_result_t<JsonClass>;
 					using constructor_t = json_constructor_t<JsonClass>;
 					if constexpr( should_construct_explicitly_v<constructor_t,
 					                                            result_t,
 					                                            ParseState> ) {
+#if defined( __aarch64__ )
+						return result_t{
+						  member_value<Is>( parse_state, locations, scanned )... };
+#else
 						return result_t{
 						  parse_member<JsonMembers>( parse_state, locations[Is] )... };
+#endif
 					} else {
+#if defined( __aarch64__ )
+						return construct_value_tp<result_t, constructor_t>(
+						  parse_state,
+						  fwd_pack{ member_value<Is>( parse_state, locations, scanned )... } );
+#else
 						return construct_value_tp<result_t, constructor_t>(
 						  parse_state,
 						  fwd_pack{
 						    parse_member<JsonMembers>( parse_state, locations[Is] )... } );
+#endif
 					}
 				}
 
@@ -711,10 +1030,18 @@ namespace daw::json {
 				template<typename JsonClass, typename ParseState>
 				[[nodiscard]] static constexpr json_result_t<JsonClass>
 				construct_class( ParseState &parse_state,
-				                 locations_type<ParseState> const &locations ) {
+				                 locations_type<ParseState> const &locations
+#if defined( __aarch64__ )
+				                 ,
+				                 scanned_type<ParseState> const &scanned
+#endif
+				                 ) {
 					return construct_class_impl<JsonClass>(
 					  parse_state,
 					  locations,
+#if defined( __aarch64__ )
+					  scanned,
+#endif
 					  std::index_sequence_for<JsonMembers...>{ } );
 				}
 			};
@@ -726,6 +1053,11 @@ namespace daw::json {
 				template<typename ParseState>
 				using locations_type = empty_locations;
 
+#if defined( __aarch64__ )
+				template<typename ParseState>
+				using scanned_type = empty_locations;
+#endif
+
 				template<typename ParseState>
 				[[nodiscard]] static constexpr locations_type<ParseState>
 				make_locations( ) {
@@ -735,6 +1067,9 @@ namespace daw::json {
 				template<typename JsonClass, typename ParseState>
 				[[nodiscard]] static char const *
 				scan_class( ParseState &parse_state, empty_locations &,
+#if defined( __aarch64__ )
+				            empty_locations &,
+#endif
 				            simd_class_event_buffer &events ) {
 					using result_t = json_result_t<JsonClass>;
 					if constexpr( all_json_members_must_exist_v<result_t, ParseState> ) {
@@ -753,7 +1088,12 @@ namespace daw::json {
 
 				template<typename JsonClass, typename ParseState>
 				[[nodiscard]] static constexpr json_result_t<JsonClass>
-				construct_class( ParseState &parse_state, empty_locations const & ) {
+				construct_class( ParseState &parse_state, empty_locations const &
+#if defined( __aarch64__ )
+				                 ,
+				                 empty_locations const &
+#endif
+				                 ) {
 					using result_t = json_result_t<JsonClass>;
 					using constructor_t = json_constructor_t<JsonClass>;
 					if constexpr( should_construct_explicitly_v<constructor_t,
@@ -767,11 +1107,14 @@ namespace daw::json {
 				}
 			};
 
-			template<typename Locations>
+			template<typename Locations, typename Scanned = void>
 			struct simd_class_value_state {
 				char const *first = nullptr;
 				char const *last = nullptr;
 				Locations locations;
+#if defined( __aarch64__ )
+				Scanned scanned{ };
+#endif
 			};
 
 			template<typename JsonMember, typename CharT, auto... PolicyFlags>
@@ -788,7 +1131,15 @@ namespace daw::json {
 				  simd_class_parser<typename JsonMember::json_member_list>;
 				using locations_type =
 				  typename parser_type::template locations_type<ParseState>;
+#if defined( __aarch64__ )
+				// What scan_class saves for construct_class besides the locations
+				using scanned_type =
+				  typename parser_type::template scanned_type<ParseState>;
+				using value_state_type =
+				  simd_class_value_state<locations_type, scanned_type>;
+#else
 				using value_state_type = simd_class_value_state<locations_type>;
+#endif
 
 			public:
 				using json_member = JsonMember;
@@ -858,8 +1209,13 @@ namespace daw::json {
 					m_current.first = event;
 					m_current.locations =
 					  parser_type::template make_locations<ParseState>( );
+#if defined( __aarch64__ )
+					m_current.last = parser_type::template scan_class<JsonMember>(
+					  parse_state, m_current.locations, m_current.scanned, m_events );
+#else
 					m_current.last = parser_type::template scan_class<JsonMember>(
 					  parse_state, m_current.locations, m_events );
+#endif
 					m_previous_value = true;
 				}
 
@@ -892,8 +1248,13 @@ namespace daw::json {
 				[[nodiscard]] reference operator*( ) const {
 					auto parse_state = ParseState( m_current.first, m_current.last );
 					parse_state.first = m_current.last;
+#if defined( __aarch64__ )
+					return parser_type::template construct_class<json_member>(
+					  parse_state, m_current.locations, m_current.scanned );
+#else
 					return parser_type::template construct_class<json_member>(
 					  parse_state, m_current.locations );
+#endif
 				}
 
 				json_simd_block_iterator_class &operator++( ) {

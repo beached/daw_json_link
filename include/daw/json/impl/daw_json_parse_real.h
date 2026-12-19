@@ -187,7 +187,13 @@ namespace daw::json {
 					if constexpr( is_integer_accumulator_v<Accumulator> ) {
 						if( not use_constexpr_exec_mode<ExecTag>( ) ) {
 							while( num_runs-- > 0 ) {
+#if defined( __aarch64__ )
+								// 8% faster on canada and 2% on kostya with Apple silicon, not
+								// measured elsewhere
+								auto const n = swar_parse_8_digits_or_tail( &*first, eight );
+#else
 								auto const n = simd_parse_8_digits_or_tail( &*first, eight );
+#endif
 								if( n == 8U ) {
 									value = value * 100'000'000U + eight;
 									first += 8;

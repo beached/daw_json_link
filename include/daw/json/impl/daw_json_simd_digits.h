@@ -18,6 +18,7 @@
 #include <daw/daw_cxmath.h>
 
 #include <cstdint>
+#include <cstring>
 
 #if defined( DAW_HAS_SIMD )
 namespace daw::json {
@@ -182,6 +183,51 @@ namespace daw::json {
 				value = simd_digits_details::combine_8_digits( v8::load_low( &word ) );
 				return n;
 			}
+
+#if defined( __aarch64__ )
+			/// The value of the 8 digits in word, the bytes minus '0' with the first
+			/// digit in the low byte
+			[[nodiscard]] DAW_ATTRIB_INLINE std::uint32_t
+			swar_combine_8_digits( std::uint64_t word ) noexcept {
+				word = word * 10U + ( word >> 8U );
+				return static_cast<std::uint32_t>(
+				  ( ( word & 0x0000'00FF'0000'00FFULL ) *
+				      ( 100U + ( 1'000'000ULL << 32U ) ) +
+				    ( ( word >> 16U ) & 0x0000'00FF'0000'00FFULL ) *
+				      ( 1U + ( 10'000ULL << 32U ) ) ) >>
+				  32U );
+			}
+
+			/// simd_parse_8_digits_or_tail in a general register.  On Apple silicon
+			/// the vector form moves its masks and a tail's digits between register
+			/// files
+			[[nodiscard]] DAW_ATTRIB_INLINE unsigned
+			swar_parse_8_digits_or_tail( char const *ptr,
+			                             std::uint32_t &value ) noexcept {
+				std::uint64_t bytes;
+				std::memcpy( &bytes, ptr, sizeof( bytes ) );
+				// A byte is a digit when its high nibble is 3 and adding 6 keeps it
+				// so.  Carries and borrows only move from a non digit to the bytes
+				// after it, so the bytes before the first non digit are exact
+				constexpr std::uint64_t high = 0xF0F0'F0F0'F0F0'F0F0ULL;
+				constexpr std::uint64_t threes = 0x3030'3030'3030'3030ULL;
+				auto const bad = ( ( bytes & high ) ^ threes ) |
+				                 ( ( ( bytes + 0x0606'0606'0606'0606ULL ) & high ) ^ threes );
+				auto const digits = bytes - threes;
+				if( bad == 0 ) {
+					value = swar_combine_8_digits( digits );
+					return 8U;
+				}
+				auto const n = daw::cxmath::count_trailing_zeros( bad ) / 8U;
+				if( n < 2U ) {
+					return 0U;
+				}
+				// The n digits move to the high bytes, the low ones become leading
+				// zeros
+				value = swar_combine_8_digits( digits << ( 64U - 8U * n ) );
+				return n;
+			}
+#endif
 		} // namespace json_details
 	} // namespace DAW_JSON_VER
 } // namespace daw::json
