@@ -20,7 +20,7 @@ into the same plain structs, and the harness checks that the results match.
   x, y and z.
 
 Throughput is document bytes divided by the median time, in GB/s (10⁹ bytes/s).
-Higher is better.
+Higher is better. find_tweet and the per-line amazon chart show time instead.
 
 ## nativejson: combined
 
@@ -66,10 +66,10 @@ whitespace-heavy formatting. The three empty objects (`assignedLabels`, `overall
 
 simdjson's `find_tweet` benchmark: return the `text` of the status whose `id` is
 505874901689851904, the 14th of 100 in `"statuses"`. `find_tweet.json` is twitter.json
-with exact integer ids (twitter.json's ids were rounded through a double). Throughput is
-the whole 631 KB document over the time, even when a library stops early. The daw
-ranges never read past the 14th status, so their GB/s is not a scan rate; simdjson
-also stops there, but indexes the whole document first.
+with exact integer ids (twitter.json's ids were rounded through a double). The chart
+shows the median time per find, on a log scale, not GB/s: the daw ranges never read past
+the 14th status (about 80 KB of the 631 KB), so bytes over time would not be a scan rate.
+simdjson also stops there, but indexes the whole document first.
 
 There are two ways to do it, and the chart shows both:
 

@@ -143,30 +143,39 @@ def load():
     return rows
 
 
-def hbar(ax, entries, title, unit="GB/s", fmt="{:.2f}", notes=None, better="higher"):
+def hbar(ax, entries, title, unit="GB/s", fmt="{:.2f}", notes=None, better="higher", log=False):
     """entries: [(lib label, {compiler: value})], drawn top to bottom.
-    notes: optional {(lib label, compiler): text} appended after the value."""
+    notes: optional {(lib label, compiler): text} appended after the value.
+    log: logarithmic value axis, for values spanning orders of magnitude."""
     comps = [c for c in COMPILERS.values() if any(c in v for _, v in entries)]
     bar_h, gap = 0.8 / max(1, max(len(v) for _, v in entries)), 0.2
     y, ticks, labels = 0.0, [], []
     vmax = max(x for _, v in entries for x in v.values())
+    vmin = min(x for _, v in entries for x in v.values())
+    # On a log axis the bars start at the left edge, and the labels sit a fixed ratio past the bar
+    left = vmin / 2 if log else 0
     for lib, vals in entries:
         present = [c for c in comps if c in vals]
         top = y
         for c in present:
             v = vals[c]
-            ax.barh(y + bar_h / 2, v, height=bar_h - 0.04, color=COLORS[c], edgecolor="white", linewidth=0)
+            ax.barh(y + bar_h / 2, v - left, left=left, height=bar_h - 0.04, color=COLORS[c], edgecolor="white",
+                    linewidth=0)
             label = fmt.format(v)
             if notes and (lib, c) in notes:
                 label += "   " + notes[(lib, c)]
-            ax.text(v + vmax * 0.01, y + bar_h / 2, label, va="center", ha="left", fontsize=8, color=TEXT)
+            ax.text(v * 1.08 if log else v + vmax * 0.01, y + bar_h / 2, label, va="center", ha="left", fontsize=8, color=TEXT)
             y += bar_h
         ticks.append((top + y) / 2)
         labels.append(lib)
         y += gap
     ax.set_yticks(ticks, labels, fontsize=9, color=TEXT)
     ax.invert_yaxis()
-    ax.set_xlim(0, vmax * (1.75 if notes else 1.15))
+    if log:
+        ax.set_xscale("log")
+        ax.set_xlim(left, vmax * 4)
+    else:
+        ax.set_xlim(0, vmax * (1.75 if notes else 1.15))
     ax.set_xlabel(f"{unit} ({better} is better)", fontsize=9, color=TEXT2)
     ax.set_title(title, fontsize=11, color=TEXT, loc="left")
     ax.grid(axis="x", color=GRID, linewidth=0.8)
@@ -267,9 +276,11 @@ def main():
                      fmt="{:.1f}", better="lower"))
     save(fig, "amazon_lines.png")
 
-    e = grouped(rows, lambda r: r["op"] == "find", lambda r: r["gb_s"], names=FIND_NAMES)
+    # Time, not GB/s: the ranges stop at the match, so bytes over time is not a scan rate
+    e = grouped(rows, lambda r: r["op"] == "find", lambda r: r["median_us"], names=FIND_NAMES, ascending=True)
     fig, ax = plt.subplots(figsize=(8, 0.45 * sum(len(v) for _, v in e) + 1.2))
-    legend(fig, hbar(ax, e, "find_tweet: text of one tweet by id (631 KB)"))
+    legend(fig, hbar(ax, e, "find_tweet: text of one tweet by id (631 KB), log scale", unit="µs per find",
+                     fmt="{:.1f}", better="lower", log=True))
     save(fig, "find_tweet.png")
 
     e = grouped(rows, lambda r: r["bench"] == "kostya", lambda r: r["gb_s"])
