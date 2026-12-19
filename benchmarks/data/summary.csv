@@ -34,12 +34,12 @@ apache,apache,parse,glaze,clang 21.1,114.5,107.9,127275,1.112
 apache,apache,write,glaze,clang 21.1,26.6,25.4,94595,3.556
 apache,apache,parse,nlohmann/json,clang 21.1,794.9,754.0,127275,0.160
 apache,apache,write,nlohmann/json,clang 21.1,753.0,731.1,94595,0.126
-find_tweet,find_tweet,find,daw_json_link from_json + search,clang 21.1,246.3,237.9,631515,2.564
-find_tweet,find_tweet,find,daw_json_link from_json_simd + search,clang 21.1,115.6,109.6,631515,5.463
-find_tweet,find_tweet,find,daw_json_link json_array_range,clang 21.1,30.8,29.9,631515,20.504
-find_tweet,find_tweet,find,daw_json_link json_simd_array_range,clang 21.1,19.7,13.7,631515,32.057
-find_tweet,find_tweet,find,glaze + search,clang 21.1,240.8,234.2,631515,2.623
-find_tweet,find_tweet,find,nlohmann/json DOM + search,clang 21.1,4157.9,4006.1,631515,0.152
+find_tweet,find_tweet,find,daw_json_link from_json + search,clang 21.1,242.2,227.1,631515,2.607
+find_tweet,find_tweet,find,daw_json_link from_json_simd + search,clang 21.1,107.6,104.4,631515,5.869
+find_tweet,find_tweet,find,daw_json_link json_array_range,clang 21.1,29.4,28.5,631515,21.480
+find_tweet,find_tweet,find,daw_json_link json_simd_array_range,clang 21.1,13.2,11.8,631515,47.842
+find_tweet,find_tweet,find,glaze + search,clang 21.1,229.4,223.2,631515,2.753
+find_tweet,find_tweet,find,nlohmann/json DOM + search,clang 21.1,3923.9,3760.2,631515,0.161
 amazon,amazon,parse,daw_json_link json_lines_range,clang 21.1,129.1,117.4,277673,2.151
 amazon,amazon,parse,daw_json_link from_json_simd per line,clang 21.1,106.3,100.4,277673,2.612
 amazon,amazon,parse,glaze per line,clang 21.1,145.5,133.2,277673,1.908
@@ -97,13 +97,13 @@ apache,apache,parse,nlohmann/json,gcc 16.2,815.3,769.8,127275,0.156
 apache,apache,write,nlohmann/json,gcc 16.2,605.8,585.4,94595,0.156
 apache,apache,parse,simdjson on-demand,gcc 16.2,96.5,92.0,127275,1.319
 apache,apache,write,simdjson builder,gcc 16.2,10.8,10.7,94595,8.759
-find_tweet,find_tweet,find,daw_json_link from_json + search,gcc 16.2,235.0,215.4,631515,2.687
-find_tweet,find_tweet,find,daw_json_link from_json_simd + search,gcc 16.2,93.1,89.4,631515,6.783
-find_tweet,find_tweet,find,daw_json_link json_array_range,gcc 16.2,23.3,22.6,631515,27.104
-find_tweet,find_tweet,find,daw_json_link json_simd_array_range,gcc 16.2,20.2,15.0,631515,31.263
-find_tweet,find_tweet,find,glaze + search,gcc 16.2,213.2,207.4,631515,2.962
-find_tweet,find_tweet,find,nlohmann/json DOM + search,gcc 16.2,3647.6,3440.3,631515,0.173
-find_tweet,find_tweet,find,simdjson on-demand,gcc 16.2,46.6,44.4,631515,13.552
+find_tweet,find_tweet,find,daw_json_link from_json + search,gcc 16.2,256.1,239.0,631515,2.466
+find_tweet,find_tweet,find,daw_json_link from_json_simd + search,gcc 16.2,102.4,99.5,631515,6.167
+find_tweet,find_tweet,find,daw_json_link json_array_range,gcc 16.2,25.5,25.3,631515,24.765
+find_tweet,find_tweet,find,daw_json_link json_simd_array_range,gcc 16.2,14.0,13.2,631515,45.108
+find_tweet,find_tweet,find,glaze + search,gcc 16.2,233.7,227.5,631515,2.702
+find_tweet,find_tweet,find,nlohmann/json DOM + search,gcc 16.2,3943.3,3748.3,631515,0.160
+find_tweet,find_tweet,find,simdjson on-demand,gcc 16.2,51.2,48.6,631515,12.334
 amazon,amazon,parse,daw_json_link json_lines_range,gcc 16.2,102.5,95.1,277673,2.709
 amazon,amazon,parse,daw_json_link from_json_simd per line,gcc 16.2,81.6,76.7,277673,3.403
 amazon,amazon,parse,glaze per line,gcc 16.2,106.5,100.2,277673,2.607
