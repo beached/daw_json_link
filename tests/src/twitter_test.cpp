@@ -66,7 +66,7 @@ inline namespace {
 		  sz,
 		  "twitter bench(checked,simd)",
 		  [&twitter_result]( auto f1 ) {
-			  twitter_result = daw::json::experimental::from_json_simd<
+			  twitter_result = daw::json::from_json_simd<
 			    daw::twitter::twitter_object_t>( f1, parse_flags<ExecMode> );
 			  daw::do_not_optimize( twitter_result );
 		  },
@@ -102,7 +102,7 @@ inline namespace {
 		  sz,
 		  "twitter bench(unchecked,simd)",
 		  [&twitter_result]( auto f1 ) {
-			  twitter_result = daw::json::experimental::from_json_simd<
+			  twitter_result = daw::json::from_json_simd<
 			    daw::twitter::twitter_object_t>(
 			    f1, parse_flags<CheckedParseMode::no, ExecMode> );
 			  daw::do_not_optimize( twitter_result );

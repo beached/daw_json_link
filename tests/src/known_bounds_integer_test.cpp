@@ -49,12 +49,12 @@ namespace daw::json {
 } // namespace daw::json
 
 namespace {
-	using unsigned_iterator = daw::json::experimental::json_simd_block_iterator<
+	using unsigned_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_number_no_name<std::uint64_t>>;
-	using signed_iterator = daw::json::experimental::json_simd_block_iterator<
+	using signed_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_number_no_name<std::int64_t>>;
 	using checked_u32_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_number_no_name<
 	      std::uint32_t, daw::json::options::number_opt(
 	                       daw::json::options::JsonRangeCheck::CheckForNarrowing )>>;

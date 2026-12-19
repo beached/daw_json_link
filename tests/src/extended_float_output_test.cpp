@@ -158,9 +158,9 @@ namespace {
 		             "from_json_array of classes" );
 #if defined( DAW_HAS_SIMD )
 		ensure_same(
-		  daw::json::experimental::from_json_simd<std::vector<T>>( text ), values,
+		  daw::json::from_json_simd<std::vector<T>>( text ), values,
 		  "from_json_simd" );
-		ensure_same( daw::json::experimental::from_json_simd<std::vector<Doc<T>>>(
+		ensure_same( daw::json::from_json_simd<std::vector<Doc<T>>>(
 		               doc_text ),
 		             docs, "from_json_simd of classes" );
 #endif

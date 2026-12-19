@@ -260,7 +260,7 @@ namespace {
 	struct simd_parser {
 		template<typename T, typename Flags>
 		T parse( std::string_view json, Flags flags ) const {
-			return daw::json::experimental::from_json_simd<T>( json, flags );
+			return daw::json::from_json_simd<T>( json, flags );
 		}
 	};
 #endif

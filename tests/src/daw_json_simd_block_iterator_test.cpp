@@ -172,55 +172,55 @@ namespace {
 	                    std::declval<T>( ).escape_characters );
 	DAW_MAKE_REQ_TRAIT( has_boolean_values, std::declval<T>( ).boolean_values );
 
-	using iterator = daw::json::experimental::json_simd_block_iterator<
+	using iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_number_no_name<double>>;
-	using signed_iterator = daw::json::experimental::json_simd_block_iterator<
+	using signed_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_number_no_name<std::int64_t>>;
-	using unsigned_iterator = daw::json::experimental::json_simd_block_iterator<
+	using unsigned_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_number_no_name<std::uint64_t>>;
 	using unchecked_signed_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_number_no_name<std::int64_t>, char,
 	    daw::json::options::CheckedParseMode::no,
 	    daw::json::options::ExecModeTypes::compile_time>;
-	using bool_iterator = daw::json::experimental::json_simd_block_iterator<
+	using bool_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_bool_no_name<bool>>;
-	using string_iterator = daw::json::experimental::json_simd_block_iterator<
+	using string_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_string_no_name<std::string>>;
 	using unchecked_string_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_string_no_name<std::string>, char,
 	    daw::json::options::CheckedParseMode::no,
 	    daw::json::options::ExecModeTypes::compile_time>;
-	using raw_string_iterator = daw::json::experimental::json_simd_block_iterator<
+	using raw_string_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_string_raw_no_name<std::string_view>>;
-	using class_iterator = daw::json::experimental::json_simd_block_iterator<
+	using class_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_class_no_name<simd_iterator_class_value>>;
 	using unchecked_class_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_class_no_name<simd_iterator_class_value>, char,
 	    daw::json::options::CheckedParseMode::no,
 	    daw::json::options::ExecModeTypes::compile_time>;
 	using empty_class_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_class_no_name<simd_iterator_empty_class>>;
 	using container_class_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_class_no_name<simd_iterator_container_value>>;
 	using nested_class_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_class_no_name<simd_iterator_nested_value>>;
 	using unchecked_nested_class_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_class_no_name<simd_iterator_nested_value>, char,
 	    daw::json::options::CheckedParseMode::no,
 	    daw::json::options::ExecModeTypes::compile_time>;
-	using real_class_iterator = daw::json::experimental::json_simd_block_iterator<
+	using real_class_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_class_no_name<simd_iterator_real_value>>;
-	using point_iterator = daw::json::experimental::json_simd_block_iterator<
+	using point_iterator = daw::json::json_simd_block_iterator<
 	  daw::json::json_class_no_name<simd_iterator_point>>;
 	using strict_point_iterator =
-	  daw::json::experimental::json_simd_block_iterator<
+	  daw::json::json_simd_block_iterator<
 	    daw::json::json_class_no_name<simd_iterator_point>, char,
 	    daw::json::options::StrictSkipChecks::yes>;
 	using scalar_point_iterator = daw::json::json_array_iterator<
@@ -240,7 +240,7 @@ namespace {
 	  daw::json::json_number_no_name<double, daw::json::number_opts_def,
 		                               parsed_number_constructor>;
 	using constructed_iterator =
-	  daw::json::experimental::json_simd_block_iterator<constructed_number>;
+	  daw::json::json_simd_block_iterator<constructed_number>;
 
 	struct parsed_bool {
 		bool value;
@@ -256,7 +256,7 @@ namespace {
 	  daw::json::json_bool_no_name<bool, daw::json::bool_opts_def,
 		                             parsed_bool_constructor>;
 	using constructed_bool_iterator =
-	  daw::json::experimental::json_simd_block_iterator<constructed_bool>;
+	  daw::json::json_simd_block_iterator<constructed_bool>;
 
 	[[nodiscard]] constexpr std::size_t
 	padding_to_last_lane( std::size_t prefix_size,
@@ -454,7 +454,7 @@ namespace {
 
 	template<typename JsonElement, auto... PolicyFlags>
 	using simd_range =
-	  daw::json::experimental::json_simd_array_range<JsonElement, PolicyFlags...>;
+	  daw::json::json_simd_array_range<JsonElement, PolicyFlags...>;
 
 	[[nodiscard]] DAW_SIMD_CONSTEXPR bool test_constexpr_array_range( ) {
 		auto const values = simd_range<bool>( "[true, false, true]" );
@@ -474,7 +474,7 @@ namespace {
 		using scalar_range_t = daw::json::json_array_range<point>;
 		static_assert( std::is_same_v<
 		               typename range_t::iterator,
-		               daw::json::experimental::json_simd_block_iterator<point>> );
+		               daw::json::json_simd_block_iterator<point>> );
 		static_assert( std::is_same_v<typename range_t::ParsePolicy,
 		                              typename scalar_range_t::ParsePolicy> );
 		static_assert( std::is_same_v<
@@ -538,7 +538,7 @@ namespace {
 		}
 
 		// Numbers of each kind before a string, in and out of mapped order
-		using mixed_iterator = daw::json::experimental::json_simd_block_iterator<
+		using mixed_iterator = daw::json::json_simd_block_iterator<
 		  simd_iterator_leading_numbers>;
 		for( std::string_view const record :
 		     { R"({"id":-7,"count":8,"ratio":0.5,"name":"a,b","after":9})",
@@ -915,7 +915,7 @@ namespace {
 	template<typename JsonElement, auto... PolicyFlags>
 	void ensure_whitespace( std::string const &a, std::string const &b ) {
 		using simd_iterator =
-		  daw::json::experimental::json_simd_block_iterator<JsonElement, char,
+		  daw::json::json_simd_block_iterator<JsonElement, char,
 		                                                     PolicyFlags...>;
 		using scalar_iterator =
 		  daw::json::json_array_iterator<JsonElement, PolicyFlags...>;
@@ -1029,7 +1029,7 @@ namespace {
 	template<typename JsonElement>
 	void ensure_same_after( std::string const &before, std::string const &after ) {
 		using simd_iterator =
-		  daw::json::experimental::json_simd_block_iterator<JsonElement>;
+		  daw::json::json_simd_block_iterator<JsonElement>;
 		using scalar_iterator = daw::json::json_array_iterator<JsonElement>;
 		for( int c = 0x00; c <= 0xFF; ++c ) {
 			auto document = before + static_cast<char>( c ) + after;
@@ -1174,7 +1174,7 @@ namespace {
 	template<typename Real>
 	void test_malformed_reals( ) {
 		using real_iterator =
-		  daw::json::experimental::json_simd_block_iterator<Real>;
+		  daw::json::json_simd_block_iterator<Real>;
 		auto const rejects = []( std::string const &number ) {
 			// Alone, between other values, and across a block boundary
 			for( auto const &document :
@@ -1224,14 +1224,14 @@ namespace {
 	/// in a string is rejected at every position in a block, read or not
 	template<typename JsonMember>
 	void test_exclude_special_escapes( ) {
-		using strict_iterator = daw::json::experimental::json_simd_block_iterator<
+		using strict_iterator = daw::json::json_simd_block_iterator<
 		  JsonMember,
 		  char,
 		  daw::json::options::ExcludeSpecialEscapes::yes>;
 		using default_iterator =
-		  daw::json::experimental::json_simd_block_iterator<JsonMember>;
+		  daw::json::json_simd_block_iterator<JsonMember>;
 		using unchecked_iterator =
-		  daw::json::experimental::json_simd_block_iterator<
+		  daw::json::json_simd_block_iterator<
 		    JsonMember,
 		    char,
 		    daw::json::options::ExcludeSpecialEscapes::yes,

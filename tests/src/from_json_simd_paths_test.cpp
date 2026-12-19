@@ -109,7 +109,7 @@ namespace {
 		  []( std::string const &d ) { return from_json<Doc>( d ); }, doc );
 		auto const simd = outcome(
 		  []( std::string const &d ) {
-			  return experimental::from_json_simd<Doc>( d );
+			  return from_json_simd<Doc>( d );
 		  },
 		  doc );
 		bool const agree =
@@ -180,7 +180,7 @@ namespace {
 	std::string simd_outcome( std::string const &doc, Flags flags ) {
 		return outcome(
 		  [&]( std::string const &d ) {
-			  return experimental::from_json_simd<Doc>( d, flags );
+			  return from_json_simd<Doc>( d, flags );
 		  },
 		  doc );
 	}
@@ -245,12 +245,12 @@ namespace {
 		auto const spaces = std::string( "{\"ab\":1,\"v\":true,\"list\":[]} \n\t " );
 		daw_ensure( simd_outcome( spaces, check_end ) == parsed );
 		daw_ensure(
-		  experimental::from_json_simd<std::vector<int>>( std::string( "[1,2] " ),
+		  from_json_simd<std::vector<int>>( std::string( "[1,2] " ),
 		                                                  check_end )
 		    .size( ) == 2 );
 		bool threw = false;
 		try {
-			(void)experimental::from_json_simd<int>( std::string( "12 x" ),
+			(void)from_json_simd<int>( std::string( "12 x" ),
 			                                         check_end );
 		} catch( json_exception const & ) { threw = true; }
 		daw_ensure( threw );
@@ -283,7 +283,7 @@ namespace {
 		       R"({"m":{},"t":[4,true,"s",[1,{}]],"pairs":[[1,2,[3]],[5,6]]})" } ) {
 			auto const expected = containers_text( from_json<Containers>( doc ) );
 			auto const simd =
-			  containers_text( experimental::from_json_simd<Containers>( doc ) );
+			  containers_text( from_json_simd<Containers>( doc ) );
 			if( simd != expected ) {
 				std::cerr << "from_json_simd differs for " << doc
 				          << "\n  from_json:      " << expected
@@ -292,7 +292,7 @@ namespace {
 			daw_ensure( simd == expected );
 		}
 		daw_ensure(
-		  containers_text( experimental::from_json_simd<Containers>(
+		  containers_text( from_json_simd<Containers>(
 		    std::string( R"({"m":{"x":1,"y":2},"t":[4,true,"s"],"pairs":[[1,2]]})" ) ) ) ==
 		  "{x:1,y:2,} [4,true,s] [1/2,]" );
 		for( std::string const doc :
@@ -311,7 +311,7 @@ namespace {
 		       R"({"m":{},"t":[4,true,"s"],"pairs":[[1,2],)" } ) {
 			bool threw = false;
 			try {
-				(void)experimental::from_json_simd<Containers>( doc );
+				(void)from_json_simd<Containers>( doc );
 			} catch( json_exception const & ) { threw = true; }
 			if( not threw ) {
 				std::cerr << "from_json_simd accepted " << doc << '\n';

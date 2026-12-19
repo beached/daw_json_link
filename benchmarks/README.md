@@ -142,7 +142,7 @@ building and walking the rest within about 5%.
 | Library | Parse | Serialize |
 |---|---|---|
 | daw_json_link `from_json` | `daw::json::from_json<T>` | `daw::json::to_json` (shared by both parsers) |
-| daw_json_link `from_json_simd` | `daw::json::experimental::from_json_simd<T>` | |
+| daw_json_link `from_json_simd` | `daw::json::from_json_simd<T>` | |
 | daw_json_link `json_array_range` (kostya, find_tweet) | iterate `"coordinates"` / `"statuses"` without building a vector | |
 | daw_json_link `json_simd_array_range` (kostya, find_tweet) | SIMD version of the same | |
 | glaze | `glz::read<{.error_on_unknown_keys = false}>` | `glz::write_json` |
