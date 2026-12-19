@@ -2,6 +2,7 @@
 // Distributed under the Boost Software License, Version 1.0.
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <daw/daw_ensure.h>
 #include <daw/json/daw_from_json_simd.h>
@@ -14,11 +15,16 @@
 #include <variant>
 #include <vector>
 #if defined( DAW_HAS_SIMD ) and defined( DAW_USE_EXCEPTIONS )
-void check( bool v ) {
+void check_impl( bool v, char const *expr, int line ) {
 	if( !v ) {
+		std::fprintf( stderr, "from_json_simd_test:%d: check failed: %s\n", line,
+		              expr );
+		std::fflush( stderr );
 		std::abort( );
 	}
 }
+#define check( ... ) \
+	check_impl( static_cast<bool>( __VA_ARGS__ ), #__VA_ARGS__, __LINE__ )
 struct scan_fb_point {
 	int x;
 	int y;
@@ -1043,8 +1049,10 @@ int main( ) {
 		  daw::json::from_json_insitu<scan_insitu_holder>( scalar_doc );
 		check( simd.name == "x\\y\n" and simd.name == scalar.name );
 		check( simd.tags == scalar.tags );
+		// \u00e9 decodes to UTF-8; spell the bytes out, as MSVC encodes a "\u00e9"
+		// literal in the execution charset unless /utf-8 is given
 		check( ( simd.tags == std::vector<std::string_view>{
-		                        "plain", "a\tb", "\u00e9\"", "" } ) );
+		                        "plain", "a\tb", "\xC3\xA9\"", "" } ) );
 		// The results borrow from the document
 		check( simd.name.data( ) >= insitu_doc.data( ) and
 		       simd.name.data( ) < insitu_doc.data( ) + insitu_doc.size( ) );

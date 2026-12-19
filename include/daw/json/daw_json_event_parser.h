@@ -328,9 +328,9 @@ namespace daw::json {
 			  TryDefaultParsePolicy<typename BasicParsePolicy<P, A>::
 			                          template SetPolicyOptions<ParseFlags...>>;
 
-			using iterator =
+			using value_iterator =
 			  basic_json_value_iterator<ParseState::policy_flags( ), A>;
-			using json_value_t = typename iterator::json_pair;
+			using json_value_t = typename value_iterator::json_pair;
 			using stack_value_t =
 			  JsonEventParserStackValue<ParseState::policy_flags( ), A>;
 			auto jvalue = basic_json_value( bjv );
@@ -402,7 +402,7 @@ namespace daw::json {
 					  ErrorReason::MaxDepthExceeded );
 					parent_stack.push_back(
 					  { StackParseStateType::Array,
-					    std::pair<iterator, iterator>( jv.begin( ), jv.end( ) ) } );
+					    std::pair<value_iterator, value_iterator>( jv.begin( ), jv.end( ) ) } );
 					if( result.value == json_parse_handler_result::SkipClassArray ) {
 						// Skip only the array that just opened, its end event still fires
 						move_to_last( );
@@ -421,7 +421,7 @@ namespace daw::json {
 					  ErrorReason::MaxDepthExceeded );
 					parent_stack.push_back(
 					  { StackParseStateType::Class,
-					    std::pair<iterator, iterator>( jv.begin( ), jv.end( ) ) } );
+					    std::pair<value_iterator, value_iterator>( jv.begin( ), jv.end( ) ) } );
 					if( result.value == json_parse_handler_result::SkipClassArray ) {
 						// Skip only the class that just opened, its end event still fires
 						move_to_last( );
@@ -500,7 +500,7 @@ namespace daw::json {
 			// been walked, whose closing bracket is at child_end.  Skipping the
 			// child again with operator++ would read it twice, and would find an
 			// error in it before any of its events fired
-			auto const move_parent_past_child = [&]( iterator const &child_end ) {
+			auto const move_parent_past_child = [&]( value_iterator const &child_end ) {
 				if( parent_stack.empty( ) ) {
 					return;
 				}
@@ -508,7 +508,7 @@ namespace daw::json {
 				auto state = parent.get_raw_state( );
 				state.first = child_end.get_raw_state( ).first + 1;
 				state.move_next_member_or_end_after_value( );
-				parent = iterator( state );
+				parent = value_iterator( state );
 			};
 
 			// Values are processed in document order before the parent moves past

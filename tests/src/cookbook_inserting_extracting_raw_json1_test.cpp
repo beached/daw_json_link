@@ -6,6 +6,7 @@
 // Official repository: https://github.com/beached/daw_json_link
 //
 
+#include "daw_json_test_file.h"
 #include <daw/json/daw_json_link.h>
 
 #include <daw/daw_read_file.h>
@@ -43,7 +44,7 @@ int main( int argc, char **argv )
 		  "file\n" );
 		exit( EXIT_FAILURE );
 	}
-	auto const data = daw::read_file( argv[1] ).value( );
+	auto const data = daw::json_test::read_test_file( argv[1] );
 
 	puts( data.c_str( ) );
 

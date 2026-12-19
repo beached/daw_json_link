@@ -17,6 +17,7 @@
 
 #include <daw/daw_ensure.h>
 
+#include <cstdio>
 #include <iostream>
 #include <map>
 #include <string>
@@ -66,6 +67,14 @@ namespace daw::json {
 namespace {
 	using namespace daw::json;
 
+	/// value with 6 decimals.  std::to_string( double ) is not used, it gives
+	/// the shortest form from C++26 on
+	std::string fixed6( double value ) {
+		char buff[64];
+		auto const len = std::snprintf( buff, sizeof( buff ), "%f", value );
+		return std::string( buff, static_cast<std::size_t>( len ) );
+	}
+
 	/// The parsed values as text, or the error
 	template<typename Parse>
 	std::string outcome( Parse parse, std::string const &doc ) {
@@ -77,7 +86,7 @@ namespace {
 				result += std::to_string( i ) + ',';
 			}
 			if( auto const *num = std::get_if<double>( &d.v ) ) {
-				result += "] " + std::to_string( *num );
+				result += "] " + fixed6( *num );
 			} else if( auto const *str = std::get_if<std::string>( &d.v ) ) {
 				result += "] " + *str;
 			} else {
@@ -119,7 +128,7 @@ namespace {
 		for( int n = 0; n <= 9; ++n ) {
 			auto const r = same( R"({"ab":1,"v":)" + std::to_string( n ) +
 			                     R"(,"list":[1]})" );
-			daw_ensure( r == "1 v2 [1,] " + std::to_string( double( n ) ) );
+			daw_ensure( r == "1 v2 [1,] " + fixed6( n ) );
 		}
 		daw_ensure( same( R"({"ab":1,"v":-1.5,"list":[]})" ) ==
 		            "1 v2 [] -1.500000" );

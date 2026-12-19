@@ -5,6 +5,7 @@
 //
 // Official repository: https://github.com/beached/daw_json_link
 //
+#include "daw_json_test_file.h"
 #include "daw/json/daw_json_event_parser.h"
 #include "daw/json/daw_json_link.h"
 
@@ -189,7 +190,7 @@ int main( int argc, char **argv ) {
 		std::cerr << argv[0] << " json_in.json\n";
 		exit( EXIT_FAILURE );
 	}
-	auto const data = daw::read_file( argv[1] ).value;
+	auto const data = daw::json_test::read_test_file( argv[1] );
 	return LLVMFuzzerTestOneInput(
 	  reinterpret_cast<std::uint8_t const *>( data.data( ) ), data.size( ) );
 }

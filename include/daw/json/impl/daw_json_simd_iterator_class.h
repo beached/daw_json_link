@@ -602,11 +602,14 @@ namespace daw::json {
 							(void)skip_value<true>( after );
 							check_member_end( after );
 						}
+						// The value is parsed in place, as the scalar parser does for a
+						// member in order
+						return parse_value<without_name<JsonMember>, false, type>(
+						  member_state );
+					} else {
+						return parse_value<without_name<JsonMember>, false, type>(
+						  member_state );
 					}
-					// The value is parsed in place, as the scalar parser does for a
-					// member in order
-					return parse_value<without_name<JsonMember>, false, type>(
-					  member_state );
 				}
 
 				template<typename JsonClass, typename ParseState, std::size_t... Is>

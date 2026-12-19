@@ -84,7 +84,7 @@ int main( ) {
 		exit( EXIT_FAILURE );
 	}
 
-	auto const text = daw::read_file( "/tmp/1.json" ).value( );
+	auto const text = daw::json_test::read_test_file( "/tmp/1.json" );
 
 	std::cout << calc( text ) << '\n';
 }

@@ -17,6 +17,7 @@
 #include <daw/daw_bit_cast.h>
 #include <daw/daw_cxmath.h>
 #include <daw/daw_is_constant_evaluated.h>
+#include <daw/daw_likely.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -294,7 +295,7 @@ namespace daw::json {
 					           static_cast<std::int32_t>( exponent ) ) +
 					         upper_bit - leading_zeroes + format::exponent_bias;
 
-					if( power2 <= 0 ) {
+					if( DAW_UNLIKELY( power2 <= 0 ) ) {
 						if( -power2 + 1 >= 64 ) {
 							mantissa = 0;
 							power2 = 0;
@@ -309,7 +310,10 @@ namespace daw::json {
 					} else {
 						// Correct exact halfway cases to round-to-even before the usual
 						// round-up operation.
-						if( product.low <= 1 and exponent >= format::min_round_to_even and
+						// Rare.  Without the hint clang computes this and the overflow
+						// checks below for every number with cmovs (+13% on canada)
+						if( DAW_UNLIKELY( product.low <= 1 ) and
+						    exponent >= format::min_round_to_even and
 						    exponent <= format::max_round_to_even and
 						    ( mantissa & 3U ) == 1U and
 						    ( mantissa << shift ) == product.high ) {
@@ -317,12 +321,13 @@ namespace daw::json {
 						}
 						mantissa += mantissa & 1U;
 						mantissa >>= 1U;
-						if( mantissa >= ( std::uint64_t{ 2 } << format::mantissa_bits ) ) {
+						if( DAW_UNLIKELY( mantissa >=
+						                  ( std::uint64_t{ 2 } << format::mantissa_bits ) ) ) {
 							mantissa = std::uint64_t{ 1 } << format::mantissa_bits;
 							++power2;
 						}
 						mantissa &= ~( std::uint64_t{ 1 } << format::mantissa_bits );
-						if( power2 >= format::infinite_power ) {
+						if( DAW_UNLIKELY( power2 >= format::infinite_power ) ) {
 							mantissa = 0;
 							power2 = format::infinite_power;
 						}

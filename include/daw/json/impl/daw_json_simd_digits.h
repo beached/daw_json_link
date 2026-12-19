@@ -10,26 +10,14 @@
 
 #include "daw/json/impl/version.h"
 
+#include "daw/json/impl/daw_json_no_overread.h"
+
 #include "daw/simd/daw_simd.h"
 
 #include <daw/daw_attributes.h>
 #include <daw/daw_cxmath.h>
 
 #include <cstdint>
-
-// Some digit runs are read with one 8, 16 or 32 byte load that extends past
-// the digits, e.g. the digit tail of a known bounds real, or the window ending
-// at the last digit of a known bounds integer.  The load never crosses a page
-// so it cannot fault, but sanitizers report the bytes outside the number.
-// Under a sanitizer only the digits are read
-#if defined( __SANITIZE_ADDRESS__ ) or defined( __SANITIZE_HWADDRESS__ )
-#define DAW_JSON_NO_OVERREAD 1
-#elif defined( __has_feature )
-#if __has_feature( address_sanitizer ) or \
-  __has_feature( hwaddress_sanitizer ) or __has_feature( memory_sanitizer )
-#define DAW_JSON_NO_OVERREAD 1
-#endif
-#endif
 
 #if defined( DAW_HAS_SIMD )
 namespace daw::json {

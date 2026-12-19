@@ -44,12 +44,12 @@ int main( int argc, char **argv )
 		puts( "Must supply path to cookbook_numbers3.json file\n" );
 		exit( EXIT_FAILURE );
 	}
-	auto const data = daw::read_file( argv[1] );
-	assert( data and not data->empty( ) );
+	auto const data = daw::json_test::read_test_file( argv[1] );
+	assert( not data.empty( ) );
 
 	auto numbers =
 	  daw::json::from_json_array<boost::multiprecision::cpp_dec_float_100>(
-	    *data );
+	    data );
 
 	assert( not numbers.empty( ) );
 	auto new_json_data = daw::json::to_json( numbers );

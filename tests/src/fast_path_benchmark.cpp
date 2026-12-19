@@ -6,6 +6,7 @@
 #include "apache_builds_json.h"
 #include "citm_test_json.h"
 #include "daw_json_benchmark.h"
+#include "daw_json_test_file.h"
 #include "geojson_json.h"
 #include "gsoc.h"
 #include "twitter_test_json.h"
@@ -24,13 +25,7 @@
 template<class T>
 void bench( char const *name, std::filesystem::path const &path, int batches,
             int runs ) {
-	auto const file = path.string( );
-	auto file_data = daw::read_file( file );
-	if( not file_data ) {
-		std::cerr << "Could not read " << file << '\n';
-		std::exit( 1 );
-	}
-	auto data = std::move( *file_data );
+	auto data = daw::json_test::read_test_file( path );
 	auto scalar = [&] {
 		auto v = daw::json::from_json<T>( data );
 		daw::do_not_optimize( v );

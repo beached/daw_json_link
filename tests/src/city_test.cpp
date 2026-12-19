@@ -81,7 +81,7 @@ int main( int argc, char **argv )
 		puts( "Must supply path to cities.json file\n" );
 		exit( EXIT_FAILURE );
 	}
-	auto const file_data = daw::read_file( argv[1] ).value( );
+	auto const file_data = daw::json_test::read_test_file( argv[1] );
 	std::string_view const json_data = file_data;
 
 	std::cout << "File size(B): " << json_data.size( ) << " "

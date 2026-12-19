@@ -1,0 +1,129 @@
+# twitter daw   parse same, write 422489 B, round trip same
+# twitter daws  parse same, write 422489 B, round trip same
+# twitter glz   parse same, write 422489 B, round trip same
+# twitter nl    parse same, write 462806 B, round trip same
+# twitter sj    parse same, write 462806 B, round trip same
+twitter  daw   parse    1063.2 us min    1103.0 us med     573 MB/s
+twitter  daw   write      81.5 us min      88.1 us med    4796 MB/s (422489 B)
+twitter  daws  parse     404.5 us min     426.4 us med    1481 MB/s
+twitter  daws  write      84.3 us min      90.2 us med    4683 MB/s (422489 B)
+twitter  glz   parse     422.1 us min     447.6 us med    1411 MB/s
+twitter  glz   write      63.9 us min      68.6 us med    6156 MB/s (422489 B)
+twitter  nl    parse    3874.3 us min    4109.3 us med     154 MB/s
+twitter  nl    write    3515.3 us min    3677.4 us med     126 MB/s (462806 B)
+twitter  sj    parse     367.4 us min     405.0 us med    1559 MB/s
+twitter  sj    write      58.4 us min      59.1 us med    7826 MB/s (462806 B)
+# citm daw   parse same, write 479887 B, round trip same
+# citm daws  parse same, write 479887 B, round trip same
+# citm glz   parse same, write 479887 B, round trip same
+# citm nl    parse same, write 500299 B, round trip same
+# citm sj    parse same, write 500299 B, round trip same
+citm     daw   parse    1616.5 us min    1674.4 us med    1032 MB/s
+citm     daw   write     119.9 us min     126.8 us med    3784 MB/s (479887 B)
+citm     daws  parse     583.5 us min     616.9 us med    2800 MB/s
+citm     daws  write     121.5 us min     125.1 us med    3837 MB/s (479887 B)
+citm     glz   parse     834.4 us min     863.9 us med    1999 MB/s
+citm     glz   write     118.2 us min     122.2 us med    3929 MB/s (479887 B)
+citm     nl    parse    8424.6 us min    8960.8 us med     193 MB/s
+citm     nl    write    4422.6 us min    4639.3 us med     108 MB/s (500299 B)
+citm     sj    parse     522.8 us min     553.0 us med    3123 MB/s
+citm     sj    write      66.2 us min      69.3 us med    7214 MB/s (500299 B)
+# canada daw   parse same, write 2090234 B, round trip same
+# canada daws  parse same, write 2090234 B, round trip same
+# canada glz   parse same, write 2090234 B, round trip same
+# canada nl    parse same, write 2090395 B, round trip same
+# canada sj    parse same, write 2090326 B, round trip same
+canada   daw   parse    2521.2 us min    2584.1 us med     871 MB/s
+canada   daw   write    2204.8 us min    2283.6 us med     915 MB/s (2090234 B)
+canada   daws  parse    1798.3 us min    1860.0 us med    1210 MB/s
+canada   daws  write    2204.9 us min    2277.6 us med     918 MB/s (2090234 B)
+canada   glz   parse    2064.5 us min    2117.3 us med    1063 MB/s
+canada   glz   write    1621.6 us min    1701.6 us med    1228 MB/s (2090234 B)
+canada   nl    parse   25797.4 us min   26730.7 us med      84 MB/s
+canada   nl    write   10070.9 us min   10521.5 us med     199 MB/s (2090395 B)
+canada   sj    parse    2190.9 us min    2304.2 us med     977 MB/s
+canada   sj    write    1672.3 us min    1744.7 us med    1198 MB/s (2090326 B)
+# cities daw   parse same, write 9114651 B, round trip same
+# cities daws  parse same, write 9114651 B, round trip same
+# cities glz   parse same, write 9114651 B, round trip same
+# cities nl    parse same, write 9114651 B, round trip same
+# cities sj    parse same, write 9114651 B, round trip same
+cities   daw   parse   20555.8 us min   21154.4 us med     613 MB/s
+cities   daw   write    2990.5 us min    3171.3 us med    2874 MB/s (9114651 B)
+cities   daws  parse   11029.1 us min   11355.2 us med    1143 MB/s
+cities   daws  write    3064.9 us min    3186.6 us med    2860 MB/s (9114651 B)
+cities   glz   parse   12493.2 us min   12787.4 us med    1015 MB/s
+cities   glz   write    3498.2 us min    3676.4 us med    2479 MB/s (9114651 B)
+cities   nl    parse  103415.6 us min  105251.5 us med     123 MB/s
+cities   nl    write  113892.8 us min  116738.4 us med      78 MB/s (9114651 B)
+cities   sj    parse   13310.4 us min   13788.5 us med     941 MB/s
+cities   sj    write    2924.1 us min    3061.4 us med    2977 MB/s (9114651 B)
+# apache daw   parse same, write 94595 B, round trip same
+# apache daws  parse same, write 94595 B, round trip same
+# apache glz   parse same, write 94595 B, round trip same
+# apache nl    parse same, write 94595 B, round trip same
+# apache sj    parse same, write 94595 B, round trip same
+apache   daw   parse     143.4 us min     148.8 us med     855 MB/s
+apache   daw   write      14.7 us min      15.5 us med    6084 MB/s (94595 B)
+apache   daws  parse      98.3 us min     101.8 us med    1250 MB/s
+apache   daws  write      15.0 us min      15.5 us med    6099 MB/s (94595 B)
+apache   glz   parse     107.2 us min     112.0 us med    1137 MB/s
+apache   glz   write      16.1 us min      16.6 us med    5689 MB/s (94595 B)
+apache   nl    parse     769.8 us min     815.3 us med     156 MB/s
+apache   nl    write     585.4 us min     605.8 us med     156 MB/s (94595 B)
+apache   sj    parse      92.0 us min      96.5 us med    1319 MB/s
+apache   sj    write      10.7 us min      10.8 us med    8734 MB/s (94595 B)
+# find_tweet daw   same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
+# find_tweet daws  same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
+# find_tweet dawi  same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
+# find_tweet dawsi same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
+# find_tweet glz   same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
+# find_tweet nl    same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
+# find_tweet sj    same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
+find_tweet daw   find      215.4 us min     235.0 us med    2687 MB/s
+find_tweet daws  find       89.4 us min      93.1 us med    6781 MB/s
+find_tweet dawi  find       22.6 us min      23.3 us med   27097 MB/s
+find_tweet dawsi find       15.0 us min      20.2 us med   31328 MB/s
+find_tweet glz   find      207.4 us min     213.2 us med    2962 MB/s
+find_tweet nl    find     3440.3 us min    3647.6 us med     173 MB/s
+find_tweet sj    find       44.4 us min      46.6 us med   13550 MB/s
+# amazon 277673 B, 10 brands, 82551 reviews, rating sum 303194.200000, 1 threads
+# amazon daw   same
+# amazon daws  same
+# amazon dawt  same
+# amazon dawst same
+# amazon glz   same
+# amazon nl    same
+# amazon sj    same
+# amazon sjt   same
+# amazon sjmt  same
+amazon   daw   parse      95.1 us min     102.5 us med    2709 MB/s
+amazon   daws  parse      76.7 us min      81.6 us med    3401 MB/s
+amazon   glz   parse     100.2 us min     106.5 us med    2608 MB/s
+amazon   nl    parse    1347.4 us min    1449.6 us med     192 MB/s
+amazon   sj    parse      53.6 us min      58.0 us med    4790 MB/s
+# amazon_large 10548466 B, 10 brands, 3136938 reviews, rating sum 11521379.600000, 1 threads
+# amazon_large daw   same
+# amazon_large daws  same
+# amazon_large dawt  same
+# amazon_large dawst same
+# amazon_large glz   same
+# amazon_large nl    same
+# amazon_large sj    same
+# amazon_large sjt   same
+# amazon_large sjmt  same
+amazon_large daw   parse    4775.9 us min    5154.3 us med    2047 MB/s
+amazon_large daws  parse    3924.4 us min    4076.0 us med    2588 MB/s
+amazon_large glz   parse    4739.5 us min    5022.5 us med    2100 MB/s
+amazon_large nl    parse   58983.2 us min   59657.0 us med     177 MB/s
+amazon_large sj    parse    2851.7 us min    2994.4 us med    3523 MB/s
+# amazon 277673 B, 10 brands, 82551 reviews, rating sum 303194.200000, 8 threads
+amazon   dawt  parse     103.0 us min     151.3 us med    1835 MB/s
+amazon   dawst parse     138.4 us min     160.6 us med    1729 MB/s
+amazon   sjt   parse      63.1 us min      65.5 us med    4241 MB/s
+amazon   sjmt  parse     103.4 us min     144.4 us med    1923 MB/s
+# amazon_large 10548466 B, 10 brands, 3136938 reviews, rating sum 11521379.600000, 8 threads
+amazon_large dawt  parse    1670.5 us min    1954.4 us med    5397 MB/s
+amazon_large dawst parse    1482.1 us min    1747.4 us med    6037 MB/s
+amazon_large sjt   parse    2282.1 us min    2409.9 us med    4377 MB/s
+amazon_large sjmt  parse     805.3 us min    1184.9 us med    8903 MB/s

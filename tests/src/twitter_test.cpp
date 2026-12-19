@@ -14,6 +14,7 @@
 #include <daw/daw_read_file.h>
 #include <daw/daw_traits.h>
 #include <daw/json/daw_from_json.h>
+#include <daw/json/daw_from_json_simd.h>
 #include <daw/json/daw_to_json.h>
 
 #include <iostream>
@@ -59,7 +60,24 @@ inline namespace {
 			test_assert( twitter_result->statuses.front( ).user.id == 1186275104,
 			             "Missing value" );
 		}
-
+		// ******************************
+		(void)daw::json::benchmark::benchmark(
+		  DAW_NUM_RUNS,
+		  sz,
+		  "twitter bench(checked,simd)",
+		  [&twitter_result]( auto f1 ) {
+			  twitter_result = daw::json::experimental::from_json_simd<
+			    daw::twitter::twitter_object_t>( f1, parse_flags<ExecMode> );
+			  daw::do_not_optimize( twitter_result );
+		  },
+		  json_data );
+		daw::do_not_optimize( twitter_result );
+		if( do_asserts ) {
+			test_assert( twitter_result, "Missing value" );
+			test_assert( not twitter_result->statuses.empty( ), "Expected values" );
+			test_assert( twitter_result->statuses.front( ).user.id == 1186275104,
+			             "Missing value" );
+		}
 		// options::CheckedParseMode::no
 		(void)daw::json::benchmark::benchmark(
 		  DAW_NUM_RUNS,
@@ -67,6 +85,25 @@ inline namespace {
 		  "twitter bench(unchecked)",
 		  [&twitter_result]( auto f1 ) {
 			  twitter_result = daw::json::from_json<daw::twitter::twitter_object_t>(
+			    f1, parse_flags<CheckedParseMode::no, ExecMode> );
+			  daw::do_not_optimize( twitter_result );
+		  },
+		  json_data );
+		daw::do_not_optimize( twitter_result );
+		if( do_asserts ) {
+			test_assert( twitter_result, "Missing value" );
+			test_assert( not twitter_result->statuses.empty( ), "Expected values" );
+			test_assert( twitter_result->statuses.front( ).user.id == 1186275104,
+			             "Missing value" );
+		}
+
+		(void)daw::json::benchmark::benchmark(
+		  DAW_NUM_RUNS,
+		  sz,
+		  "twitter bench(unchecked,simd)",
+		  [&twitter_result]( auto f1 ) {
+			  twitter_result = daw::json::experimental::from_json_simd<
+			    daw::twitter::twitter_object_t>(
 			    f1, parse_flags<CheckedParseMode::no, ExecMode> );
 			  daw::do_not_optimize( twitter_result );
 		  },
@@ -233,7 +270,7 @@ int main( int argc, char **argv )
 		return true;
 	}( );
 	std::string const json_data = [argv] {
-		auto const mmf = daw::read_file( argv[1] ).value( );
+		auto const mmf = daw::json_test::read_test_file( argv[1] );
 		test_assert( mmf.size( ) > 2, "Minimum json data size is 2 '{}'" );
 		return std::string( mmf.data( ), mmf.size( ) );
 	}( );

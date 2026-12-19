@@ -1,0 +1,8 @@
+# 10548466 B, 30096 lines, 3136938 reviews
+amazon_lines split        17.6 ns/line min    18.7 ns/line med ok
+amazon_lines daws        138.1 ns/line min   143.2 ns/line med ok
+amazon_lines daws_pre    119.3 ns/line min   123.1 ns/line med ok
+amazon_lines daw_pre     146.6 ns/line min   152.9 ns/line med ok
+amazon_lines daw_lines   149.2 ns/line min   157.8 ns/line med ok
+amazon_lines sj           99.9 ns/line min   108.5 ns/line med ok
+amazon_lines sj_pre       95.8 ns/line min   101.3 ns/line med ok

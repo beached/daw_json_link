@@ -83,9 +83,9 @@ int main( int argc, char **argv )
 		puts( "Must supply path to cookbook_tuple1.json file\n" );
 		exit( EXIT_FAILURE );
 	}
-	auto const data = daw::read_file( argv[1] );
-	assert( data and not data->empty( ) );
-	auto foo1 = daw::json::from_json<Foo>( *data );
+	auto const data = daw::json_test::read_test_file( argv[1] );
+	assert( not data.empty( ) );
+	auto foo1 = daw::json::from_json<Foo>( data );
 	(void)foo1;
 	std::string data2 = daw::json::to_json( foo1 );
 	auto foo2 = daw::json::from_json<Foo>( data2 );

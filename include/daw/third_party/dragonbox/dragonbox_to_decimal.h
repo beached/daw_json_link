@@ -34,7 +34,9 @@
 #include <cstring>
 #include <limits>
 #include <type_traits>
-#if __has_include( <stdfloat> )
+// MSVC ships a <stdfloat> that warns before C++23, so __has_include is not
+// enough.  The types are only used when the compiler predefines these
+#if defined( __STDCPP_FLOAT16_T__ ) or defined( __STDCPP_BFLOAT16_T__ )
 #include <stdfloat>
 #endif
 

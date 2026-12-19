@@ -1069,37 +1069,38 @@ namespace daw::json {
 					(void)r;
 					(void)locs;
 					return false;
-				}
-				if( locs.closed ) {
-					return false;
-				}
-				auto name = r.position;
-				if( not locs.first ) {
-					auto const comma = r.peek( );
-					if( comma == nullptr or *comma != ',' ) {
+				} else {
+					if( locs.closed ) {
 						return false;
 					}
-					++name;
-				}
-				if( name + 1U >= r.size ) {
-					return false;
-				}
-				auto const first = r[name];
-				auto const colon = r[name + 1U];
-				auto last = first + size + 2U;
-				if( colon < last or *colon != ':' or *first != '"' or
-				    first[size + 1U] != '"' or
-				    std::memcmp( first + 1, std::data( Member::name ), size ) != 0 ) {
-					return false;
-				}
-				for( ; last < colon; ++last ) {
-					if( static_cast<unsigned char>( *last ) - 1U >= 0x20U ) {
+					auto name = r.position;
+					if( not locs.first ) {
+						auto const comma = r.peek( );
+						if( comma == nullptr or *comma != ',' ) {
+							return false;
+						}
+						++name;
+					}
+					if( name + 1U >= r.size ) {
 						return false;
 					}
+					auto const first = r[name];
+					auto const colon = r[name + 1U];
+					auto last = first + size + 2U;
+					if( colon < last or *colon != ':' or *first != '"' or
+					    first[size + 1U] != '"' or
+					    std::memcmp( first + 1, std::data( Member::name ), size ) != 0 ) {
+						return false;
+					}
+					for( ; last < colon; ++last ) {
+						if( static_cast<unsigned char>( *last ) - 1U >= 0x20U ) {
+							return false;
+						}
+					}
+					locs.first = false;
+					r.position = static_cast<index_type>( name + 2U );
+					return true;
 				}
-				locs.first = false;
-				r.position = static_cast<index_type>( name + 2U );
-				return true;
 			}
 
 			/// Go back to the frontier after reading a recorded value
@@ -1407,6 +1408,192 @@ namespace daw::json {
 				}
 			};
 
+			/// A std::vector with the default constructor of integers that
+			/// try_whole_integer parses, which consume_integer_vector reads
+			template<typename Member>
+			[[nodiscard]] DAW_CONSTEVAL bool is_whole_integer_vector( );
+
+			template<typename Member, typename State>
+			[[nodiscard]] json_result_t<Member>
+			consume_integer_vector( reader<State> &r );
+
+			template<typename>
+			inline constexpr bool is_std_array_v = false;
+
+			template<typename T, std::size_t N>
+			inline constexpr bool is_std_array_v<std::array<T, N>> = true;
+
+			/// A std::array with the default constructor whose elements are the
+			/// element member's result, which consume_fixed_array reads in place
+			template<typename Member>
+			[[nodiscard]] DAW_CONSTEVAL bool is_fixed_std_array( ) {
+				if constexpr( Member::expected_type == JsonParseTypes::Array ) {
+					using result_t = json_result_t<Member>;
+					if constexpr( is_std_array_v<result_t> ) {
+						using element = typename Member::json_element_t;
+						return std::is_same_v<json_constructor_t<Member>,
+						                      default_constructor<result_t>> and
+						       std::is_same_v<json_result_t<element>,
+						                      typename result_t::value_type> and
+						       std::is_default_constructible_v<
+						         typename result_t::value_type>;
+					} else {
+						return false;
+					}
+				} else {
+					return false;
+				}
+			}
+
+			/// A real number that consume_value parses with the document end as the
+			/// digit bound, which consume_real_in_window can read from its bounds
+			template<typename JsonMember, typename State>
+			[[nodiscard]] DAW_CONSTEVAL bool is_window_real( ) {
+				if constexpr( JsonMember::expected_type == JsonParseTypes::Real ) {
+					return JsonMember::literal_as_string ==
+					         options::LiteralAsStringOpt::Never and
+					       std::is_same_v<typename State::CommentPolicy,
+					                      NoCommentSkippingPolicy>;
+				} else {
+					return false;
+				}
+			}
+
+			/// The real branch of consume_value for a number at first with the next
+			/// entry at next, which is a ',' or ']' in the window.  The reader is
+			/// only read for errors, so the caller's locals stay in registers
+			template<typename JsonMember, typename ParseState>
+			[[nodiscard]] DAW_ATTRIB_INLINE json_result_t<JsonMember>
+			consume_real_in_window( reader<ParseState> const &r,
+			                        typename ParseState::iterator first,
+			                        typename ParseState::iterator next,
+			                        typename ParseState::iterator doc_end ) {
+				using number_state = json_details::zstring_policy_t<ParseState>;
+				auto state = number_state( first, doc_end );
+				daw_json_assert_weak(
+				  parse_policy_details::is_number_start( *state.first ),
+				  ErrorReason::InvalidNumberStart,
+				  state );
+				auto result =
+				  construct_value<json_result_t<JsonMember>,
+				                  json_constructor_t<JsonMember>>(
+				    state, parse_real<json_base_type_t<JsonMember>, false>( state ) );
+				daw_json_ensure_at( state.first == next or
+				                      parse_policy_details::at_end_of_item( *state.first ),
+				                    ErrorReason::InvalidEndOfValue,
+				                    r,
+				                    state.first );
+				check_value_end( r, state.first, next );
+				return result;
+			}
+
+// MSVC will not force inline consume_fixed_array when the elements need unwinding, such as
+// std::string, and warns with C4714
+#if defined( DAW_HAS_MSVC )
+#define DAW_JSON_FIXED_ARRAY_INLINE inline
+#else
+#define DAW_JSON_FIXED_ARRAY_INLINE DAW_ATTRIB_INLINE
+#endif
+			/// As consume_array with default_constructor<std::array>, after the
+			/// '['.  Elements go straight into the result.  As the iterator
+			/// construction does, missing elements are value initialized and more
+			/// than N elements are an error
+			template<typename Member, typename State>
+			[[nodiscard]] DAW_JSON_FIXED_ARRAY_INLINE json_result_t<Member>
+			consume_fixed_array( reader<State> &r ) {
+				using element = typename Member::json_element_t;
+				using result_t = json_result_t<Member>;
+				constexpr std::size_t N = std::tuple_size_v<result_t>;
+				auto result = result_t{ };
+				if constexpr( is_single_entry<element>( ) ) {
+					// Each element and the separator after it, the ']' and the entry
+					// that would hold an element past N
+					constexpr index_type need = static_cast<index_type>( 2U * N + 2U );
+					r.ensure_filled( need );
+					if constexpr( is_window_real<element, State>( ) ) {
+						if( DAW_LIKELY( r.size - r.position >= need ) ) {
+							// The window and position in locals, so the number parse calls
+							// do not make them reload
+							auto const window = r.window( );
+							auto const doc_end = r.end( );
+							auto position = r.position;
+							std::size_t n = 0;
+							for( ;; ) {
+								auto const first = window[position];
+								if( *first == ']' ) {
+									r.position = position + 1U;
+									return result;
+								}
+								if( DAW_UNLIKELY( n == N ) ) {
+									r.position = position;
+									error_at( r, first, ErrorReason::InvalidEndOfValue );
+								}
+								auto const next = window[position + 1U];
+								result[n] =
+								  consume_real_in_window<element>( r, first, next, doc_end );
+								++n;
+								++position;
+								if( DAW_LIKELY( *next == ',' ) ) {
+									++position;
+								} else if( *next == ']' ) {
+									r.position = position + 1U;
+									return result;
+								} else {
+									r.position = position;
+									error_at( r, next, ErrorReason::InvalidEndOfValue );
+								}
+							}
+						}
+					}
+					if( DAW_LIKELY( r.size - r.position >= need ) ) {
+						std::size_t n = 0;
+						for( ;; ) {
+							auto event = r.peek( );
+							if( *event == ']' ) {
+								// Empty, short, or after a trailing comma
+								r.pop( );
+								return result;
+							}
+							if( DAW_UNLIKELY( n == N ) ) {
+								error_at( r, event, ErrorReason::InvalidEndOfValue );
+							}
+							result[n] = consume_value<element, true>( r );
+							++n;
+							event = r.peek( );
+							if( DAW_LIKELY( *event == ',' ) ) {
+								r.pop( );
+							} else if( *event == ']' ) {
+								r.pop( );
+								return result;
+							} else {
+								error_at( r, event, ErrorReason::InvalidEndOfValue );
+							}
+						}
+					}
+				}
+				// Near the end of the document, or elements of more than one entry
+				using array_iterator = forward_array_iterator<element, State>;
+				std::size_t n = 0;
+				for( auto it = array_iterator( r ); it != array_iterator( ); ++it ) {
+					daw_json_ensure_at( n < N, ErrorReason::InvalidEndOfValue, r,
+					                    r.peek( ) );
+					result[n] = *it;
+					++n;
+				}
+				return result;
+			}
+#undef DAW_JSON_FIXED_ARRAY_INLINE
+
+			/// A std::vector with the default constructor of std::arrays that
+			/// consume_fixed_array reads with local positions, which
+			/// consume_fixed_array_vector reads
+			template<typename Member, typename State>
+			[[nodiscard]] DAW_CONSTEVAL bool is_fixed_array_vector( );
+
+			template<typename Member, typename State>
+			[[nodiscard]] json_result_t<Member>
+			consume_fixed_array_vector( reader<State> &r );
+
 			template<typename Member, typename State>
 			inline json_result_t<Member> consume_array( reader<State> &r ) {
 				using Constructor = json_constructor_t<Member>;
@@ -1416,11 +1603,19 @@ namespace daw::json {
 				                    r,
 				                    opening );
 				r.pop( );
-				auto state = r.state_at( opening, r.end( ) );
-				using iterator =
-				  forward_array_iterator<typename Member::json_element_t, State>;
-				return construct_value<json_result_t<Member>, Constructor>(
-				  state, iterator( r ), iterator( ) );
+				if constexpr( is_whole_integer_vector<Member>( ) ) {
+					return consume_integer_vector<Member>( r );
+				} else if constexpr( is_fixed_array_vector<Member, State>( ) ) {
+					return consume_fixed_array_vector<Member>( r );
+				} else if constexpr( is_fixed_std_array<Member>( ) ) {
+					return consume_fixed_array<Member>( r );
+				} else {
+					auto state = r.state_at( opening, r.end( ) );
+					using array_iterator =
+					  forward_array_iterator<typename Member::json_element_t, State>;
+					return construct_value<json_result_t<Member>, Constructor>(
+					  state, array_iterator( r ), array_iterator( ) );
+				}
 			}
 
 			template<typename Member, typename State>
@@ -1433,9 +1628,9 @@ namespace daw::json {
 				                    opening );
 				r.pop( );
 				auto state = r.state_at( opening, r.end( ) );
-				using iterator = forward_kv_iterator<Member, State>;
+				using kv_iterator = forward_kv_iterator<Member, State>;
 				return construct_value<json_result_t<Member>, Constructor>(
-				  state, iterator( r ), iterator( ) );
+				  state, kv_iterator( r ), kv_iterator( ) );
 			}
 
 			/// The elements of a json_key_value_array as key/value pairs.  Each
@@ -1481,9 +1676,9 @@ namespace daw::json {
 				  opening );
 				r.pop( );
 				auto state = r.state_at( opening, r.end( ) );
-				using iterator = forward_kv_array_iterator<Member, State>;
+				using kv_array_iterator = forward_kv_array_iterator<Member, State>;
 				return construct_value<json_result_t<Member>, Constructor>(
-				  state, iterator( r ), iterator( ) );
+				  state, kv_array_iterator( r ), kv_array_iterator( ) );
 			}
 
 			/// As parse_value_variant does, the alternative is chosen by the first
@@ -1666,8 +1861,9 @@ namespace daw::json {
 						} else {
 							if constexpr( all_json_members_must_exist_v<T, State> ) {
 								error_at( r, r.peek( ), ErrorReason::UnknownMember );
+							} else {
+								skip_indexed_value( r );
 							}
-							skip_indexed_value( r );
 						}
 						r.ensure_filled( entry_headroom );
 						auto event = r.peek( );
@@ -1921,6 +2117,232 @@ namespace daw::json {
 				return parse_value<JsonMember, false, type>( state );
 			}
 
+			template<typename>
+			inline constexpr bool is_default_std_vector_constructor_v = false;
+
+			template<typename T>
+			inline constexpr bool is_default_std_vector_constructor_v<
+			  default_constructor<std::vector<T, std::allocator<T>>>> = true;
+
+			template<typename Member>
+			[[nodiscard]] DAW_CONSTEVAL bool is_whole_integer_vector( ) {
+				if constexpr( Member::expected_type == JsonParseTypes::Array ) {
+					using element = typename Member::json_element_t;
+					if constexpr( is_whole_integer_member<element>( ) ) {
+						using element_value_t = json_base_type_t<element>;
+						return is_default_std_vector_constructor_v<
+						         json_constructor_t<Member>> and
+						       std::is_same_v<json_result_t<Member>, std::vector<element_value_t>> and
+						       std::is_same_v<json_result_t<element>, element_value_t> and
+						       std::is_same_v<json_constructor_t<element>,
+						                      default_constructor<element_value_t>>;
+					} else {
+						return false;
+					}
+				} else {
+					return false;
+				}
+			}
+
+			/// As consume_array with forward_array_iterator, after the '['.  The
+			/// position and window are kept in locals while at least 4 entries are
+			/// in the window, so storing an element does not make them reload.
+			/// Near the end of the window the iterator reads the rest
+			template<typename Member, typename State>
+			[[nodiscard]] DAW_ATTRIB_INLINE json_result_t<Member>
+			consume_integer_vector( reader<State> &r ) {
+				using element = typename Member::json_element_t;
+				using element_value_t = json_base_type_t<element>;
+				using array_iterator = forward_array_iterator<element, State>;
+				constexpr bool is_signed =
+				  element::expected_type == JsonParseTypes::Signed;
+				// The element, the entry after it and the one after a comma, and the
+				// next element's first, so each step reads within the window
+				constexpr index_type step_entries = 4;
+				constexpr index_type fill_entries =
+				  array_iterator::element_entries > step_entries ? array_iterator::element_entries
+				                                           : step_entries;
+				auto result = std::vector<element_value_t>( );
+				if constexpr( State::array_reserve_amount != 0 ) {
+					result.reserve( State::array_reserve_amount );
+				}
+				r.ensure_filled( fill_entries );
+				if( auto const event = r.peek( ); event != nullptr and *event == ']' ) {
+					r.pop( );
+					return result;
+				}
+				auto const document = r.document;
+				for( ;; ) {
+					if( DAW_UNLIKELY( r.size - r.position < step_entries ) ) {
+						DAW_UNLIKELY_BRANCH
+						r.ensure_filled( fill_entries );
+						if( r.size - r.position < step_entries ) {
+							// The last entries of the document
+							auto it = array_iterator( );
+							it.r = &r;
+							for( ; it != array_iterator( ); ++it ) {
+								result.push_back( *it );
+							}
+							return result;
+						}
+					}
+					auto const window = r.window( );
+					auto const size = r.size;
+					auto position = r.position;
+					do {
+						auto const first = window[position];
+						auto const last = window[position + 1U];
+						std::uint64_t value = 0;
+						if( DAW_LIKELY( try_whole_integer<is_signed>( document, first,
+						                                              last, value ) ) ) {
+							result.push_back( static_cast<element_value_t>( value ) );
+						} else {
+							r.position = position + 1U;
+							result.push_back(
+							  consume_bounded_integer<element>( r, position ) );
+						}
+						++position;
+						if( DAW_LIKELY( *last == ',' ) ) {
+							++position;
+							if( DAW_UNLIKELY( *window[position] == ']' ) ) {
+								// A trailing comma
+								r.position = position + 1U;
+								return result;
+							}
+						} else if( *last == ']' ) {
+							r.position = position + 1U;
+							return result;
+						} else {
+							r.position = position;
+							error_at( r, last, ErrorReason::InvalidEndOfValue );
+						}
+					} while( DAW_LIKELY( size - position >= step_entries ) );
+					r.position = position;
+				}
+			}
+
+			template<typename Member, typename State>
+			[[nodiscard]] DAW_CONSTEVAL bool is_fixed_array_vector( ) {
+				if constexpr( Member::expected_type == JsonParseTypes::Array ) {
+					using element = typename Member::json_element_t;
+					if constexpr( is_fixed_std_array<element>( ) ) {
+						using array_t = json_result_t<element>;
+						return is_window_real<typename element::json_element_t,
+						                      State>( ) and
+						       is_default_std_vector_constructor_v<
+						         json_constructor_t<Member>> and
+						       std::is_same_v<json_result_t<Member>, std::vector<array_t>>;
+					} else {
+						return false;
+					}
+				} else {
+					return false;
+				}
+			}
+
+			/// As consume_array with forward_array_iterator, after the '['.  Each
+			/// element is a std::array of reals read as consume_fixed_array does.
+			/// The position and window are kept in locals while a whole element,
+			/// its separator and the entry after it are in the window.  Near the
+			/// end of the window the iterator reads the rest
+			template<typename Member, typename State>
+			[[nodiscard]] json_result_t<Member>
+			consume_fixed_array_vector( reader<State> &r ) {
+				using element = typename Member::json_element_t;
+				using real_member = typename element::json_element_t;
+				using array_t = json_result_t<element>;
+				using array_iterator = forward_array_iterator<element, State>;
+				constexpr std::size_t N = std::tuple_size_v<array_t>;
+				// '[', N values with their separators, ']', the separator after
+				// it, and the entry after that
+				constexpr index_type step_entries =
+				  static_cast<index_type>( 2U * N + 4U );
+				constexpr index_type fill_entries =
+				  array_iterator::element_entries > step_entries ? array_iterator::element_entries
+				                                           : step_entries;
+				auto result = std::vector<array_t>( );
+				if constexpr( State::array_reserve_amount != 0 ) {
+					result.reserve( State::array_reserve_amount );
+				}
+				r.ensure_filled( fill_entries );
+				if( auto const event = r.peek( ); event != nullptr and *event == ']' ) {
+					r.pop( );
+					return result;
+				}
+				auto const doc_end = r.end( );
+				for( ;; ) {
+					if( DAW_UNLIKELY( r.size - r.position < step_entries ) ) {
+						DAW_UNLIKELY_BRANCH
+						r.ensure_filled( fill_entries );
+						if( r.size - r.position < step_entries ) {
+							// The last entries of the document
+							auto it = array_iterator( );
+							it.r = &r;
+							for( ; it != array_iterator( ); ++it ) {
+								result.push_back( *it );
+							}
+							return result;
+						}
+					}
+					auto const window = r.window( );
+					auto const size = r.size;
+					auto position = r.position;
+					do {
+						auto const opening = window[position];
+						if( DAW_UNLIKELY( *opening != '[' ) ) {
+							r.position = position;
+							error_at( r, opening, ErrorReason::InvalidArrayStart );
+						}
+						++position;
+						auto value = array_t{ };
+						std::size_t n = 0;
+						for( ;; ) {
+							auto const first = window[position];
+							if( *first == ']' ) {
+								// Empty, short, or after a trailing comma
+								++position;
+								break;
+							}
+							if( DAW_UNLIKELY( n == N ) ) {
+								r.position = position;
+								error_at( r, first, ErrorReason::InvalidEndOfValue );
+							}
+							auto const next = window[position + 1U];
+							value[n] = consume_real_in_window<real_member>( r, first, next,
+							                                                doc_end );
+							++n;
+							++position;
+							if( DAW_LIKELY( *next == ',' ) ) {
+								++position;
+							} else if( DAW_LIKELY( *next == ']' ) ) {
+								++position;
+								break;
+							} else {
+								r.position = position;
+								error_at( r, next, ErrorReason::InvalidEndOfValue );
+							}
+						}
+						result.push_back( value );
+						auto const separator = window[position];
+						if( DAW_LIKELY( *separator == ',' ) ) {
+							++position;
+							if( DAW_UNLIKELY( *window[position] == ']' ) ) {
+								// A trailing comma
+								r.position = position + 1U;
+								return result;
+							}
+						} else if( *separator == ']' ) {
+							r.position = position + 1U;
+							return result;
+						} else {
+							r.position = position;
+							error_at( r, separator, ErrorReason::InvalidEndOfValue );
+						}
+					} while( DAW_LIKELY( size - position >= step_entries ) );
+					r.position = position;
+				}
+			}
+
 			template<typename JsonMember, bool Ensured, typename ParseState>
 			inline json_result_t<JsonMember> consume_value( reader<ParseState> &r ) {
 				constexpr auto type = JsonMember::expected_type;
@@ -1995,92 +2417,93 @@ namespace daw::json {
 							  state, static_cast<json_base_type_t<JsonMember>>( value ) );
 						}
 						return consume_bounded_integer<JsonMember>( r, token );
-					}
-					if constexpr( type == JsonParseTypes::Real or
-					              type == JsonParseTypes::Signed or
-					              type == JsonParseTypes::Unsigned ) {
-						// A number in a container is followed by a structural byte, so
-						// the zero-terminated policy can scan until that non-digit without
-						// checking the token bound on every character. A root number may
-						// end at the document sentinel and still needs bounded parsing.
-						if( bounds.last != r.end( ) or r.source_is_zero_terminated ) {
-							using number_state = json_details::zstring_policy_t<ParseState>;
-							if constexpr( type == JsonParseTypes::Real and
-							              JsonMember::literal_as_string ==
-							                options::LiteralAsStringOpt::Never and
-							              std::is_same_v<typename ParseState::CommentPolicy,
-							                             NoCommentSkippingPolicy> ) {
-								// The digit runs may read up to the end of the document,
-								// so that a run shorter than 8 digits is still converted
-								// in one step.  The end of value check is parse_value's,
-								// with the token bound: a number usually ends exactly at
-								// it, otherwise the next byte must end the value
-								auto state = number_state( bounds.first, r.end( ) );
-								daw_json_assert_weak(
-								  parse_policy_details::is_number_start( *state.first ),
-								  ErrorReason::InvalidNumberStart,
-								  state );
-								auto result = construct_value<json_result_t<JsonMember>,
-								                              json_constructor_t<JsonMember>>(
-								  state,
-								  parse_real<json_base_type_t<JsonMember>, false>( state ) );
-								daw_json_ensure_at(
-								  state.first == bounds.last or
-								    parse_policy_details::at_end_of_item( *state.first ),
-								  ErrorReason::InvalidEndOfValue,
-								  r,
-								  state.first );
-								check_value_end( r, state.first, bounds.last );
-								return result;
-							} else {
-								auto state = number_state( bounds.first, bounds.last );
-								auto result = parse_value<JsonMember, false, type>( state );
-								check_value_end( r, state.first, bounds.last );
-								return result;
-							}
-						}
-					}
-					auto state = ParseState( bounds.first, bounds.last );
-					if constexpr( type == JsonParseTypes::StringRaw or
-					              type == JsonParseTypes::StringEscaped or
-					              type == JsonParseTypes::StringInsitu ) {
-						daw_json_assert_weak( *state.first == '"',
-						                      ErrorReason::InvalidString );
-						++state.first;
-						do {
-							--state.last;
-						} while( *state.last != '"' );
-						if constexpr( ParseState::exclude_special_escapes ) {
-							// As the scalar string scan does in the strict modes, a
-							// control char must be escaped.  The index gives the bounds,
-							// so that scan never runs
-							check_no_control_chars( r, state.first, state.last );
-							if constexpr( type == JsonParseTypes::StringRaw and
-							              not ParseState::is_unchecked_input ) {
-								// The others reject these when they are decoded
-								check_escapes( r, state.first, state.last );
-							}
-						}
-						if constexpr( type != JsonParseTypes::StringRaw ) {
-							auto const slash = static_cast<char const *>( std::memchr(
-							  +state.first,
-							  '\\',
-							  static_cast<std::size_t>( state.last - state.first ) ) );
-							state.counter =
-							  slash == nullptr
-							    ? static_cast<std::size_t>( -1 )
-							    : static_cast<std::size_t>( slash - state.first );
-						}
-						return parse_value<JsonMember, true, type>( state );
-					} else if constexpr( type == JsonParseTypes::Bool ) {
-						auto result = parse_value<JsonMember, false, type>( state );
-						check_value_end( r, state.first, bounds.last );
-						return result;
 					} else {
-						if constexpr( type == JsonParseTypes::Custom ) {
-							check_unparsed_end( r, bounds.first, bounds.last );
+						if constexpr( type == JsonParseTypes::Real or
+						              type == JsonParseTypes::Signed or
+						              type == JsonParseTypes::Unsigned ) {
+							// A number in a container is followed by a structural byte, so
+							// the zero-terminated policy can scan until that non-digit without
+							// checking the token bound on every character. A root number may
+							// end at the document sentinel and still needs bounded parsing.
+							if( bounds.last != r.end( ) or r.source_is_zero_terminated ) {
+								using number_state = json_details::zstring_policy_t<ParseState>;
+								if constexpr( type == JsonParseTypes::Real and
+								              JsonMember::literal_as_string ==
+								                options::LiteralAsStringOpt::Never and
+								              std::is_same_v<typename ParseState::CommentPolicy,
+								                             NoCommentSkippingPolicy> ) {
+									// The digit runs may read up to the end of the document,
+									// so that a run shorter than 8 digits is still converted
+									// in one step.  The end of value check is parse_value's,
+									// with the token bound: a number usually ends exactly at
+									// it, otherwise the next byte must end the value
+									auto state = number_state( bounds.first, r.end( ) );
+									daw_json_assert_weak(
+									  parse_policy_details::is_number_start( *state.first ),
+									  ErrorReason::InvalidNumberStart,
+									  state );
+									auto result = construct_value<json_result_t<JsonMember>,
+									                              json_constructor_t<JsonMember>>(
+									  state,
+									  parse_real<json_base_type_t<JsonMember>, false>( state ) );
+									daw_json_ensure_at(
+									  state.first == bounds.last or
+									    parse_policy_details::at_end_of_item( *state.first ),
+									  ErrorReason::InvalidEndOfValue,
+									  r,
+									  state.first );
+									check_value_end( r, state.first, bounds.last );
+									return result;
+								} else {
+									auto state = number_state( bounds.first, bounds.last );
+									auto result = parse_value<JsonMember, false, type>( state );
+									check_value_end( r, state.first, bounds.last );
+									return result;
+								}
+							}
 						}
-						return parse_value<JsonMember, false, type>( state );
+						auto state = ParseState( bounds.first, bounds.last );
+						if constexpr( type == JsonParseTypes::StringRaw or
+						              type == JsonParseTypes::StringEscaped or
+						              type == JsonParseTypes::StringInsitu ) {
+							daw_json_assert_weak( *state.first == '"',
+							                      ErrorReason::InvalidString );
+							++state.first;
+							do {
+								--state.last;
+							} while( *state.last != '"' );
+							if constexpr( ParseState::exclude_special_escapes ) {
+								// As the scalar string scan does in the strict modes, a
+								// control char must be escaped.  The index gives the bounds,
+								// so that scan never runs
+								check_no_control_chars( r, state.first, state.last );
+								if constexpr( type == JsonParseTypes::StringRaw and
+								              not ParseState::is_unchecked_input ) {
+									// The others reject these when they are decoded
+									check_escapes( r, state.first, state.last );
+								}
+							}
+							if constexpr( type != JsonParseTypes::StringRaw ) {
+								auto const slash = static_cast<char const *>( std::memchr(
+								  +state.first,
+								  '\\',
+								  static_cast<std::size_t>( state.last - state.first ) ) );
+								state.counter =
+								  slash == nullptr
+								    ? static_cast<std::size_t>( -1 )
+								    : static_cast<std::size_t>( slash - state.first );
+							}
+							return parse_value<JsonMember, true, type>( state );
+						} else if constexpr( type == JsonParseTypes::Bool ) {
+							auto result = parse_value<JsonMember, false, type>( state );
+							check_value_end( r, state.first, bounds.last );
+							return result;
+						} else {
+							if constexpr( type == JsonParseTypes::Custom ) {
+								check_unparsed_end( r, bounds.first, bounds.last );
+							}
+							return parse_value<JsonMember, false, type>( state );
+						}
 					}
 				}
 			}

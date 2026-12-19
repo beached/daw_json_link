@@ -1,6 +1,7 @@
 // Copyright (c) Darrell Wright
 // Distributed under the Boost Software License, Version 1.0.
 
+#include "daw_json_test_file.h"
 #include "twitter_test_json.h"
 
 #include <daw/daw_do_not_optimize.h>
@@ -15,7 +16,7 @@ int main( int argc, char **argv ) {
 	}
 
 #if defined( DAW_HAS_SIMD )
-	auto const document = daw::read_file( argv[1] ).value( );
+	auto const document = daw::json_test::read_test_file( argv[1] );
 	auto const repetitions =
 	  argc == 3
 	    ? static_cast<std::size_t>( std::strtoull( argv[2], nullptr, 10 ) )
