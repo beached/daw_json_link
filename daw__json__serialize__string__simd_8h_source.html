@@ -100,97 +100,356 @@ $(function() {
 <div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span><span class="preprocessor">#include &lt;intrin.h&gt;</span></div>
 <div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span><span class="preprocessor">#endif</span></div>
 <div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span> </div>
-<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span><span class="preprocessor">#include &lt;cstddef&gt;</span></div>
-<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span><span class="preprocessor">#include &lt;cstdint&gt;</span></div>
-<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span> </div>
-<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span><span class="preprocessor">#if defined( DAW_HAS_SIMD )</span></div>
-<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span> </div>
-<div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span><span class="preprocessor">#define DAW_JSON_HAS_SERIALIZE_STRING_SIMD 1</span></div>
-<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span> </div>
-<div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span><span class="keyword">namespace </span><a class="code hl_namespace" href="namespacedaw_1_1json.html">daw::json</a> {</div>
-<div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span>  <span class="keyword">inline</span> <span class="keyword">namespace </span><a class="code hl_define" href="version_8h.html#a2f2fb61b85313c7d8d05a24bc00fbf15">DAW_JSON_VER</a> {</div>
-<div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span>    <span class="keyword">namespace </span>json_details::serialize_string_simd {</div>
-<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span>      <span class="keyword">using </span>byte_simd_t = daw::simd::vec&lt;unsigned char&gt;;</div>
-<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span>      <span class="keyword">inline</span> <span class="keyword">constexpr</span> std::size_t block_size = byte_simd_t::size( );</div>
-<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span>      <span class="keyword">static_assert</span>( block_size &lt;= 64 and</div>
-<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span>                       ( block_size &amp; ( block_size - 1U ) ) == 0,</div>
-<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>                     <span class="stringliteral">&quot;Block size must be a power of two no larger than 64&quot;</span> );</div>
-<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span></div>
-<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>      [[nodiscard]] <span class="keyword">inline</span> std::size_t lowest_set_bit( std::uint64_t value ) {</div>
-<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span><span class="preprocessor">#if DAW_HAS_BUILTIN( __builtin_ctzll )</span></div>
-<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>        <span class="keywordflow">return</span> <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>( __builtin_ctzll( value ) );</div>
-<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span><span class="preprocessor">#elif defined( DAW_HAS_MSVC_LIKE ) and ( defined( _M_X64 ) or defined( _M_ARM64 ) )</span></div>
-<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>        <span class="keywordtype">unsigned</span> <span class="keywordtype">long</span> index;</div>
-<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span>        _BitScanForward64( &amp;index, value );</div>
-<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>        <span class="keywordflow">return</span> <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>( index );</div>
-<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span><span class="preprocessor">#else</span></div>
-<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>        <span class="keyword">auto</span> result = std::size_t{ 0 };</div>
-<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span>        <span class="keywordflow">while</span>( ( value &amp; 1U ) == 0 ) {</div>
-<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>          value &gt;&gt;= 1U;</div>
-<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>          ++result;</div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>        }</div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>        <span class="keywordflow">return</span> result;</div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span><span class="preprocessor">#endif</span></div>
-<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>      }</div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span></div>
-<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>      [[nodiscard]] <span class="keyword">inline</span> std::uint64_t</div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>      escape_mask( std::uintptr_t block_addr,</div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>                   std::uintptr_t first_addr, std::uintptr_t last_addr ) {</div>
-<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>        <span class="keyword">auto</span> <span class="keyword">const</span> block = daw::simd::load_aligned_block&lt;byte_simd_t&gt;(</div>
-<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>          block_addr, first_addr, last_addr );</div>
-<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span>        <span class="keyword">auto</span> <span class="keyword">const</span> needs_escape =</div>
-<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>          ( block == byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( <span class="charliteral">&#39;&quot;&#39;</span> ) ) ) |</div>
-<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>          ( block == byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( <span class="charliteral">&#39;\\&#39;</span> ) ) ) |</div>
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>          ( block &lt;= byte_simd_t( static_cast&lt;unsigned char&gt;( 0x1FU ) ) ) |</div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>          ( block &gt;= byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( 0x80U ) ) );</div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>        <span class="keywordflow">return</span> needs_escape.to_ullong( );</div>
-<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>      }</div>
-<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span></div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>      <span class="keyword">class </span>escape_scanner {</div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>        std::uintptr_t m_first;</div>
-<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>        std::uintptr_t m_last;</div>
-<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>        std::uintptr_t m_block;</div>
-<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>        std::uint64_t m_mask;</div>
-<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span> </div>
-<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>      <span class="keyword">public</span>:</div>
-<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>        escape_scanner( <span class="keywordtype">char</span> <span class="keyword">const</span> *first, <span class="keywordtype">char</span> <span class="keyword">const</span> *last )</div>
-<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>          : m_first( reinterpret_cast&lt;std::uintptr_t&gt;( first ) )</div>
-<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>          , m_last( reinterpret_cast&lt;std::uintptr_t&gt;( last ) )</div>
-<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>          , m_block( m_first &amp; ~std::uintptr_t{ block_size - 1U } )</div>
-<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>          , m_mask( escape_mask( m_block, m_first, m_last ) ) {}</div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span></div>
-<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>        [[nodiscard]] <span class="keywordtype">char</span> <span class="keyword">const</span> *next( <span class="keywordtype">char</span> <span class="keyword">const</span> *pos ) {</div>
-<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>          <span class="keyword">auto</span> <span class="keyword">const</span> pos_addr = <span class="keyword">reinterpret_cast&lt;</span>std::uintptr_t<span class="keyword">&gt;</span>( pos );</div>
-<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>          <span class="keywordflow">if</span>( pos_addr - m_block &gt;= block_size ) {</div>
-<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>            m_block = pos_addr &amp; ~std::uintptr_t{ block_size - 1U };</div>
-<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>            m_mask = escape_mask( m_block, m_first, m_last );</div>
-<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>          }</div>
-<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>          m_mask &amp;= ~std::uint64_t{ 0 } &lt;&lt; ( pos_addr - m_block );</div>
-<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>          <span class="keywordflow">while</span>( m_mask == 0 ) {</div>
-<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>            m_block += block_size;</div>
-<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span>            <span class="keywordflow">if</span>( m_block &gt;= m_last ) {</div>
-<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span>              <span class="keywordflow">return</span> <span class="keyword">reinterpret_cast&lt;</span><span class="keywordtype">char</span> <span class="keyword">const </span>*<span class="keyword">&gt;</span>( m_last );</div>
-<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>            }</div>
-<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>            m_mask = escape_mask( m_block, m_first, m_last );</div>
-<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>          }</div>
-<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>          <span class="keyword">auto</span> <span class="keyword">const</span> hit_addr = m_block + lowest_set_bit( m_mask );</div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>          <span class="keywordflow">if</span>( hit_addr &gt;= m_last ) {</div>
-<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>            <span class="keywordflow">return</span> <span class="keyword">reinterpret_cast&lt;</span><span class="keywordtype">char</span> <span class="keyword">const </span>*<span class="keyword">&gt;</span>( m_last );</div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>          }</div>
-<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>          <span class="keywordflow">return</span> pos + ( hit_addr - pos_addr );</div>
-<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>        }</div>
-<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>      };</div>
-<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span></div>
-<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>      [[nodiscard]] <span class="keyword">inline</span> <span class="keywordtype">char</span> <span class="keyword">const</span> *find_next_escape( <span class="keywordtype">char</span> <span class="keyword">const</span> *first,</div>
-<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>                                                         <span class="keywordtype">char</span> <span class="keyword">const</span> *last ) {</div>
-<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span>        <span class="keywordflow">return</span> escape_scanner( first, last ).next( first );</div>
-<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>      }</div>
-<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>    } <span class="comment">// namespace json_details::serialize_string_simd</span></div>
-<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>  } <span class="comment">// namespace DAW_JSON_VER</span></div>
-<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>} <span class="comment">// namespace daw::json</span></div>
-<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span> </div>
-<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span> </div>
-<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span><span class="preprocessor">#include &lt;array&gt;</span></div>
+<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span><span class="preprocessor">#include &lt;cstddef&gt;</span></div>
+<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span><span class="preprocessor">#include &lt;cstdint&gt;</span></div>
+<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span> </div>
+<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span><span class="preprocessor">#if defined( DAW_HAS_SIMD )</span></div>
+<div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span> </div>
+<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span><span class="preprocessor">#define DAW_JSON_HAS_SERIALIZE_STRING_SIMD 1</span></div>
+<div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span> </div>
+<div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span><span class="keyword">namespace </span><a class="code hl_namespace" href="namespacedaw_1_1json.html">daw::json</a> {</div>
+<div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span>  <span class="keyword">inline</span> <span class="keyword">namespace </span><a class="code hl_define" href="version_8h.html#a2f2fb61b85313c7d8d05a24bc00fbf15">DAW_JSON_VER</a> {</div>
+<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span>    <span class="keyword">namespace </span>json_details::serialize_string_simd {</div>
+<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span>      <span class="keyword">using </span>byte_simd_t = daw::simd::vec&lt;unsigned char&gt;;</div>
+<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span>      <span class="keyword">inline</span> <span class="keyword">constexpr</span> std::size_t block_size = byte_simd_t::size( );</div>
+<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span>      <span class="keyword">static_assert</span>( block_size &lt;= 64 and</div>
+<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>                       ( block_size &amp; ( block_size - 1U ) ) == 0,</div>
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span>                     <span class="stringliteral">&quot;Block size must be a power of two no larger than 64&quot;</span> );</div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span></div>
+<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>      [[nodiscard]] <span class="keyword">inline</span> std::size_t lowest_set_bit( std::uint64_t value ) {</div>
+<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span><span class="preprocessor">#if DAW_HAS_BUILTIN( __builtin_ctzll )</span></div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>        <span class="keywordflow">return</span> <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>( __builtin_ctzll( value ) );</div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span><span class="preprocessor">#elif defined( DAW_HAS_MSVC_LIKE ) and \</span></div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span><span class="preprocessor">  ( defined( _M_X64 ) or defined( _M_ARM64 ) )</span></div>
+<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>        <span class="keywordtype">unsigned</span> <span class="keywordtype">long</span> index;</div>
+<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span>        _BitScanForward64( &amp;index, value );</div>
+<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>        <span class="keywordflow">return</span> <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>( index );</div>
+<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span><span class="preprocessor">#else</span></div>
+<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>        <span class="keyword">auto</span> result = std::size_t{ 0 };</div>
+<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>        <span class="keywordflow">while</span>( ( value &amp; 1U ) == 0 ) {</div>
+<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>          value &gt;&gt;= 1U;</div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>          ++result;</div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span>        }</div>
+<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>        <span class="keywordflow">return</span> result;</div>
+<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>      }</div>
+<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span></div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>      <span class="keyword">template</span>&lt;<span class="keywordtype">bool</span> StopAtHigh&gt;</div>
+<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>      [[nodiscard]] <span class="keyword">inline</span> std::uint64_t</div>
+<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>      escape_mask( std::uintptr_t block_addr, std::uintptr_t first_addr,</div>
+<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span>                   std::uintptr_t last_addr ) {</div>
+<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>        <span class="keyword">auto</span> <span class="keyword">const</span> block = daw::simd::load_aligned_block&lt;byte_simd_t&gt;(</div>
+<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>          block_addr, first_addr, last_addr );</div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>        <span class="keyword">auto</span> needs_escape =</div>
+<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>          ( block == byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( <span class="charliteral">&#39;&quot;&#39;</span> ) ) ) |</div>
+<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>          ( block == byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( <span class="charliteral">&#39;\\&#39;</span> ) ) ) |</div>
+<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>          ( block &lt;= byte_simd_t( static_cast&lt;unsigned char&gt;( 0x1FU ) ) );</div>
+<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>        <span class="keywordflow">if</span> <span class="keyword">constexpr</span>( StopAtHigh ) {</div>
+<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>          needs_escape =</div>
+<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>            needs_escape |</div>
+<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>            ( block &gt;= byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( 0x80U ) ) );</div>
+<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>        }</div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>        <span class="keywordflow">return</span> needs_escape.to_ullong( );</div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>      }</div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span></div>
+<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>      <span class="keyword">template</span>&lt;<span class="keywordtype">bool</span> StopAtHigh&gt;</div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>      <span class="keyword">class </span>basic_escape_scanner {</div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>        std::uintptr_t m_first;</div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>        std::uintptr_t m_last;</div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>        std::uintptr_t m_block;</div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>        std::uint64_t m_mask;</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span> </div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>      <span class="keyword">public</span>:</div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>        basic_escape_scanner( <span class="keywordtype">char</span> <span class="keyword">const</span> *first, <span class="keywordtype">char</span> <span class="keyword">const</span> *last )</div>
+<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>          : m_first( reinterpret_cast&lt;std::uintptr_t&gt;( first ) )</div>
+<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>          , m_last( reinterpret_cast&lt;std::uintptr_t&gt;( last ) )</div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>          , m_block( m_first &amp; ~std::uintptr_t{ block_size - 1U } )</div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>          , m_mask( escape_mask&lt;StopAtHigh&gt;( m_block, m_first, m_last ) ) {}</div>
+<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span></div>
+<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span>        [[nodiscard]] <span class="keywordtype">char</span> <span class="keyword">const</span> *next( <span class="keywordtype">char</span> <span class="keyword">const</span> *pos ) {</div>
+<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span>          <span class="keyword">auto</span> <span class="keyword">const</span> pos_addr = <span class="keyword">reinterpret_cast&lt;</span>std::uintptr_t<span class="keyword">&gt;</span>( pos );</div>
+<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>          <span class="keywordflow">if</span>( pos_addr - m_block &gt;= block_size ) {</div>
+<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>            m_block = pos_addr &amp; ~std::uintptr_t{ block_size - 1U };</div>
+<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>            m_mask = escape_mask&lt;StopAtHigh&gt;( m_block, m_first, m_last );</div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>          }</div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>          m_mask &amp;= ~std::uint64_t{ 0 } &lt;&lt; ( pos_addr - m_block );</div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>          <span class="keywordflow">while</span>( m_mask == 0 ) {</div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>            m_block += block_size;</div>
+<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>            <span class="keywordflow">if</span>( m_block &gt;= m_last ) {</div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>              <span class="keywordflow">return</span> <span class="keyword">reinterpret_cast&lt;</span><span class="keywordtype">char</span> <span class="keyword">const </span>*<span class="keyword">&gt;</span>( m_last );</div>
+<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>            }</div>
+<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>            m_mask = escape_mask&lt;StopAtHigh&gt;( m_block, m_first, m_last );</div>
+<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>          }</div>
+<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span>          <span class="keyword">auto</span> <span class="keyword">const</span> hit_addr = m_block + lowest_set_bit( m_mask );</div>
+<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>          <span class="keywordflow">if</span>( hit_addr &gt;= m_last ) {</div>
+<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>            <span class="keywordflow">return</span> <span class="keyword">reinterpret_cast&lt;</span><span class="keywordtype">char</span> <span class="keyword">const </span>*<span class="keyword">&gt;</span>( m_last );</div>
+<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span>          }</div>
+<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>          <span class="keywordflow">return</span> pos + ( hit_addr - pos_addr );</div>
+<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>        }</div>
+<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>      };</div>
+<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span></div>
+<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span>      <span class="keyword">using </span>escape_scanner = basic_escape_scanner&lt;true&gt;;</div>
+<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span></div>
+<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span>      [[nodiscard]] <span class="keyword">inline</span> <span class="keywordtype">char</span> <span class="keyword">const</span> *find_next_escape( <span class="keywordtype">char</span> <span class="keyword">const</span> *first,</div>
+<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span>                                                         <span class="keywordtype">char</span> <span class="keyword">const</span> *last ) {</div>
+<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span>        <span class="keywordflow">return</span> escape_scanner( first, last ).next( first );</div>
+<div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span>      }</div>
+<div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span></div>
+<div class="line"><a id="l00135" name="l00135"></a><span class="lineno">  135</span>      [[nodiscard]] DAW_ATTRIB_INLINE <span class="keyword">constexpr</span> std::uint64_t</div>
+<div class="line"><a id="l00136" name="l00136"></a><span class="lineno">  136</span>      low_bits( std::size_t n ) {</div>
+<div class="line"><a id="l00137" name="l00137"></a><span class="lineno">  137</span>        <span class="keywordflow">return</span> <a class="code hl_enumvalue" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__serialize__options_8h_03_1_1options_1_1serialize__options.html#a2e0b615c5f7255dc0e1ee17e1b1f8204a7b8b965ad4bca0e41ab51de7b31363a1">n</a> &gt;= 64U ? ~std::uint64_t{ 0 }</div>
+<div class="line"><a id="l00138" name="l00138"></a><span class="lineno">  138</span>                        : ( std::uint64_t{ 1 } &lt;&lt; <a class="code hl_enumvalue" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__serialize__options_8h_03_1_1options_1_1serialize__options.html#a2e0b615c5f7255dc0e1ee17e1b1f8204a7b8b965ad4bca0e41ab51de7b31363a1">n</a> ) - 1U;</div>
+<div class="line"><a id="l00139" name="l00139"></a><span class="lineno">  139</span>      }</div>
+<div class="line"><a id="l00140" name="l00140"></a><span class="lineno">  140</span></div>
+<div class="line"><a id="l00146" name="l00146"></a><span class="lineno">  146</span>      <span class="keyword">namespace </span>utf8_validate {</div>
+<div class="line"><a id="l00147" name="l00147"></a><span class="lineno">  147</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> too_short = 1U &lt;&lt; 0U;</div>
+<div class="line"><a id="l00148" name="l00148"></a><span class="lineno">  148</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> too_long = 1U &lt;&lt; 1U;</div>
+<div class="line"><a id="l00149" name="l00149"></a><span class="lineno">  149</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> overlong_3 = 1U &lt;&lt; 2U;</div>
+<div class="line"><a id="l00150" name="l00150"></a><span class="lineno">  150</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> too_large = 1U &lt;&lt; 3U;</div>
+<div class="line"><a id="l00151" name="l00151"></a><span class="lineno">  151</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> surrogate = 1U &lt;&lt; 4U;</div>
+<div class="line"><a id="l00152" name="l00152"></a><span class="lineno">  152</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> overlong_2 = 1U &lt;&lt; 5U;</div>
+<div class="line"><a id="l00153" name="l00153"></a><span class="lineno">  153</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> too_large_1000 = 1U &lt;&lt; 6U;</div>
+<div class="line"><a id="l00154" name="l00154"></a><span class="lineno">  154</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> overlong_4 = 1U &lt;&lt; 6U;</div>
+<div class="line"><a id="l00155" name="l00155"></a><span class="lineno">  155</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> two_conts = 1U &lt;&lt; 7U;</div>
+<div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> carry = too_short | too_long | two_conts;</div>
+<div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span>        <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> large =</div>
+<div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span>          carry | too_large | too_large_1000;</div>
+<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span></div>
+<div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span>        <span class="keyword">alignas</span>( 16 ) <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> byte_1_high[16] = {</div>
+<div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span>          <span class="comment">// 0_______ ASCII</span></div>
+<div class="line"><a id="l00163" name="l00163"></a><span class="lineno">  163</span>          too_long,</div>
+<div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span>          too_long,</div>
+<div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span>          too_long,</div>
+<div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span>          too_long,</div>
+<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span>          too_long,</div>
+<div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span>          too_long,</div>
+<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>          too_long,</div>
+<div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span>          too_long,</div>
+<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>          <span class="comment">// 10______ continuation</span></div>
+<div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span>          two_conts,</div>
+<div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span>          two_conts,</div>
+<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>          two_conts,</div>
+<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span>          two_conts,</div>
+<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span>          <span class="comment">// 1100____ two byte lead, C0/C1 are overlong</span></div>
+<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>          too_short | overlong_2,</div>
+<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span>          <span class="comment">// 1101____ two byte lead</span></div>
+<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span>          too_short,</div>
+<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span>          <span class="comment">// 1110____ three byte lead</span></div>
+<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>          too_short | overlong_3 | surrogate,</div>
+<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>          <span class="comment">// 1111____ four byte lead</span></div>
+<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>          too_short | too_large | too_large_1000 | overlong_4 };</div>
+<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span></div>
+<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>        <span class="keyword">alignas</span>( 16 ) <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> byte_1_low[16] = {</div>
+<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>          carry | overlong_3 | overlong_2 | overlong_4, <span class="comment">// ____0000</span></div>
+<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span>          carry | overlong_2,                           <span class="comment">// ____0001</span></div>
+<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span>          carry,                                        <span class="comment">// ____0010</span></div>
+<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>          carry,                                        <span class="comment">// ____0011</span></div>
+<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span>          carry | too_large,                            <span class="comment">// ____0100</span></div>
+<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>          large,                                        <span class="comment">// ____0101</span></div>
+<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>          large,                                        <span class="comment">// ____0110</span></div>
+<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>          large,                                        <span class="comment">// ____0111</span></div>
+<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>          large,                                        <span class="comment">// ____1000</span></div>
+<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span>          large,                                        <span class="comment">// ____1001</span></div>
+<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>          large,                                        <span class="comment">// ____1010</span></div>
+<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>          large,                                        <span class="comment">// ____1011</span></div>
+<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span>          large,                                        <span class="comment">// ____1100</span></div>
+<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>          large | surrogate,                            <span class="comment">// ____1101</span></div>
+<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span>          large,                                        <span class="comment">// ____1110</span></div>
+<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span>          large };                                      <span class="comment">// ____1111</span></div>
+<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span></div>
+<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>        <span class="keyword">alignas</span>( 16 ) <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> byte_2_high[16] = {</div>
+<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span>          <span class="comment">// 0_______ ASCII</span></div>
+<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>          too_short,</div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>          too_short,</div>
+<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>          too_short,</div>
+<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>          too_short,</div>
+<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>          too_short,</div>
+<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>          too_short,</div>
+<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>          too_short,</div>
+<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span>          too_short,</div>
+<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span>          <span class="comment">// 1000____</span></div>
+<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>          too_long | overlong_2 | two_conts | overlong_3 | too_large_1000 |</div>
+<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>            overlong_4,</div>
+<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span>          <span class="comment">// 1001____</span></div>
+<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span>          too_long | overlong_2 | two_conts | overlong_3 | too_large,</div>
+<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>          <span class="comment">// 101_____</span></div>
+<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>          too_long | overlong_2 | two_conts | surrogate | too_large,</div>
+<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span>          too_long | overlong_2 | two_conts | surrogate | too_large,</div>
+<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>          <span class="comment">// 11______ lead</span></div>
+<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>          too_short,</div>
+<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>          too_short,</div>
+<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>          too_short,</div>
+<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>          too_short };</div>
+<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span></div>
+<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>        <span class="keyword">alignas</span>( 64 ) <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keyword">auto</span> incomplete_max = [] {</div>
+<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>          <span class="keyword">auto</span> result = std::array&lt;unsigned char, block_size&gt;{ };</div>
+<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>          <span class="keywordflow">for</span>( <span class="keyword">auto</span> &amp;c : result ) {</div>
+<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>            c = 0xFFU;</div>
+<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>          }</div>
+<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>          result[block_size - 3U] = 0xEFU;</div>
+<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>          result[block_size - 2U] = 0xDFU;</div>
+<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>          result[block_size - 1U] = 0xBFU;</div>
+<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>          <span class="keywordflow">return</span> result;</div>
+<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>        }( );</div>
+<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span></div>
+<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span>        <span class="keyword">alignas</span>( 64 ) <span class="keyword">inline</span> <span class="keyword">constexpr</span> <span class="keyword">auto</span> lane_window = [] {</div>
+<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>          <span class="keyword">auto</span> result = std::array&lt;unsigned char, block_size * 2U&gt;{ };</div>
+<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span>          <span class="keywordflow">for</span>( std::size_t n = block_size; <a class="code hl_enumvalue" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__serialize__options_8h_03_1_1options_1_1serialize__options.html#a2e0b615c5f7255dc0e1ee17e1b1f8204a7b8b965ad4bca0e41ab51de7b31363a1">n</a> &lt; block_size * 2U; ++<a class="code hl_enumvalue" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__serialize__options_8h_03_1_1options_1_1serialize__options.html#a2e0b615c5f7255dc0e1ee17e1b1f8204a7b8b965ad4bca0e41ab51de7b31363a1">n</a> ) {</div>
+<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span>            result[<a class="code hl_enumvalue" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__serialize__options_8h_03_1_1options_1_1serialize__options.html#a2e0b615c5f7255dc0e1ee17e1b1f8204a7b8b965ad4bca0e41ab51de7b31363a1">n</a>] = 0xFFU;</div>
+<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>          }</div>
+<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span>          <span class="keywordflow">return</span> result;</div>
+<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span>        }( );</div>
+<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span></div>
+<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>        [[nodiscard]] <span class="keyword">inline</span> byte_simd_t lanes_from( std::size_t n ) {</div>
+<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>          <span class="keywordflow">return</span> daw::simd::unchecked_load&lt;byte_simd_t&gt;(</div>
+<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>            daw::span( lane_window.data( ) + ( block_size - n ), block_size ) );</div>
+<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>        }</div>
+<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span> </div>
+<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span>        <span class="keyword">class </span>validator {</div>
+<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>          byte_simd_t m_error = byte_simd_t( 0 );</div>
+<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>          byte_simd_t m_previous = byte_simd_t( 0 );</div>
+<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span>          byte_simd_t m_incomplete = byte_simd_t( 0 );</div>
+<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span> </div>
+<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>        <span class="keyword">public</span>:</div>
+<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>          DAW_ATTRIB_INLINE <span class="keywordtype">void</span> check( byte_simd_t input ) {</div>
+<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span>            <span class="keywordflow">if</span>( ( input &amp; byte_simd_t( 0x80U ) ).is_zero( ) ) {</div>
+<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span>              <span class="comment">// A sequence left open by the previous block is cut short</span></div>
+<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>              m_error = m_error | m_incomplete;</div>
+<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>              m_incomplete = byte_simd_t( 0 );</div>
+<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span>              m_previous = input;</div>
+<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span>              <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span>            }</div>
+<div class="line"><a id="l00273" name="l00273"></a><span class="lineno">  273</span>            <span class="keyword">auto</span> <span class="keyword">const</span> prev1 = input.template prev&lt;1&gt;( m_previous );</div>
+<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span>            <span class="keyword">auto</span> <span class="keyword">const</span> special_cases =</div>
+<div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span>              prev1.template shr&lt;4&gt;( ).lookup16( byte_1_high ) &amp;</div>
+<div class="line"><a id="l00276" name="l00276"></a><span class="lineno">  276</span>              prev1.lookup16( byte_1_low ) &amp;</div>
+<div class="line"><a id="l00277" name="l00277"></a><span class="lineno">  277</span>              input.template shr&lt;4&gt;( ).lookup16( byte_2_high );</div>
+<div class="line"><a id="l00278" name="l00278"></a><span class="lineno">  278</span>            <span class="comment">// Lanes 2 or 3 after a three or four byte lead must be</span></div>
+<div class="line"><a id="l00279" name="l00279"></a><span class="lineno">  279</span>            <span class="comment">// continuations.  Only E0+ two back and F0+ three back are</span></div>
+<div class="line"><a id="l00280" name="l00280"></a><span class="lineno">  280</span>            <span class="comment">// left with the high bit set</span></div>
+<div class="line"><a id="l00281" name="l00281"></a><span class="lineno">  281</span>            <span class="keyword">auto</span> <span class="keyword">const</span> prev2 = input.template prev&lt;2&gt;( m_previous );</div>
+<div class="line"><a id="l00282" name="l00282"></a><span class="lineno">  282</span>            <span class="keyword">auto</span> <span class="keyword">const</span> prev3 = input.template prev&lt;3&gt;( m_previous );</div>
+<div class="line"><a id="l00283" name="l00283"></a><span class="lineno">  283</span>            <span class="keyword">auto</span> <span class="keyword">const</span> must_be_continuation =</div>
+<div class="line"><a id="l00284" name="l00284"></a><span class="lineno">  284</span>              ( sub_sat( prev2, byte_simd_t( 0xE0U - 0x80U ) ) |</div>
+<div class="line"><a id="l00285" name="l00285"></a><span class="lineno">  285</span>                sub_sat( prev3, byte_simd_t( 0xF0U - 0x80U ) ) ) &amp;</div>
+<div class="line"><a id="l00286" name="l00286"></a><span class="lineno">  286</span>              byte_simd_t( 0x80U );</div>
+<div class="line"><a id="l00287" name="l00287"></a><span class="lineno">  287</span>            m_error = m_error | ( must_be_continuation ^ special_cases );</div>
+<div class="line"><a id="l00288" name="l00288"></a><span class="lineno">  288</span>            m_incomplete =</div>
+<div class="line"><a id="l00289" name="l00289"></a><span class="lineno">  289</span>              sub_sat( input,</div>
+<div class="line"><a id="l00290" name="l00290"></a><span class="lineno">  290</span>                       daw::simd::unchecked_load&lt;byte_simd_t&gt;(</div>
+<div class="line"><a id="l00291" name="l00291"></a><span class="lineno">  291</span>                         daw::span( incomplete_max.data( ), block_size ) ) );</div>
+<div class="line"><a id="l00292" name="l00292"></a><span class="lineno">  292</span>            m_previous = input;</div>
+<div class="line"><a id="l00293" name="l00293"></a><span class="lineno">  293</span>          }</div>
+<div class="line"><a id="l00294" name="l00294"></a><span class="lineno">  294</span></div>
+<div class="line"><a id="l00297" name="l00297"></a><span class="lineno">  297</span>          [[nodiscard]] DAW_ATTRIB_INLINE <span class="keywordtype">bool</span> has_error( )<span class="keyword"> const </span>{</div>
+<div class="line"><a id="l00298" name="l00298"></a><span class="lineno">  298</span>            <span class="keywordflow">return</span> not m_error.is_zero( );</div>
+<div class="line"><a id="l00299" name="l00299"></a><span class="lineno">  299</span>          }</div>
+<div class="line"><a id="l00300" name="l00300"></a><span class="lineno">  300</span> </div>
+<div class="line"><a id="l00301" name="l00301"></a><span class="lineno">  301</span>          [[nodiscard]] <span class="keywordtype">bool</span> is_valid( )<span class="keyword"> const </span>{</div>
+<div class="line"><a id="l00302" name="l00302"></a><span class="lineno">  302</span>            <span class="keywordflow">return</span> ( m_error | m_incomplete ).is_zero( );</div>
+<div class="line"><a id="l00303" name="l00303"></a><span class="lineno">  303</span>          }</div>
+<div class="line"><a id="l00304" name="l00304"></a><span class="lineno">  304</span>        };</div>
+<div class="line"><a id="l00305" name="l00305"></a><span class="lineno">  305</span>      } <span class="comment">// namespace utf8_validate</span></div>
+<div class="line"><a id="l00306" name="l00306"></a><span class="lineno">  306</span></div>
+<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>      [[nodiscard]] <span class="keyword">inline</span> <span class="keywordtype">bool</span> is_valid_utf8( <span class="keywordtype">char</span> <span class="keyword">const</span> *first,</div>
+<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>                                               <span class="keywordtype">char</span> <span class="keyword">const</span> *last ) {</div>
+<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>        <span class="keyword">using namespace </span>utf8_validate;</div>
+<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>        <span class="keyword">auto</span> <span class="keyword">const</span> first_addr = <span class="keyword">reinterpret_cast&lt;</span>std::uintptr_t<span class="keyword">&gt;</span>( first );</div>
+<div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span>        <span class="keyword">auto</span> <span class="keyword">const</span> last_addr = <span class="keyword">reinterpret_cast&lt;</span>std::uintptr_t<span class="keyword">&gt;</span>( last );</div>
+<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span>        <span class="keyword">constexpr</span> <span class="keyword">auto</span> align_mask = ~std::uintptr_t{ block_size - 1U };</div>
+<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span>        <span class="keyword">auto</span> block_addr = first_addr &amp; align_mask;</div>
+<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span>        <span class="keyword">auto</span> <span class="keyword">const</span> last_block_addr = ( last_addr - 1U ) &amp; align_mask;</div>
+<div class="line"><a id="l00320" name="l00320"></a><span class="lineno">  320</span> </div>
+<div class="line"><a id="l00321" name="l00321"></a><span class="lineno">  321</span>        <span class="keyword">auto</span> v = validator( );</div>
+<div class="line"><a id="l00322" name="l00322"></a><span class="lineno">  322</span>        <span class="keyword">auto</span> input = daw::simd::load_aligned_block&lt;byte_simd_t&gt;(</div>
+<div class="line"><a id="l00323" name="l00323"></a><span class="lineno">  323</span>                       block_addr, first_addr, last_addr ) &amp;</div>
+<div class="line"><a id="l00324" name="l00324"></a><span class="lineno">  324</span>                     lanes_from( first_addr - block_addr );</div>
+<div class="line"><a id="l00325" name="l00325"></a><span class="lineno">  325</span>        <span class="keywordflow">while</span>( block_addr != last_block_addr ) {</div>
+<div class="line"><a id="l00326" name="l00326"></a><span class="lineno">  326</span>          v.check( input );</div>
+<div class="line"><a id="l00327" name="l00327"></a><span class="lineno">  327</span>          block_addr += block_size;</div>
+<div class="line"><a id="l00328" name="l00328"></a><span class="lineno">  328</span>          input = daw::simd::load_aligned_block&lt;byte_simd_t&gt;(</div>
+<div class="line"><a id="l00329" name="l00329"></a><span class="lineno">  329</span>            block_addr, first_addr, last_addr );</div>
+<div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span>        }</div>
+<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>        <span class="comment">// Lanes from last on are cleared</span></div>
+<div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span>        input = input &amp;</div>
+<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>                ( lanes_from( last_addr - block_addr ) ^ byte_simd_t( 0xFFU ) );</div>
+<div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>        v.check( input );</div>
+<div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span>        <span class="keywordflow">return</span> v.is_valid( );</div>
+<div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span>      }</div>
+<div class="line"><a id="l00337" name="l00337"></a><span class="lineno">  337</span></div>
+<div class="line"><a id="l00339" name="l00339"></a><span class="lineno">  339</span>      <span class="keyword">struct </span>fused_scan_result {</div>
+<div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span>        <span class="keyword">enum</span> kind_t : <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> { escapes, end, invalid };</div>
+<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span>        <span class="keywordtype">char</span> <span class="keyword">const</span> *block;</div>
+<div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span>        std::uint64_t mask;</div>
+<div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span>        kind_t kind;</div>
+<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>      };</div>
+<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span></div>
+<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>      [[nodiscard]] DAW_ATTRIB_INLINE fused_scan_result</div>
+<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>      fused_scan( <span class="keywordtype">char</span> <span class="keyword">const</span> *first, <span class="keywordtype">char</span> <span class="keyword">const</span> *last ) {</div>
+<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>        <span class="keyword">using namespace </span>utf8_validate;</div>
+<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>        <span class="keyword">constexpr</span> <span class="keyword">auto</span> align_mask = ~std::uintptr_t{ block_size - 1U };</div>
+<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>        <span class="keyword">auto</span> <span class="keyword">const</span> first_addr = <span class="keyword">reinterpret_cast&lt;</span>std::uintptr_t<span class="keyword">&gt;</span>( first );</div>
+<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>        <span class="keyword">auto</span> <span class="keyword">const</span> last_addr = <span class="keyword">reinterpret_cast&lt;</span>std::uintptr_t<span class="keyword">&gt;</span>( last );</div>
+<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>        <span class="keyword">auto</span> block_addr = first_addr &amp; align_mask;</div>
+<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>        <span class="keyword">auto</span> <span class="keyword">const</span> last_block_addr = ( last_addr - 1U ) &amp; align_mask;</div>
+<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>        <span class="keyword">auto</span> <span class="keyword">const</span> block_ptr = [&amp;] {</div>
+<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>          <span class="keywordflow">return</span> first + ( <span class="keyword">static_cast&lt;</span>std::ptrdiff_t<span class="keyword">&gt;</span>( block_addr ) -</div>
+<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>                           <span class="keyword">static_cast&lt;</span>std::ptrdiff_t<span class="keyword">&gt;</span>( first_addr ) );</div>
+<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>        };</div>
+<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>        <span class="keyword">auto</span> <span class="keyword">const</span> escape_bits = []( byte_simd_t input ) {</div>
+<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>          <span class="keywordflow">return</span> ( ( input ==</div>
+<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>                     byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( <span class="charliteral">&#39;&quot;&#39;</span> ) ) ) |</div>
+<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>                   ( input ==</div>
+<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>                     byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( <span class="charliteral">&#39;\\&#39;</span> ) ) ) |</div>
+<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>                   ( input &lt;=</div>
+<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>                     byte_simd_t( <span class="keyword">static_cast&lt;</span><span class="keywordtype">unsigned</span> <span class="keywordtype">char</span><span class="keyword">&gt;</span>( 0x1FU ) ) ) )</div>
+<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>            .to_ullong( );</div>
+<div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span>        };</div>
+<div class="line"><a id="l00378" name="l00378"></a><span class="lineno">  378</span> </div>
+<div class="line"><a id="l00379" name="l00379"></a><span class="lineno">  379</span>        <span class="keyword">auto</span> v = validator( );</div>
+<div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span>        <span class="keyword">auto</span> <span class="keyword">const</span> first_lane = first_addr - block_addr;</div>
+<div class="line"><a id="l00381" name="l00381"></a><span class="lineno">  381</span>        <span class="keyword">auto</span> range = ~std::uint64_t{ 0 } &lt;&lt; first_lane;</div>
+<div class="line"><a id="l00382" name="l00382"></a><span class="lineno">  382</span>        <span class="keyword">auto</span> input = daw::simd::load_aligned_block&lt;byte_simd_t&gt;(</div>
+<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span>                       block_addr, first_addr, last_addr ) &amp;</div>
+<div class="line"><a id="l00384" name="l00384"></a><span class="lineno">  384</span>                     lanes_from( first_lane );</div>
+<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span>        <span class="keywordflow">while</span>( block_addr != last_block_addr ) {</div>
+<div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span>          v.check( input );</div>
+<div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span>          <span class="keywordflow">if</span>( <span class="keyword">auto</span> <span class="keyword">const</span> m = escape_bits( input ) &amp; range; m != 0 ) {</div>
+<div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span>            <span class="keywordflow">if</span>( v.has_error( ) )</div>
+<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span>              DAW_UNLIKELY_BRANCH {</div>
+<div class="line"><a id="l00390" name="l00390"></a><span class="lineno">  390</span>                <span class="keywordflow">return</span> { <span class="keyword">nullptr</span>, 0, fused_scan_result::invalid };</div>
+<div class="line"><a id="l00391" name="l00391"></a><span class="lineno">  391</span>              }</div>
+<div class="line"><a id="l00392" name="l00392"></a><span class="lineno">  392</span>            <span class="keywordflow">return</span> { block_ptr( ), m, fused_scan_result::escapes };</div>
+<div class="line"><a id="l00393" name="l00393"></a><span class="lineno">  393</span>          }</div>
+<div class="line"><a id="l00394" name="l00394"></a><span class="lineno">  394</span>          block_addr += block_size;</div>
+<div class="line"><a id="l00395" name="l00395"></a><span class="lineno">  395</span>          range = ~std::uint64_t{ 0 };</div>
+<div class="line"><a id="l00396" name="l00396"></a><span class="lineno">  396</span>          input = daw::simd::load_aligned_block&lt;byte_simd_t&gt;(</div>
+<div class="line"><a id="l00397" name="l00397"></a><span class="lineno">  397</span>            block_addr, first_addr, last_addr );</div>
+<div class="line"><a id="l00398" name="l00398"></a><span class="lineno">  398</span>        }</div>
+<div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span>        <span class="keyword">auto</span> <span class="keyword">const</span> end_lane = last_addr - block_addr;</div>
+<div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span>        input = input &amp; ( lanes_from( end_lane ) ^ byte_simd_t( 0xFFU ) );</div>
+<div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span>        range &amp;= low_bits( end_lane );</div>
+<div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>        v.check( input );</div>
+<div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span>        <span class="keywordflow">if</span>( <span class="keyword">auto</span> <span class="keyword">const</span> m = escape_bits( input ) &amp; range; m != 0 ) {</div>
+<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>          <span class="keywordflow">if</span>( v.has_error( ) )</div>
+<div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span>            DAW_UNLIKELY_BRANCH {</div>
+<div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span>              <span class="keywordflow">return</span> { <span class="keyword">nullptr</span>, 0, fused_scan_result::invalid };</div>
+<div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>            }</div>
+<div class="line"><a id="l00408" name="l00408"></a><span class="lineno">  408</span>          <span class="keywordflow">return</span> { block_ptr( ), m, fused_scan_result::escapes };</div>
+<div class="line"><a id="l00409" name="l00409"></a><span class="lineno">  409</span>        }</div>
+<div class="line"><a id="l00410" name="l00410"></a><span class="lineno">  410</span>        <span class="keywordflow">if</span>( not v.is_valid( ) )</div>
+<div class="line"><a id="l00411" name="l00411"></a><span class="lineno">  411</span>          DAW_UNLIKELY_BRANCH {</div>
+<div class="line"><a id="l00412" name="l00412"></a><span class="lineno">  412</span>            <span class="keywordflow">return</span> { <span class="keyword">nullptr</span>, 0, fused_scan_result::invalid };</div>
+<div class="line"><a id="l00413" name="l00413"></a><span class="lineno">  413</span>          }</div>
+<div class="line"><a id="l00414" name="l00414"></a><span class="lineno">  414</span>        <span class="keywordflow">return</span> { <span class="keyword">nullptr</span>, 0, fused_scan_result::end };</div>
+<div class="line"><a id="l00415" name="l00415"></a><span class="lineno">  415</span>      }</div>
+<div class="line"><a id="l00416" name="l00416"></a><span class="lineno">  416</span>    } <span class="comment">// namespace json_details::serialize_string_simd</span></div>
+<div class="line"><a id="l00417" name="l00417"></a><span class="lineno">  417</span>  } <span class="comment">// namespace DAW_JSON_VER</span></div>
+<div class="line"><a id="l00418" name="l00418"></a><span class="lineno">  418</span>} <span class="comment">// namespace daw::json</span></div>
+<div class="line"><a id="l00419" name="l00419"></a><span class="lineno">  419</span> </div>
+<div class="line"><a id="l00420" name="l00420"></a><span class="lineno">  420</span><span class="preprocessor">#endif</span></div>
+<div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__serialize__options_8h_03_1_1options_1_1serialize__options_html_a2e0b615c5f7255dc0e1ee17e1b1f8204a7b8b965ad4bca0e41ab51de7b31363a1"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__serialize__options_8h_03_1_1options_1_1serialize__options.html#a2e0b615c5f7255dc0e1ee17e1b1f8204a7b8b965ad4bca0e41ab51de7b31363a1">daw::json::anonymous_namespace{daw_json_serialize_options.h}::options::serialize_options::NewLineDelimiter::n</a></div><div class="ttdeci">@ n</div><div class="ttdef"><b>Definition</b> <a href="daw__json__serialize__options_8h_source.html#l00079">daw_json_serialize_options.h:79</a></div></div>
 <div class="ttc" id="anamespacedaw_1_1json_html"><div class="ttname"><a href="namespacedaw_1_1json.html">daw::json</a></div><div class="ttdoc">string_writer grows its string with resize_and_overwrite, leaving the new bytes uninitialized,...</div><div class="ttdef"><b>Definition</b> <a href="daw__container__traits_8h_source.html#l00024">daw_container_traits.h:24</a></div></div>
 <div class="ttc" id="aversion_8h_html"><div class="ttname"><a href="version_8h.html">version.h</a></div></div>
 <div class="ttc" id="aversion_8h_html_a2f2fb61b85313c7d8d05a24bc00fbf15"><div class="ttname"><a href="version_8h.html#a2f2fb61b85313c7d8d05a24bc00fbf15">DAW_JSON_VER</a></div><div class="ttdeci">#define DAW_JSON_VER</div><div class="ttdoc">The version string used in namespace definitions. Must be a valid namespace name.</div><div class="ttdef"><b>Definition</b> <a href="version_8h_source.html#l00020">version.h:20</a></div></div>

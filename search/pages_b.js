@@ -1,14 +1,20 @@
 var searchData=
 [
-  ['data_0',['Unknown JSON Data',['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html#autotoc_md219',1,'']]],
-  ['date_1',['This is currently out of date',['../md_docs_2cookbook_2automated__code__generation.html#autotoc_md12',1,'']]],
-  ['dates_20and_20times_2',['Dates and Times',['../md_docs_2cookbook_2dates.html',1,'']]],
-  ['datetime_3',['Microsoft AJAX DateTime.',['../md_docs_2cookbook_2dates.html#autotoc_md35',1,'']]],
-  ['daw_20json_20link_4',['DAW JSON Link',['../index.html',1,'']]],
-  ['deduction_20concepts_5',['Deduction concepts',['../dir_650806f11cf219da04f9ef359f05497f.html#autotoc_md0',1,'']]],
-  ['default_6',['Default',['../md_docs_2cookbook_2member__options.html#autotoc_md111',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md114',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md117',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md122',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md125',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md130',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md134',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md137',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md141',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md144',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md148',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md159',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md162',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md165',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md168',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md171',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md175',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md178',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md181',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md184',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md187',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md189',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md192',1,'Default']]],
-  ['default_7',['Specifying the classes default',['../md_docs_2cookbook_2class.html#autotoc_md21',1,'']]],
-  ['default_20full_20parsing_20of_20json_20numbers_20eg_20real_20numbers_8',['Default, full parsing of JSON numbers (eg real numbers).',['../md_docs_2cookbook_2numbers.html#autotoc_md151',1,'']]],
-  ['delayed_20parsing_9',['Delayed Parsing',['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html#autotoc_md220',1,'Delayed Parsing'],['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html',1,'Unknown Types and Delayed Parsing']]],
-  ['describe_20adapter_10',['Boost.Describe adapter',['../md_docs_2cookbook_2reflection.html#autotoc_md207',1,'']]]
+  ['ignoring_20members_0',['Ignoring members',['../md_docs_2cookbook_2reflection.html#autotoc_md205',1,'']]],
+  ['important_20note_3a_1',['Important note:',['../md_docs_2cookbook_2variant.html#autotoc_md224',1,'']]],
+  ['in_20_5fno_5fname_2',['Unnamed mappings end in &lt;span class=&quot;tt&quot;&gt;_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md107',1,'']]],
+  ['in_20_5fnull_3',['Nullable mappings end in &lt;span class=&quot;tt&quot;&gt;_null&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md106',1,'']]],
+  ['in_20c_4',['Fast JSON serialization and parsing in C++',['../index.html#autotoc_md228',1,'']]],
+  ['including_20non_20public_20members_5',['Including non-public members',['../md_docs_2cookbook_2reflection.html#autotoc_md206',1,'']]],
+  ['incremental_20json_20writer_6',['Incremental JSON Writer',['../md_docs_2cookbook_2json__writer.html',1,'']]],
+  ['indentationtype_7',['&lt;span class=&quot;tt&quot;&gt;IndentationType&lt;/span&gt;',['../md_docs_2cookbook_2output__options.html#autotoc_md161',1,'']]],
+  ['indexes_8',['Specifying array indexes',['../md_docs_2cookbook_2parsing__individual__members.html#autotoc_md195',1,'']]],
+  ['individual_20members_9',['Parsing Individual Members',['../md_docs_2cookbook_2parsing__individual__members.html',1,'']]],
+  ['inserting_20and_20extracting_20raw_20json_10',['Inserting and Extracting Raw JSON',['../md_docs_2cookbook_2inserting__extracting__raw__json.html',1,'']]],
+  ['int_11',['Simple Array of int',['../md_docs_2cookbook_2array.html#autotoc_md4',1,'']]],
+  ['interoperating_20with_20another_20json_20library_12',['Interoperating with another JSON library',['../md_docs_2cookbook_2inserting__extracting__raw__json.html#autotoc_md44',1,'']]],
+  ['invalid_20utf_208_13',['Invalid UTF-8',['../md_docs_2cookbook_2strings.html#autotoc_md216',1,'']]],
+  ['invariants_20and_20errors_14',['Invariants and errors',['../md_docs_2cookbook_2submember.html#autotoc_md218',1,'']]],
+  ['is_20currently_20out_20of_20date_15',['This is currently out of date',['../md_docs_2cookbook_2automated__code__generation.html#autotoc_md12',1,'']]],
+  ['iso_208601_20timestamps_16',['ISO 8601 Timestamps',['../md_docs_2cookbook_2dates.html#autotoc_md32',1,'']]]
 ];

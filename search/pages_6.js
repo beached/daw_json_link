@@ -1,7 +1,14 @@
 var searchData=
 [
-  ['8_0',['Invalid UTF-8',['../md_docs_2cookbook_2strings.html#autotoc_md215',1,'']]],
-  ['80ghz_1',['2017 Macbook Air. 8GB Ram Intel(R) Core(TM) i5-5350U CPU @ 1.80GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md227',1,'']]],
-  ['8601_20timestamps_2',['ISO 8601 Timestamps',['../md_docs_2cookbook_2dates.html#autotoc_md32',1,'']]],
-  ['8gb_20ram_20intel_20r_20core_20tm_20i5_205350u_20cpu_201_2080ghz_3',['2017 Macbook Air. 8GB Ram Intel(R) Core(TM) i5-5350U CPU @ 1.80GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md227',1,'']]]
+  ['data_0',['Unknown JSON Data',['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html#autotoc_md220',1,'']]],
+  ['date_1',['This is currently out of date',['../md_docs_2cookbook_2automated__code__generation.html#autotoc_md12',1,'']]],
+  ['dates_20and_20times_2',['Dates and Times',['../md_docs_2cookbook_2dates.html',1,'']]],
+  ['datetime_3',['Microsoft AJAX DateTime.',['../md_docs_2cookbook_2dates.html#autotoc_md35',1,'']]],
+  ['daw_20json_20link_4',['DAW JSON Link',['../index.html',1,'']]],
+  ['deduction_20concepts_5',['Deduction concepts',['../dir_650806f11cf219da04f9ef359f05497f.html#autotoc_md0',1,'']]],
+  ['default_6',['Default',['../md_docs_2cookbook_2member__options.html#autotoc_md112',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md115',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md118',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md123',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md126',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md131',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md135',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md138',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md142',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md145',1,'Default'],['../md_docs_2cookbook_2member__options.html#autotoc_md149',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md160',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md163',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md166',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md169',1,'Default'],['../md_docs_2cookbook_2output__options.html#autotoc_md172',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md176',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md179',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md182',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md185',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md188',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md190',1,'Default'],['../md_docs_2cookbook_2parser__policies.html#autotoc_md193',1,'Default']]],
+  ['default_7',['Specifying the classes default',['../md_docs_2cookbook_2class.html#autotoc_md21',1,'']]],
+  ['default_20full_20parsing_20of_20json_20numbers_20eg_20real_20numbers_8',['Default, full parsing of JSON numbers (eg real numbers).',['../md_docs_2cookbook_2numbers.html#autotoc_md152',1,'']]],
+  ['delayed_20parsing_9',['Delayed Parsing',['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html#autotoc_md221',1,'Delayed Parsing'],['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html',1,'Unknown Types and Delayed Parsing']]],
+  ['describe_20adapter_10',['Boost.Describe adapter',['../md_docs_2cookbook_2reflection.html#autotoc_md208',1,'']]]
 ];

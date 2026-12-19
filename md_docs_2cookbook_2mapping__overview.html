@@ -75,75 +75,75 @@ $(function() {
   <div class="headertitle"><div class="title">Mapping Types </div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md79"></a></p>
+<div class="textblock"><p><a class="anchor" id="autotoc_md80"></a></p>
 <p>The highlighted mappings below are in the <span class="tt"><a class="el" href="namespacedaw_1_1json.html" title="string_writer grows its string with resize_and_overwrite, leaving the new bytes uninitialized,...">daw::json</a></span> namespace.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md80"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md81"></a>
 <span class="tt">json_link</span></h2>
 <p>Uses deduced type mappings to determine the mapping type to use. This is also useful in systems with generic types or reflection(future or simulated). The <span class="tt"><a class="el" href="daw__json__link__describe_8h.html">daw_json_link_describe.h</a></span>(Uses Boost.Describe for class members) and <span class="tt"><a class="el" href="daw__json__boost__pfr__mapping_8h.html">daw_json_boost_pfr_mapping.h</a></span>(Uses Boost PFR library to get type members) use this mapping type.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md81"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md82"></a>
 <span class="tt">json_array</span></h2>
 <p>Maps JSON arrays to C++ container types.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md82"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md83"></a>
 <span class="tt">json_sized_array</span></h2>
 <p>Maps JSON arrays/size member to C++ container types. This allows easier mapping to types like <span class="tt">unique_ptr</span>. Precautions should be taken that the input is trusted or validated in the Constructor type to prevent resource exhaustion.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md83"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md84"></a>
 <span class="tt">json_bool</span></h2>
 <p>Maps JSON boolean values to C++ boolean/integral types.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md84"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md85"></a>
 <span class="tt">json_class</span></h2>
 <p>Maps JSON objects/types to C++ types with a <span class="tt"><a class="el" href="structdaw_1_1json_1_1anonymous__namespace_02daw__json__data__contract_8h_03_1_1json__data__contract.html" title="Mapping class for JSON data structures to C++. It must be specialized in order to parse to a user cla...">daw::json::json_data_contract</a></span> mapping</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md85"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md86"></a>
 <span class="tt">json_custom</span></h2>
 <p>Maps JSON strings/literals to C++ types that don't fit. See <a class="el" href="md_docs_2cookbook_2custom__types.html">Custom Types and Output</a> for converter and option examples.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md86"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md87"></a>
 <span class="tt">json_custom_lit</span></h2>
 <p>A helper for <span class="tt">json_custom</span> for mapping to the non-string types</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md87"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md88"></a>
 <span class="tt">json_date</span></h2>
 <p>Maps JSON strings in iso8601 timestamp to values to C++ <span class="tt">std::chrono::time_point</span> types.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md88"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md89"></a>
 <span class="tt">json_key_value</span></h2>
 <p>Maps JSON objects to C++ containers like maps or vector of pairs.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md89"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md90"></a>
 <span class="tt">json_key_value_array</span></h2>
 <p>Maps JSON array of objects with key/value members to C++ containers</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md90"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md91"></a>
 <span class="tt">json_nullable</span></h2>
 <p>Maps JSON values that can be null to Nullable C++ std::optional or pointer like types. The <span class="tt">_null</span> variants of other mappings can help with this. Types are required to be Nullable via <span class="tt">daw::json::concepts::nullable_value_traits&lt;T&gt;</span>.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md91"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md92"></a>
 <span class="tt">json_number</span></h2>
 <p>Maps JSON number values to C++ arithmetic/bool/enum types.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md92"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md93"></a>
 <span class="tt">json_checked_number</span></h2>
 <p>Maps JSON number values to C++ arithmetic/bool/enum types but the value is checked for narrowing.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md93"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md94"></a>
 <span class="tt">json_raw</span></h2>
 <p>Maps and JSON value to a C++ type. The constructor must take a character/size range and to_json_data returns raw JSON.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md94"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md95"></a>
 <span class="tt">json_string</span></h2>
 <p>Maps JSON string values to C++ string types. The string type will need to own the character range they construct(no string_view).</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md95"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md96"></a>
 <span class="tt">json_string_raw</span></h2>
 <p>Maps JSON string values to C++ string types without processing. This allows for <span class="tt">string_view</span> mappings.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md96"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md97"></a>
 <span class="tt">json_submember</span></h2>
 <p>Maps a C++ member to a value below a named JSON object or array member. The relative path is searched while parsing. Serialization reconstructs the minimal path and supports only array index <span class="tt">[0]</span>. See <a class="el" href="md_docs_2cookbook_2submember.html">Submember Mappings</a> for its invariants and error behavior.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md97"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md98"></a>
 <span class="tt">json_tuple</span></h2>
 <p>Maps JSON tuples/arrays/heterogeneous arrays to C++ class types. This requires that the order is significant. This is useful to save space because member names are not needed.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md98"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md99"></a>
 <span class="tt">json_value</span></h2>
 <p>General-purpose mapping for JSON values where the type may not be predetermined.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md99"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md100"></a>
 <span class="tt">json_variant</span></h2>
 <p>Maps JSON values that may be one of several types to C++ type(s). Because there is no logic specified to determine the type, only one each of JSON string, boolean, object, number, or array are allowed.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md100"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md101"></a>
 <span class="tt">json_tagged_variant</span></h2>
 <p>Maps JSON values that may be one of serveral types to C++ type(s). A switcher type that inspects another member to determine which alternative is required.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md101"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md102"></a>
 <span class="tt">json_intrusive_variant</span></h2>
 <p>Maps JSON values that may be one of serveral types to C++ type(s). A switcher type that inspects a sub member to determine which alternative is required.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md102"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md103"></a>
 Mapping Template Parameters</h1>
 <p>Named mappings use the JSON member name as their first template parameter. The remaining parameters are summarized below; parameters shown with <span class="tt">= ...</span> have defaults. <span class="tt">use_default</span> asks the library to deduce the mapping or use its standard constructor.</p>
 <table class="markdownTable">
@@ -195,21 +195,21 @@ Mapping Template Parameters</h1>
 <p><span class="tt">Options</span> is an encoded <span class="tt">json_options_t</span> value. Build it with the setter for the mapping family: <span class="tt">options::number_opt</span>, <span class="tt">fp_opt</span>, <span class="tt">bool_opt</span>, <span class="tt">string_opt</span>, <span class="tt">string_raw_opt</span>, or <span class="tt">json_custom_opt</span>. The available flags and defaults are listed in <a class="el" href="md_docs_2cookbook_2member__options.html">Member Options/Type Options</a>.</p>
 <p><span class="tt">JsonElement</span>, <span class="tt">JsonValueType</span>, <span class="tt">JsonKeyType</span>, <span class="tt">JsonTupleTypesList</span>, and <span class="tt">JsonElements</span> accept explicit mappings when deduction is not appropriate. Array elements and object keys/values use unnamed mappings such as <span class="tt">json_number_no_name&lt;int&gt;</span>.</p>
 <p><span class="tt">Constructor</span> is a callable used in place of the standard construction step. For scalar mappings it accepts the parsed scalar. Container and class mappings use the arguments described by that mapping's declaration. Nullable mappings use it to construct the outer nullable result.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md103"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md104"></a>
 Nullable convenience mappings</h2>
 <p>Named aliases ending in <span class="tt">_null</span> add this parameter before <span class="tt">Constructor</span>:</p>
 <div class="fragment"><div class="line">JsonNullable NullableType = JsonNullable::Nullable</div>
 </div><!-- fragment --><p>Their value type is the wrapped/nullable type, such as <span class="tt">std::optional&lt;int&gt;</span>. <span class="tt">JsonNullable::Nullable</span> permits an empty class member to be omitted; <span class="tt">JsonNullable::NullVisible</span> emits that member as <span class="tt">null</span>. See <a class="el" href="md_docs_2cookbook_2json__nullable.html">Nullable JSON Values</a>.</p>
 <p>Unnamed nullable aliases ending in <span class="tt">_null_no_name</span> always preserve an empty value as the JSON literal <span class="tt">null</span>, because an array element or root value cannot be omitted. They therefore do not expose a <span class="tt">JsonNullable</span> parameter.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md104"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md105"></a>
 Understanding _null and _no_name Variants</h1>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md105"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md106"></a>
 Nullable mappings end in <span class="tt">_null</span></h2>
 <p>The <span class="tt">_null</span> variant allows the mapped value to be nullable. Useful when the JSON field may or may not be present. The wrapped C++ type is supplied explicitly and may be <span class="tt">std::optional</span>, a smart pointer, or another type satisfying the nullable-value requirements.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md106"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md107"></a>
 Unnamed mappings end in <span class="tt">_no_name</span></h2>
 <p>The <span class="tt">_no_name</span> variant implies the JSON field does not have a named key in the serialized output. Typically used for JSON arrays or when the field names are not necessary. These mappings provide robust and flexible ways to handle different JSON structures and types seamlessly within C++ using daw_json_link.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md107"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md108"></a>
 Unnamed nullable mappings <span class="tt">_null_no_name</span></h2>
 <p>The <span class="tt">_null_no_name</span> variants combine a nullable type without a name. Empty values serialize as <span class="tt">null</span>. </p>
 </div></div><!-- contents -->

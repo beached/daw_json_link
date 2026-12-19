@@ -75,7 +75,7 @@ $(function() {
   <div class="headertitle"><div class="title">Readable Values </div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md149"></a></p>
+<div class="textblock"><p><a class="anchor" id="autotoc_md150"></a></p>
 <p>A nullable value is also called and option type or readable type. This includes std::optional, std::unique_ptr, std::shared_ptr, and pointers. In order to use them without a custom Constructor type for each mapping, or in deduced situations (<span class="tt">json_link&lt;...&gt;</span>) they must be mapped via the <span class="tt">daw::nullable_value_traits</span> type mapping.</p>
 <p>A specialization must have the following, assuming T is the specialized type(e.g <span class="tt">std::optional&lt;int&gt;</span>):</p><ul>
 <li><span class="tt">value_type</span> type alias to the inner type. e.g ( <span class="tt">std::optional&lt;U&gt;</span> -&gt; <span class="tt">U</span> )</li>

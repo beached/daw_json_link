@@ -75,9 +75,9 @@ $(function() {
   <div class="headertitle"><div class="title">Strings </div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md208"></a></p>
+<div class="textblock"><p><a class="anchor" id="autotoc_md209"></a></p>
 <p>JSON natively encodes strings. There are two options for mapping them to C++ data structures, fully processed and raw strings. Raw strings only find the end of the string and do not change the underlying values.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md209"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md210"></a>
 Escaped</h1>
 <div class="fragment"><div class="line">{</div>
 <div class="line">  &quot;uris&quot;: [</div>
@@ -122,7 +122,7 @@ Escaped</h1>
 <div class="line">  };</div>
 <div class="line">}</div>
 <div class="ttc" id="anamespacedaw_1_1json_html"><div class="ttname"><a href="namespacedaw_1_1json.html">daw::json</a></div><div class="ttdoc">string_writer grows its string with resize_and_overwrite, leaving the new bytes uninitialized,...</div><div class="ttdef"><b>Definition</b> <a href="daw__container__traits_8h_source.html#l00024">daw_container_traits.h:24</a></div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md210"></a>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md211"></a>
 Trusted, already-escaped strings</h1>
 <p>By default, <span class="tt">json_string</span> validates UTF-8 and escapes the value during serialization. When an application can guarantee that a value is valid UTF-8 and is already escaped as JSON string content, the <span class="tt">EscapeValidUTF8::AssumeValid</span> mapping option writes those bytes directly:</p>
 <div class="fragment"><div class="line"><span class="keyword">struct </span>WebData {</div>
@@ -146,7 +146,7 @@ Trusted, already-escaped strings</h1>
 <div class="line">}</div>
 </div><!-- fragment --><p>For example, a value containing the bytes <span class="tt">already escaped: \"quoted\\"</span> is safe for this mapping because its quotation marks already have JSON escape characters. A value containing unescaped quotation marks is not safe and can produce invalid JSON.</p>
 <p>This option affects serialization only. <span class="tt">from_json</span> continues to decode and unescape a <span class="tt">json_string</span> normally. Consequently, a value produced by parsing must not automatically be treated as suitable for <span class="tt">AssumeValid</span>; the application must establish that it is already escaped before serializing it. The default <span class="tt">EscapeValidUTF8::Validate</span> behavior should be used whenever that guarantee is unavailable.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md211"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md212"></a>
 Raw strings</h1>
 <p>Raw strings are useful where we don't want to process the strings, we know they will never be escaped, or we do not require processing. A raw string, is also simpler in that it only requires a constructor that requires a pointer and size, like <span class="tt">std::string_view</span> or <span class="tt">std::string</span>. <br  />
  </p><div class="fragment"><div class="line">{</div>
@@ -192,7 +192,7 @@ Raw strings</h1>
 <div class="line">  };</div>
 <div class="line">}</div>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_af4ebb7040ec77abb7b46d2d3a2e7a2ee"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#af4ebb7040ec77abb7b46d2d3a2e7a2ee">daw::json::anonymous_namespace{daw_json_link_types.h}::json_string_raw_no_name</a></div><div class="ttdeci">json_base::json_string_raw&lt; T, Options, Constructor &gt; json_string_raw_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00874">daw_json_link_types.h:874</a></div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md212"></a>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md213"></a>
 Serializing strings without a mapping</h1>
 <p><span class="tt">to_json</span>, <span class="tt">to_json_array</span>, and <span class="tt">json_writer</span> can serialize values that have no <span class="tt">json_data_contract</span>. Because these values did not come from parsing, string values are always escaped. A <span class="tt">std::string_view</span> is deduced as a raw string only inside a <span class="tt">json_data_contract</span>, where it holds the still-escaped text from the parsed document (see <a class="el" href="md_docs_2cookbook_2mapping__deduction.html">Mapping Deduction</a>).</p>
 <p>Character types are handled before deduction:</p>
@@ -241,7 +241,7 @@ Serializing strings without a mapping</h1>
 <td class="markdownTableBodyNone"><span class="tt">to_json( ptrs )</span>  </td><td class="markdownTableBodyNone"><span class="tt">[65,null]</span>  </td></tr>
 </table>
 <p>Character pointers are only converted when passed directly. Inside a container they are deduced as a nullable <span class="tt">char</span>, so <span class="tt">to_json( ptrs )</span> writes the first character's code.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md213"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md214"></a>
 Containers of character pointers</h2>
 <p>To write a container of character pointers as strings, map the element explicitly as a nullable string. A <span class="tt">nullptr</span> element is written as <span class="tt">null</span>.</p>
 <div class="fragment"><div class="line"><span class="keyword">using </span>char_ptr_string = <a class="code hl_typedef" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#af29bfea8a2d42c20218f98afde541395">daw::json::json_nullable_no_name</a>&lt;</div>
@@ -284,7 +284,7 @@ cannot be constructed from a parsed string.
 Alternatively, use a container of &lt;tt&gt;std::string_view&lt;/tt&gt; or write the elements with
 &lt;tt&gt;json_writer::write_array_values&lt;/tt&gt;.
 
-@subsection autotoc_md214 Already escaped values
+@subsection autotoc_md215 Already escaped values
 
 Passing an explicit raw mapping writes the value as-is. The value must already
 be valid, escaped JSON string content.
@@ -318,7 +318,7 @@ using raw = json_string_raw_no_name&lt;daw::string_view&gt;;
 member of a contract, &lt;tt&gt;json_link\&lt;\"c\", char\&gt;&lt;/tt&gt;, remains a number:
 &lt;tt&gt;to_json( CharMember{ 'z' } )&lt;/tt&gt; writes &lt;tt&gt;{\"c\":122}&lt;/tt&gt;.
 
-@subsection autotoc_md215 Invalid UTF-8
+@subsection autotoc_md216 Invalid UTF-8
 
 With the default &lt;tt&gt;RestrictedStringOutput::ErrorInvalidUTF8&lt;/tt&gt; output option,
 valid UTF-8 is written unchanged and invalid UTF-8 is an error.

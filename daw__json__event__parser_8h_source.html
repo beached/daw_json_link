@@ -424,9 +424,9 @@ $(function() {
 <div class="line"><a id="l00328" name="l00328"></a><span class="lineno">  328</span>        <a class="code hl_typedef" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__parse__policy_8h_03.html#a20bf656884858f75805d4f5ef9802dee">TryDefaultParsePolicy&lt;typename BasicParsePolicy&lt;P, A&gt;</a>::</div>
 <div class="line"><a id="l00329" name="l00329"></a><span class="lineno">  329</span>                                template SetPolicyOptions&lt;ParseFlags...&gt;&gt;;</div>
 <div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span> </div>
-<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>      <span class="keyword">using </span>iterator =</div>
+<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>      <span class="keyword">using </span>value_iterator =</div>
 <div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span>        <a class="code hl_struct" href="structdaw_1_1json_1_1anonymous__namespace_02daw__json__value_8h_03_1_1basic__json__value__iterator.html">basic_json_value_iterator</a>&lt;ParseState::policy_flags( ), A&gt;;</div>
-<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>      <span class="keyword">using </span>json_value_t = <span class="keyword">typename</span> iterator::json_pair;</div>
+<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>      <span class="keyword">using </span>json_value_t = <span class="keyword">typename</span> value_iterator::json_pair;</div>
 <div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>      <span class="keyword">using </span>stack_value_t =</div>
 <div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span>        <a class="code hl_struct" href="structdaw_1_1json_1_1anonymous__namespace_02daw__json__event__parser_8h_03_1_1_json_event_parser_stack_value.html">JsonEventParserStackValue</a>&lt;ParseState::policy_flags( ), A&gt;;</div>
 <div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span>      <span class="keyword">auto</span> jvalue = <a class="code hl_struct" href="structdaw_1_1json_1_1anonymous__namespace_02daw__json__value_8h_03_1_1basic__json__value.html">basic_json_value</a>( bjv );</div>
@@ -498,7 +498,7 @@ $(function() {
 <div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>            ErrorReason::MaxDepthExceeded );</div>
 <div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span>          parent_stack.push_back(</div>
 <div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>            { StackParseStateType::Array,</div>
-<div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span>              std::pair&lt;iterator, iterator&gt;( jv.begin( ), jv.end( ) ) } );</div>
+<div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span>              std::pair&lt;value_iterator, value_iterator&gt;( jv.begin( ), jv.end( ) ) } );</div>
 <div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span>          <span class="keywordflow">if</span>( result.value == json_parse_handler_result::SkipClassArray ) {</div>
 <div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>            <span class="comment">// Skip only the array that just opened, its end event still fires</span></div>
 <div class="line"><a id="l00408" name="l00408"></a><span class="lineno">  408</span>            move_to_last( );</div>
@@ -517,7 +517,7 @@ $(function() {
 <div class="line"><a id="l00421" name="l00421"></a><span class="lineno">  421</span>            ErrorReason::MaxDepthExceeded );</div>
 <div class="line"><a id="l00422" name="l00422"></a><span class="lineno">  422</span>          parent_stack.push_back(</div>
 <div class="line"><a id="l00423" name="l00423"></a><span class="lineno">  423</span>            { StackParseStateType::Class,</div>
-<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span>              std::pair&lt;iterator, iterator&gt;( jv.begin( ), jv.end( ) ) } );</div>
+<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span>              std::pair&lt;value_iterator, value_iterator&gt;( jv.begin( ), jv.end( ) ) } );</div>
 <div class="line"><a id="l00425" name="l00425"></a><span class="lineno">  425</span>          <span class="keywordflow">if</span>( result.value == json_parse_handler_result::SkipClassArray ) {</div>
 <div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span>            <span class="comment">// Skip only the class that just opened, its end event still fires</span></div>
 <div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span>            move_to_last( );</div>
@@ -596,7 +596,7 @@ $(function() {
 <div class="line"><a id="l00500" name="l00500"></a><span class="lineno">  500</span>      <span class="comment">// been walked, whose closing bracket is at child_end.  Skipping the</span></div>
 <div class="line"><a id="l00501" name="l00501"></a><span class="lineno">  501</span>      <span class="comment">// child again with operator++ would read it twice, and would find an</span></div>
 <div class="line"><a id="l00502" name="l00502"></a><span class="lineno">  502</span>      <span class="comment">// error in it before any of its events fired</span></div>
-<div class="line"><a id="l00503" name="l00503"></a><span class="lineno">  503</span>      <span class="keyword">auto</span> <span class="keyword">const</span> move_parent_past_child = [&amp;]( iterator <span class="keyword">const</span> &amp;child_end ) {</div>
+<div class="line"><a id="l00503" name="l00503"></a><span class="lineno">  503</span>      <span class="keyword">auto</span> <span class="keyword">const</span> move_parent_past_child = [&amp;]( value_iterator <span class="keyword">const</span> &amp;child_end ) {</div>
 <div class="line"><a id="l00504" name="l00504"></a><span class="lineno">  504</span>        <span class="keywordflow">if</span>( parent_stack.empty( ) ) {</div>
 <div class="line"><a id="l00505" name="l00505"></a><span class="lineno">  505</span>          <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00506" name="l00506"></a><span class="lineno">  506</span>        }</div>
@@ -604,7 +604,7 @@ $(function() {
 <div class="line"><a id="l00508" name="l00508"></a><span class="lineno">  508</span>        <span class="keyword">auto</span> state = parent.get_raw_state( );</div>
 <div class="line"><a id="l00509" name="l00509"></a><span class="lineno">  509</span>        state.first = child_end.get_raw_state( ).first + 1;</div>
 <div class="line"><a id="l00510" name="l00510"></a><span class="lineno">  510</span>        state.move_next_member_or_end_after_value( );</div>
-<div class="line"><a id="l00511" name="l00511"></a><span class="lineno">  511</span>        parent = iterator( state );</div>
+<div class="line"><a id="l00511" name="l00511"></a><span class="lineno">  511</span>        parent = value_iterator( state );</div>
 <div class="line"><a id="l00512" name="l00512"></a><span class="lineno">  512</span>      };</div>
 <div class="line"><a id="l00513" name="l00513"></a><span class="lineno">  513</span> </div>
 <div class="line"><a id="l00514" name="l00514"></a><span class="lineno">  514</span>      <span class="comment">// Values are processed in document order before the parent moves past</span></div>

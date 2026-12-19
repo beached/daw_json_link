@@ -1,7 +1,11 @@
 var searchData=
 [
-  ['generation_0',['Automated Code Generation',['../md_docs_2cookbook_2automated__code__generation.html',1,'']]],
-  ['global_20parser_20option_1',['Global parser option',['../md_docs_2cookbook_2exact__class__mappings.html#autotoc_md39',1,'']]],
-  ['graphs_2',['Graphs',['../md_docs_2cookbook_2graphs.html',1,'']]],
-  ['guarantees_3',['Requirements and guarantees',['../md_docs_2cookbook_2inserting__extracting__raw__json.html#autotoc_md45',1,'']]]
+  ['library_0',['Interoperating with another JSON library',['../md_docs_2cookbook_2inserting__extracting__raw__json.html#autotoc_md44',1,'']]],
+  ['like_20arrays_1',['Pointer like arrays',['../md_docs_2cookbook_2array.html#autotoc_md9',1,'']]],
+  ['like_20mappings_2',['Reflection and reflection-like mappings',['../md_docs_2cookbook_2reflection.html',1,'']]],
+  ['lines_3',['Lines',['../md_docs_2cookbook_2json__lines.html#autotoc_md57',1,'Parsing JSON Lines'],['../md_docs_2cookbook_2json__lines.html#autotoc_md59',1,'Serializing to JSON Lines']]],
+  ['lines_20support_4',['JSON Lines Support',['../md_docs_2cookbook_2json__lines.html',1,'']]],
+  ['link_5',['DAW JSON Link',['../index.html',1,'']]],
+  ['literal_20output_6',['Literal output',['../md_docs_2cookbook_2custom__types.html#autotoc_md28',1,'']]],
+  ['literalasstringopt_7',['LiteralAsStringOpt',['../md_docs_2cookbook_2member__options.html#autotoc_md110',1,'&lt;span class=&quot;tt&quot;&gt;LiteralAsStringOpt&lt;/span&gt;'],['../md_docs_2cookbook_2member__options.html#autotoc_md129',1,'&lt;span class=&quot;tt&quot;&gt;LiteralAsStringOpt&lt;/span&gt;']]]
 ];

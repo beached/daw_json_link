@@ -78,41 +78,41 @@ $(function() {
 <div class="textblock"><p>::# Member Options/Type Options</p>
 <p>Many of the member types have options that can change how they are parsed. The options and their setters are located in the <span class="tt"><a class="el" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__parse__options_8h_03_1_1options.html">daw::json::options</a></span> namespace and are placed into <span class="tt">Options</span> template parameter via a setter function that encodes the options into a <span class="tt">json_options_t</span>.</p>
 <hr  />
-<h1 class="doxsection"><a class="anchor" id="autotoc_md108"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md109"></a>
 <span class="tt">json_number</span></h1>
 <p>To set number options use the <span class="tt">daw::json::options::number_opt( Flags... )</span> method.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md109"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md110"></a>
 <span class="tt">LiteralAsStringOpt</span></h2>
 <p>Controls the ability to parse numbers that are encoded as strings. During serialization, <span class="tt">Always</span> emits the number in quotes. <span class="tt">Never</span> and <span class="tt">Maybe</span> emit ordinary finite numbers without quotes; <span class="tt">Maybe</span> only broadens the accepted input representation. Allowed NaN and infinity values are always emitted in quotes because they are not JSON number literals.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md110"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md111"></a>
 Values</h3>
 <ul>
 <li><span class="tt">Never</span> - Never allow parsing this member as a string. It is a parser error if this member is encoded as a string</li>
 <li><span class="tt">Maybe</span> - Allow parsing this member as a string or number.</li>
 <li><span class="tt">Always</span> - Only allow parsing this member as a string. It is an error for this member to not be encoded as a string.</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md111"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md112"></a>
 Default</h3>
 <ul>
 <li><span class="tt">Never</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md112"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md113"></a>
 <span class="tt">JsonRangeCheck</span></h2>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md113"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md114"></a>
 Values</h3>
 <ul>
 <li><span class="tt">Never</span> - Do not attempt to check for narrowing when parsing integral types</li>
 <li><span class="tt">CheckForNarrowing</span> - Attempt to check for narrowing when parsing integral types</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md114"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md115"></a>
 Default</h3>
 <ul>
 <li><span class="tt">Never</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md115"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md116"></a>
 <span class="tt">JsonNumberErrors</span></h2>
 <p>When outputting floating point numbers, control whether Inf/NaN values can be parsed/serialized. This requires that the <span class="tt">LiteralAsString</span> option be set to <span class="tt">Maybe</span> or <span class="tt">Always</span></p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md116"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md117"></a>
 Values</h3>
 <ul>
 <li><span class="tt">None</span> - Do not allow serialization/parsing of NaN/Inf</li>
@@ -120,15 +120,15 @@ Values</h3>
 <li><span class="tt">AllowInf</span> - Allow Inf/-Inf to be expressed/parsed if number can be a string</li>
 <li><span class="tt">AllowNanInf</span> - Allow NaN/Inf/-Inf to be expressed/parsed if number can be a string</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md117"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md118"></a>
 Default</h3>
 <ul>
 <li><span class="tt">None</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md118"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md119"></a>
 <span class="tt">FPOutputFormat</span></h2>
 <p>Control the floating-point output format used by a floating-point <span class="tt">json_number</span>. This option only affects serialization.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md119"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md120"></a>
 Values</h3>
 <ul>
 <li><span class="tt">Auto</span> - Round to <span class="tt">Precision</span> significant digits and use decimal notation for decimal-point positions from -4 through 6; use scientific notation outside that range.</li>
@@ -137,7 +137,7 @@ Values</h3>
 <li><span class="tt">Minimum</span> - Round to <span class="tt">Precision</span> significant digits and use the shortest unpadded decimal representation.</li>
 </ul>
 <p>For <span class="tt">Auto</span> and <span class="tt">Minimum</span>, <span class="tt">Precision</span> counts significant digits. For <span class="tt">Decimal</span> and <span class="tt">Scientific</span>, it counts digits after the decimal point. The default <span class="tt">daw::max_value&lt;unsigned&gt;</span> precision means no explicit digit limit; <span class="tt">Auto</span> and <span class="tt">Minimum</span> then preserve the shortest representation, while <span class="tt">Decimal</span> and <span class="tt">Scientific</span> still apply their selected notation. Rounding uses nearest-even rounding.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md120"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md121"></a>
 <span class="tt">json_fp</span> examples</h3>
 <p><span class="tt">json_fp</span> is the floating-point equivalent of <span class="tt">json_number</span> with explicit format and precision template parameters. Its format is not supplied through <span class="tt">number_opt</span>:</p>
 <div class="fragment"><div class="line"><span class="keyword">using </span>decimal_amount = <a class="code hl_typedef" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#ab263d31eade17bf129c3944e0ed857f6">daw::json::json_fp_no_name</a>&lt;</div>
@@ -163,7 +163,7 @@ Values</h3>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types__fwd_8h_03_html_a6598f2521335c41e60f899a7c1a68a4e"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types__fwd_8h_03.html#a6598f2521335c41e60f899a7c1a68a4e">daw::json::anonymous_namespace{daw_json_link_types_fwd.h}::json_fp_null</a></div><div class="ttdeci">json_nullable&lt; Name, T, json_base::json_fp&lt; json_details::unwrapped_t&lt; T &gt;, Format, Precision, Options &gt;, NullableType, Constructor &gt; json_fp_null</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types__fwd_8h_source.html#l00241">daw_json_link_types_fwd.h:241</a></div></div>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types__fwd_8h_03_html_a8d3156ab945ad1851043f7e2851e113e"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types__fwd_8h_03.html#a8d3156ab945ad1851043f7e2851e113e">daw::json::anonymous_namespace{daw_json_link_types_fwd.h}::json_checked_fp</a></div><div class="ttdeci">json_fp&lt; Name, T, Format, Precision, Options, Constructor &gt; json_checked_fp</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types__fwd_8h_source.html#l00268">daw_json_link_types_fwd.h:268</a></div></div>
 <div class="ttc" id="astructdaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_1_1json__fp_html"><div class="ttname"><a href="structdaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_1_1json__fp.html">daw::json::json_fp</a></div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00650">daw_json_link_types.h:651</a></div></div>
-</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md121"></a>
+</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md122"></a>
 <span class="tt">json_number</span> versus <span class="tt">json_fp</span></h3>
 <p>For floating-point values, <span class="tt">json_number</span> also reads <span class="tt">JsonMember::fp_output_format</span>, which is set through <span class="tt">number_opt</span>:</p>
 <div class="fragment"><div class="line"><span class="keyword">using </span>number_decimal = <a class="code hl_typedef" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#ab7e1daa0fdf87e7a92e5f57e49eb2f11">daw::json::json_number_no_name</a>&lt;double,</div>
@@ -171,15 +171,15 @@ Values</h3>
 <div class="line">    daw::json::options::FPOutputFormat::Decimal )&gt;;</div>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_ab7e1daa0fdf87e7a92e5f57e49eb2f11"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#ab7e1daa0fdf87e7a92e5f57e49eb2f11">daw::json::anonymous_namespace{daw_json_link_types.h}::json_number_no_name</a></div><div class="ttdeci">json_base::json_number&lt; T, Options, Constructor &gt; json_number_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00507">daw_json_link_types.h:507</a></div></div>
 </div><!-- fragment --><p>The distinction is that <span class="tt">json_number</span> selects the output format through its encoded options and uses the default precision. <span class="tt">json_fp</span> selects the format through its <span class="tt">Format</span> template parameter and additionally provides an explicit <span class="tt">Precision</span> template parameter. Internally, both mappings expose the selected format as <span class="tt">JsonMember::fp_output_format</span>; <span class="tt">json_fp</span> also exposes its precision to the serializer.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md122"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md123"></a>
 Default</h3>
 <ul>
 <li><span class="tt">Auto</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md123"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md124"></a>
 <span class="tt">NegativeZeroOutput</span></h2>
 <p>Controls how a floating-point negative zero is serialized. The sign is that of the value, so a negative value that rounds to zero at the requested precision, e.g. <span class="tt">-0.0001</span> with <span class="tt">Decimal</span> precision 2, is written the same way. Positive zero is always <span class="tt">0</span>, or <span class="tt">0.0</span> in <span class="tt">Decimal</span> format. This option only affects serialization; <span class="tt">-0</span>, <span class="tt">-0.0</span> and <span class="tt">-0e0</span> all parse as negative zero.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md124"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md125"></a>
 Values</h3>
 <ul>
 <li><span class="tt">MinusZeroPointZero</span> - Write <span class="tt">-0.0</span>. With a <span class="tt">Decimal</span> precision the fraction has that many digits, e.g. <span class="tt">-0.000</span>, or none for precision 0.</li>
@@ -192,13 +192,13 @@ Values</h3>
 <div class="line"> </div>
 <div class="line"><a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__to__json_8h_03.html#a5f6ea38246217a2dfc5fafe865901d44">daw::json::to_json</a>( -0.0 );                <span class="comment">// &quot;-0.0&quot;</span></div>
 <div class="line"><a class="code hl_function" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__to__json_8h_03.html#a5f6ea38246217a2dfc5fafe865901d44">daw::json::to_json&lt;signed_zero&gt;</a>( -0.0 );   <span class="comment">// &quot;-0&quot;</span></div>
-</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md125"></a>
+</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md126"></a>
 Default</h3>
 <ul>
 <li><span class="tt">MinusZeroPointZero</span></li>
 </ul>
 <hr  />
-<h1 class="doxsection"><a class="anchor" id="autotoc_md126"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md127"></a>
 <span class="tt">json_fp</span></h1>
 <p>To set the encoded options for <span class="tt">json_fp</span> and <span class="tt">json_checked_fp</span>, use <span class="tt">daw::json::options::fp_opt( Flags... )</span>. These mappings accept:</p>
 <ul>
@@ -214,52 +214,52 @@ Default</h3>
 <div class="line">    daw::json::options::LiteralAsStringOpt::Always )&gt;;</div>
 </div><!-- fragment --><p><span class="tt">JsonRangeCheck</span> is accepted for consistency with the checked mapping aliases, but floating-point parsing currently does not consult it.</p>
 <hr  />
-<h1 class="doxsection"><a class="anchor" id="autotoc_md127"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md128"></a>
 <span class="tt">json_bool</span></h1>
 <p>To set bool options use the <span class="tt">daw::json::options::bool_opt( Flags... )</span> method.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md128"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md129"></a>
 <span class="tt">LiteralAsStringOpt</span></h2>
 <p>Controls the ability to parse booleans that are encoded as strings. During serialization, <span class="tt">Always</span> emits the boolean in quotes. <span class="tt">Never</span> and <span class="tt">Maybe</span> emit an unquoted JSON boolean; <span class="tt">Maybe</span> only broadens the accepted input representation.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md129"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md130"></a>
 Values</h3>
 <ul>
 <li><span class="tt">Never</span> - Never allow parsing this member as a string. It is a parser error if this member is encoded as a string</li>
 <li><span class="tt">Maybe</span> - Allow parsing this member as a string or boolean literal.</li>
 <li><span class="tt">Always</span> - Only allow parsing this member as a string. It is an error for this member to not be encoded as a string.</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md130"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md131"></a>
 Default</h3>
 <ul>
 <li><span class="tt">Never</span></li>
 </ul>
 <hr  />
-<h1 class="doxsection"><a class="anchor" id="autotoc_md131"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md132"></a>
 <span class="tt">json_string</span></h1>
 <p>To set string options use the <span class="tt">daw::json::options::string_opt( Flags... )</span> method.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md132"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md133"></a>
 <span class="tt">EightBitModes</span></h2>
 <p>Controls whether any string byte has the high bit set. If restricted, the serializer escapes bytes with the high bit set and the parser rejects them. This allows 7-bit JSON encoding.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md133"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md134"></a>
 Values</h3>
 <ul>
 <li><span class="tt">DisallowHigh</span> - Escape any character with the high bit set and throw when encountered during parse</li>
 <li><span class="tt">AllowFull</span> - Allow the full 8 bits in output without escaping</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md134"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md135"></a>
 Default</h3>
 <ul>
 <li><span class="tt">AllowFull</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md135"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md136"></a>
 <span class="tt">EscapeValidUTF8</span></h2>
 <p>Controls whether <span class="tt">to_json</span> validates and JSON-escapes the value of a <span class="tt">json_string</span> mapping. This option affects serialization only; it does not change how <span class="tt">from_json</span> parses the string.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md136"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md137"></a>
 Values</h3>
 <ul>
 <li><span class="tt">Validate</span> - Validate the UTF-8 input and escape quotation marks, backslashes, control characters, and any characters required by the active output restrictions.</li>
 <li><span class="tt">AssumeValid</span> - Write the value directly between quotation marks. The caller guarantees that the value is valid UTF-8 and is already correctly escaped as JSON string content.</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md137"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md138"></a>
 Default</h3>
 <ul>
 <li><span class="tt">Validate</span></li>
@@ -271,51 +271,51 @@ Default</h3>
 <div class="line">    daw::json::options::EscapeValidUTF8::AssumeValid )&gt;;</div>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a7c4e6c230ac0112cac58e058dc2c7c0a"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a7c4e6c230ac0112cac58e058dc2c7c0a">daw::json::anonymous_namespace{daw_json_link_types.h}::json_string_no_name</a></div><div class="ttdeci">json_base::json_string&lt; T, Options, Constructor &gt; json_string_no_name</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00937">daw_json_link_types.h:937</a></div></div>
 </div><!-- fragment --><hr  />
-<h1 class="doxsection"><a class="anchor" id="autotoc_md138"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md139"></a>
 <span class="tt">json_string_raw</span></h1>
 <p>To set raw string options use the <span class="tt">daw::json::options::string_raw_opt( Flags... )</span> method.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md139"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md140"></a>
 <span class="tt">EightBitModes</span></h2>
 <p>Controls whether any string byte has the high bit set during serialization. If restricted, serialization rejects bytes with the high bit set. Raw-string parsing preserves the input bytes and does not inspect this option.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md140"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md141"></a>
 Values</h3>
 <ul>
 <li><span class="tt">DisallowHigh</span> - Reject any byte with the high bit set during serialization</li>
 <li><span class="tt">AllowFull</span> - Allow the full 8 bits in output without escaping</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md141"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md142"></a>
 Default</h3>
 <ul>
 <li><span class="tt">AllowFull</span></li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md142"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md143"></a>
 <span class="tt">AllowEscapeCharacter</span></h3>
 <p>In RAW String processing, if we know that there are no escaped double quotes <span class="tt">\"&lt;/tt&gt; we can stop at the first double quote.
 This allows faster string parsing
 
-@subsubsection autotoc_md143 Values
+@subsubsection autotoc_md144 Values
 
 * &lt;tt&gt;Allow&lt;/tt&gt; - Full string processing to skip escaped characters
 * &lt;tt&gt;NoEscapedDblQuote&lt;/tt&gt; - There will never be a \" sequence inside the string. This allows faster parsing
 
-@subsubsection autotoc_md144 Default
+@subsubsection autotoc_md145 Default
 
 * &lt;tt&gt;Allow&lt;/tt&gt;
 
 &lt;hr&gt;
 
-@section autotoc_md145 &lt;tt&gt;json_custom&lt;/tt&gt;
+@section autotoc_md146 &lt;tt&gt;json_custom&lt;/tt&gt;
 
 To set json_custom options use the &lt;tt&gt;daw::json::options::json_custom_opt( Flags... )&lt;/tt&gt; method.
 See @ref "/home/runner/work/daw_json_link/daw_json_link/docs/cookbook/custom_types.md" "Custom Types and Output" for complete converter and
 serialization examples.</span></p>
 <p><span class="tt"></span></p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md146"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md147"></a>
 <span class="tt"><span class="tt">JsonCustomTypes</span></span></h2>
 <p><span class="tt"></span></p>
 <p><span class="tt">Custom JSON types can be strings, unquoted literals, or any JSON value.</span></p>
 <p><span class="tt"></span></p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md147"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md148"></a>
 <span class="tt">Values</span></h3>
 <p><span class="tt"></span></p>
 <p><span class="tt"></p><ul>
@@ -325,7 +325,7 @@ serialization examples.</span></p>
 </ul>
 <p></span></p>
 <p><span class="tt"></span></p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md148"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md149"></a>
 <span class="tt">Default</span></h3>
 <p><span class="tt"></span></p>
 <p><span class="tt"></p><ul>

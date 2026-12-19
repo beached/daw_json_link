@@ -1,7 +1,8 @@
 var searchData=
 [
-  ['2_2070ghz_0',['Linux 5.3.0-29 32GB Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md228',1,'']]],
-  ['2017_20macbook_20air_208gb_20ram_20intel_20r_20core_20tm_20i5_205350u_20cpu_201_2080ghz_1',['2017 Macbook Air. 8GB Ram Intel(R) Core(TM) i5-5350U CPU @ 1.80GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md227',1,'']]],
-  ['26_20static_20reflection_2',['C++26 static reflection',['../md_docs_2cookbook_2reflection.html#autotoc_md197',1,'']]],
-  ['29_2032gb_20intel_20r_20core_20tm_20i7_207500u_20cpu_202_2070ghz_3',['Linux 5.3.0-29 32GB Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz',['../md_docs_2kostya__benchmark__results.html#autotoc_md228',1,'']]]
+  ['_5fno_5fname_0',['Unnamed mappings end in &lt;span class=&quot;tt&quot;&gt;_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md107',1,'']]],
+  ['_5fno_5fname_20variants_1',['Understanding _null and _no_name Variants',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md105',1,'']]],
+  ['_5fnull_2',['Nullable mappings end in &lt;span class=&quot;tt&quot;&gt;_null&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md106',1,'']]],
+  ['_5fnull_20and_20_5fno_5fname_20variants_3',['Understanding _null and _no_name Variants',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md105',1,'']]],
+  ['_5fnull_5fno_5fname_4',['Unnamed nullable mappings &lt;span class=&quot;tt&quot;&gt;_null_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md108',1,'']]]
 ];

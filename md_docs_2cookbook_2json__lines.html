@@ -114,6 +114,35 @@ Parsing JSON Lines</h1>
 <div class="ttc" id="anamespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03_html_a758302c10d76564f3d68ed4906c83a09"><div class="ttname"><a href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__link__types_8h_03.html#a758302c10d76564f3d68ed4906c83a09">daw::json::anonymous_namespace{daw_json_link_types.h}::json_link</a></div><div class="ttdeci">typename json_details::ensure_mapped_t&lt; json_details::json_deduced_type&lt; T &gt; &gt;::template with_name&lt; Name &gt; json_link</div><div class="ttdoc">Deduce the json type mapping based on common types and types already mapped.</div><div class="ttdef"><b>Definition</b> <a href="daw__json__link__types_8h_source.html#l00111">daw_json_link_types.h:111</a></div></div>
 <div class="ttc" id="anamespacedaw_1_1json_html"><div class="ttname"><a href="namespacedaw_1_1json.html">daw::json</a></div><div class="ttdoc">string_writer grows its string with resize_and_overwrite, leaving the new bytes uninitialized,...</div><div class="ttdef"><b>Definition</b> <a href="daw__container__traits_8h_source.html#l00024">daw_container_traits.h:24</a></div></div>
 </div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md58"></a>
+Parsing on several threads</h1>
+<p>Lines are independent, so a JSON Lines document can be parsed on several threads. <span class="tt"><a class="el" href="classdaw_1_1json_1_1anonymous__namespace_02daw__json__lines__iterator_8h_03_1_1json__lines__blocks.html" title="Divides a JSON Lines document into blocks of about block_size bytes that can be parsed independently,...">daw::json::json_lines_blocks</a></span> divides the document into blocks of about <span class="tt">block_size</span> bytes (64 KiB by default), each moved forward to just after a line feed, so no line is split: block <span class="tt">i</span> holds the lines that start in <span class="tt">[i * block_size, (i + 1) * block_size)</span>. <span class="tt">blocks[i]</span> is a <span class="tt">json_lines_range</span> over those lines, and <span class="tt">blocks.block_document( i )</span> is their text as a <span class="tt">std::string_view</span>. The library starts no threads; the caller does. A working example is in <a href="../../tests/src/json_lines_blocks_test.cpp">json_lines_blocks_test.cpp</a>.</p>
+<div class="fragment"><div class="line"><span class="keyword">auto</span> <span class="keyword">const</span> blocks = <a class="code hl_class" href="classdaw_1_1json_1_1anonymous__namespace_02daw__json__lines__iterator_8h_03_1_1json__lines__blocks.html">daw::json::json_lines_blocks&lt;Element&gt;</a>( json_lines_doc );</div>
+<div class="line"><span class="keyword">auto</span> next = std::atomic&lt;std::size_t&gt;{ 0 };</div>
+<div class="line"><span class="keyword">auto</span> <span class="keyword">const</span> num_threads = std::thread::hardware_concurrency( );</div>
+<div class="line"><span class="keyword">auto</span> sums = std::vector&lt;int&gt;( num_threads );</div>
+<div class="line"><span class="keyword">auto</span> threads = std::vector&lt;std::thread&gt;( );</div>
+<div class="line"><span class="keywordflow">for</span>( <span class="keywordtype">unsigned</span> t = 0; t &lt; num_threads; ++t ) {</div>
+<div class="line">  threads.emplace_back( [&amp;, t] {</div>
+<div class="line">    <span class="comment">// Claim blocks from a shared counter until there are none left</span></div>
+<div class="line">    <span class="keywordflow">for</span>( std::size_t i; ( i = next.fetch_add( 1 ) ) &lt; blocks.size( ); ) {</div>
+<div class="line">      <span class="keywordflow">for</span>( Element e : blocks[i] ) {</div>
+<div class="line">        sums[t] += e.a;</div>
+<div class="line">      }</div>
+<div class="line">    }</div>
+<div class="line">  } );</div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">for</span>( <span class="keyword">auto</span> &amp; th : threads ) {</div>
+<div class="line">  th.join( );</div>
+<div class="line">}</div>
+<div class="ttc" id="aclassdaw_1_1json_1_1anonymous__namespace_02daw__json__lines__iterator_8h_03_1_1json__lines__blocks_html"><div class="ttname"><a href="classdaw_1_1json_1_1anonymous__namespace_02daw__json__lines__iterator_8h_03_1_1json__lines__blocks.html">daw::json::json_lines_blocks</a></div><div class="ttdoc">Divides a JSON Lines document into blocks of about block_size bytes that can be parsed independently,...</div><div class="ttdef"><b>Definition</b> <a href="daw__json__lines__iterator_8h_source.html#l00232">daw_json_lines_iterator.h:232</a></div></div>
+</div><!-- fragment --><ul>
+<li>Claim blocks from a shared counter rather than giving each thread a fixed share. Threads start one after another, and with fixed shares the call lasts until the last thread to start finishes its whole share; with the counter, threads that start early take more blocks.</li>
+<li>Keep per-thread results (like <span class="tt">sums</span> above) and combine them after the join, so the threads do not contend.</li>
+<li>Pick a block size larger than most lines. A line longer than the block is not split: it stays in the block where it starts and leaves the blocks it covers empty. Smaller blocks balance the work better.</li>
+<li>Each document must be on one line: a line feed may only occur between documents. A document pretty-printed over several lines would be cut.</li>
+<li><span class="tt">json_lines_blocks</span> replaces <span class="tt">partition_jsonl_document</span>, which cut the document into one fixed part per thread.</li>
+</ul>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md59"></a>
 Serializing to JSON Lines</h1>
 <p>Staring with the <span class="tt">Element</span> type in the previous example, one can output to a JSON Line document as follows.</p>
 <div class="fragment"><div class="line">std::vector&lt;Element&gt; elements = get_element_vector( );</div>

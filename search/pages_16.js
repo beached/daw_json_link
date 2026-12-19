@@ -1,19 +1,13 @@
 var searchData=
 [
-  ['object_0',['Writing an Object',['../md_docs_2cookbook_2json__writer.html#autotoc_md64',1,'']]],
-  ['objects_20and_20arrays_1',['Nesting Objects and Arrays',['../md_docs_2cookbook_2json__writer.html#autotoc_md66',1,'']]],
-  ['of_20a_20class_2',['Array of a class',['../md_docs_2cookbook_2array.html#autotoc_md5',1,'']]],
-  ['of_20character_20pointers_3',['Containers of character pointers',['../md_docs_2cookbook_2strings.html#autotoc_md213',1,'']]],
-  ['of_20date_4',['This is currently out of date',['../md_docs_2cookbook_2automated__code__generation.html#autotoc_md12',1,'']]],
-  ['of_20int_5',['Simple Array of int',['../md_docs_2cookbook_2array.html#autotoc_md4',1,'']]],
-  ['of_20json_20numbers_20eg_20real_20numbers_6',['Default, full parsing of JSON numbers (eg real numbers).',['../md_docs_2cookbook_2numbers.html#autotoc_md151',1,'']]],
-  ['operation_20rules_7',['Operation Rules',['../md_docs_2cookbook_2json__writer.html#autotoc_md73',1,'']]],
-  ['option_8',['Global parser option',['../md_docs_2cookbook_2exact__class__mappings.html#autotoc_md39',1,'']]],
-  ['options_9',['Options',['../md_docs_2cookbook_2custom__types.html#autotoc_md30',1,'Options'],['../md_docs_2cookbook_2output__options.html',1,'Output Options'],['../md_docs_2cookbook_2parser__policies.html',1,'Parser Options']]],
-  ['out_20of_20date_10',['This is currently out of date',['../md_docs_2cookbook_2automated__code__generation.html#autotoc_md12',1,'']]],
-  ['output_11',['Output',['../md_docs_2cookbook_2custom__types.html',1,'Custom Types and Output'],['../md_docs_2cookbook_2json__writer.html#autotoc_md70',1,'Pretty Output']]],
-  ['output_12',['output',['../md_docs_2cookbook_2custom__types.html#autotoc_md28',1,'Literal output'],['../md_docs_2cookbook_2custom__types.html#autotoc_md25',1,'String output']]],
-  ['output_20options_13',['Output Options',['../md_docs_2cookbook_2output__options.html',1,'']]],
-  ['outputtrailingcomma_14',['&lt;span class=&quot;tt&quot;&gt;OutputTrailingComma&lt;/span&gt;',['../md_docs_2cookbook_2output__options.html#autotoc_md169',1,'']]],
-  ['overriding_20a_20member_20mapping_15',['Overriding a member mapping',['../md_docs_2cookbook_2reflection.html#autotoc_md202',1,'']]]
+  ['understanding_20_5fnull_20and_20_5fno_5fname_20variants_0',['Understanding _null and _no_name Variants',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md105',1,'']]],
+  ['unix_20time_20encoding_1',['Unix time encoding',['../md_docs_2cookbook_2dates.html#autotoc_md34',1,'']]],
+  ['unknown_20json_20data_2',['Unknown JSON Data',['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html#autotoc_md220',1,'']]],
+  ['unknown_20types_20and_20delayed_20parsing_3',['Unknown Types and Delayed Parsing',['../md_docs_2cookbook_2unknown__types__and__raw__parsing.html',1,'']]],
+  ['unnamed_20mappings_20end_20in_20_5fno_5fname_4',['Unnamed mappings end in &lt;span class=&quot;tt&quot;&gt;_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md107',1,'']]],
+  ['unnamed_20nullable_20mappings_20_5fnull_5fno_5fname_5',['Unnamed nullable mappings &lt;span class=&quot;tt&quot;&gt;_null_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md108',1,'']]],
+  ['use_6',['Basic use',['../md_docs_2cookbook_2json__apply.html#autotoc_md49',1,'']]],
+  ['useexactmappingsbydefault_7',['&lt;span class=&quot;tt&quot;&gt;UseExactMappingsByDefault&lt;/span&gt;',['../md_docs_2cookbook_2parser__policies.html#autotoc_md189',1,'']]],
+  ['uses_8',['Typical uses',['../md_docs_2cookbook_2json__apply.html#autotoc_md55',1,'']]],
+  ['utf_208_9',['Invalid UTF-8',['../md_docs_2cookbook_2strings.html#autotoc_md216',1,'']]]
 ];

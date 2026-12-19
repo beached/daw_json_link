@@ -75,9 +75,9 @@ $(function() {
   <div class="headertitle"><div class="title">Output Options </div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md154"></a></p>
+<div class="textblock"><p><a class="anchor" id="autotoc_md155"></a></p>
 <p><span class="tt"><a class="el" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__to__json_8h_03.html#a5f6ea38246217a2dfc5fafe865901d44">daw::json::to_json</a></span> allows optional policy flags to control the output. The defaults are specified below under Format Policy Flags. All the enum's below are in the <span class="tt"><a class="el" href="namespacedaw_1_1json_1_1anonymous__namespace_02daw__json__parse__options_8h_03_1_1options.html">daw::json::options</a></span> namespace</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md155"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md156"></a>
 Example</h1>
 <p>The example below shows output with the defaults and with Pretty formatting enabled. To see a working example using this code, refer to <a href="../../tests/src/cookbook_output_flags1_test.cpp">cookbook_output_flags1_test.cpp</a></p>
 <div class="fragment"><div class="line"><span class="keyword">struct </span>OutputFlags1 {</div>
@@ -117,26 +117,26 @@ Example</h1>
 <div class="line">    3</div>
 <div class="line">  ]</div>
 <div class="line">}</div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md156"></a>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md157"></a>
 Format Policy Flags</h1>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md157"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md158"></a>
 <span class="tt">SerializationFormat</span></h2>
 <p>Enable or disable formatted output</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md158"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md159"></a>
 Values</h3>
 <ul>
 <li><span class="tt">Minified</span> - Output the minimal JSON document</li>
 <li><span class="tt">Pretty</span> - Use newlines and indentation to format JSON document</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md159"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md160"></a>
 Default</h3>
 <ul>
 <li><span class="tt">Minified</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md160"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md161"></a>
 <span class="tt">IndentationType</span></h2>
 <p>Control how the file is indented</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md161"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md162"></a>
 Values</h3>
 <ul>
 <li><span class="tt">Tab</span> - use tab character for indentation</li>
@@ -148,50 +148,50 @@ Values</h3>
 <li><span class="tt">Space8</span> - Indent 8 spaces</li>
 <li><span class="tt">Space10</span> - Indent 10 spaces :) <a href="https://youtu.be/SsoOG6ZeyUI">https://youtu.be/SsoOG6ZeyUI</a></li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md162"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md163"></a>
 Default</h3>
 <ul>
 <li><span class="tt">Space2</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md163"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md164"></a>
 <span class="tt">RestrictedStringOutput</span></h2>
 <p>Allow for a JSON document that is ASCII only and each byte has a value &lt;= 0x7F</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md164"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md165"></a>
 Values</h3>
 <ul>
 <li><span class="tt">None</span> - Do not restrict to 7bit ASCII</li>
 <li><span class="tt">OnlyAllow7bitStrings</span> - Restrict all string values to 7bits. It is an error to serialize a string that has a byte &gt; 0x7F. To escape them instead, use the <span class="tt">EightBitModes::DisallowHigh</span> option on the <span class="tt">json_string</span> mapping.</li>
 <li><span class="tt">ErrorInvalidUTF8</span> - Throw an error when invalid UTF8 is encountered</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md165"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md166"></a>
 Default</h3>
 <ul>
 <li><span class="tt">ErrorInvalidUTF8</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md166"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md167"></a>
 <span class="tt">NewLineDelimiter</span></h2>
 <p>Change how newlines are delimited</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md167"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md168"></a>
 Values</h3>
 <ul>
 <li><span class="tt">n</span> - Use <span class="tt">\n</span> to delimit newlines</li>
 <li><span class="tt">rn</span> - Use <span class="tt">\r\n</span> to delimit newlines</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md168"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md169"></a>
 Default</h3>
 <ul>
 <li><span class="tt">n</span></li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md169"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md170"></a>
 <span class="tt">OutputTrailingComma</span></h2>
 <p>With arrays/classes output optionally output a trailing comma</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md170"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md171"></a>
 Values</h3>
 <ul>
 <li><span class="tt">No</span> - Do not output trailing comma's. This is conformant</li>
 <li><span class="tt">Yes</span> - Add non-conformant trailing commas to array elements and class members</li>
 </ul>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md171"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md172"></a>
 Default</h3>
 <ul>
 <li><span class="tt">No</span> </li>

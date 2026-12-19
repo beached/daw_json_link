@@ -107,7 +107,7 @@ $(function() {
 <ul>
 <li>Containers - map to json_array with the element type as the detected type of the value_type. Must have the methods begin(), end(), type alias value_type, and can be constructed with two iterators. Same Iterator requirements as std:: vector's two iterator constructor.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md78"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md79"></a>
 Serialization without a contract</h2>
 <p><span class="tt">to_json</span>, <span class="tt">to_json_array</span>, and <span class="tt">json_writer</span> never parse the value they are given, so a raw string mapping would write unescaped text. When they deduce a mapping, either because no mapping type was given or because a C++ type was given in its place, string-like types are mapped to escaped strings instead. This also applies to the elements of deduced containers, key/value types, nullable types, and tuples. An explicit JSON mapping type, such as <span class="tt">json_string_raw_no_name&lt;daw::string_view&gt;</span>, is used as given.</p>
 <table class="markdownTable">

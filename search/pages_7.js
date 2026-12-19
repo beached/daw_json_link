@@ -1,8 +1,27 @@
 var searchData=
 [
-  ['_5fno_5fname_0',['Unnamed mappings end in &lt;span class=&quot;tt&quot;&gt;_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md106',1,'']]],
-  ['_5fno_5fname_20variants_1',['Understanding _null and _no_name Variants',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md104',1,'']]],
-  ['_5fnull_2',['Nullable mappings end in &lt;span class=&quot;tt&quot;&gt;_null&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md105',1,'']]],
-  ['_5fnull_20and_20_5fno_5fname_20variants_3',['Understanding _null and _no_name Variants',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md104',1,'']]],
-  ['_5fnull_5fno_5fname_4',['Unnamed nullable mappings &lt;span class=&quot;tt&quot;&gt;_null_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md107',1,'']]]
+  ['eg_20real_20numbers_0',['Default, full parsing of JSON numbers (eg real numbers).',['../md_docs_2cookbook_2numbers.html#autotoc_md152',1,'']]],
+  ['eightbitmodes_1',['EightBitModes',['../md_docs_2cookbook_2member__options.html#autotoc_md133',1,'&lt;span class=&quot;tt&quot;&gt;EightBitModes&lt;/span&gt;'],['../md_docs_2cookbook_2member__options.html#autotoc_md140',1,'&lt;span class=&quot;tt&quot;&gt;EightBitModes&lt;/span&gt;']]],
+  ['empty_20classes_2',['Empty classes',['../md_docs_2cookbook_2class.html#autotoc_md15',1,'']]],
+  ['enabling_20per_20class_3',['Enabling per class',['../md_docs_2cookbook_2exact__class__mappings.html#autotoc_md40',1,'']]],
+  ['enabling_20reflection_4',['Explicitly enabling reflection',['../md_docs_2cookbook_2reflection.html#autotoc_md201',1,'']]],
+  ['encoding_5',['Unix time encoding',['../md_docs_2cookbook_2dates.html#autotoc_md34',1,'']]],
+  ['end_20in_20_5fno_5fname_6',['Unnamed mappings end in &lt;span class=&quot;tt&quot;&gt;_no_name&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md107',1,'']]],
+  ['end_20in_20_5fnull_7',['Nullable mappings end in &lt;span class=&quot;tt&quot;&gt;_null&lt;/span&gt;',['../md_docs_2cookbook_2mapping__overview.html#autotoc_md106',1,'']]],
+  ['enumerations_20as_20strings_8',['Enumerations as strings',['../md_docs_2cookbook_2reflection.html#autotoc_md204',1,'']]],
+  ['enums_9',['Enums',['../md_docs_2cookbook_2enums.html',1,'']]],
+  ['errors_10',['Invariants and errors',['../md_docs_2cookbook_2submember.html#autotoc_md218',1,'']]],
+  ['escaped_11',['Escaped',['../md_docs_2cookbook_2strings.html#autotoc_md210',1,'']]],
+  ['escaped_20strings_12',['Trusted, already-escaped strings',['../md_docs_2cookbook_2strings.html#autotoc_md211',1,'']]],
+  ['escaped_20values_13',['Already escaped values',['../md_docs_2cookbook_2strings.html#autotoc_md215',1,'']]],
+  ['escapevalidutf8_14',['&lt;span class=&quot;tt&quot;&gt;EscapeValidUTF8&lt;/span&gt;',['../md_docs_2cookbook_2member__options.html#autotoc_md136',1,'']]],
+  ['exact_5fclass_5fmappings_15',['exact_class_mappings',['../md_docs_2cookbook_2exact__class__mappings.html',1,'']]],
+  ['example_16',['Example',['../md_docs_2cookbook_2output__options.html#autotoc_md156',1,'']]],
+  ['examples_17',['&lt;span class=&quot;tt&quot;&gt;json_fp&lt;/span&gt; examples',['../md_docs_2cookbook_2member__options.html#autotoc_md121',1,'']]],
+  ['execmodetypes_18',['&lt;span class=&quot;tt&quot;&gt;ExecModeTypes&lt;/span&gt;',['../md_docs_2cookbook_2parser__policies.html#autotoc_md174',1,'']]],
+  ['explicit_20json_20type_19',['Writing Values with an Explicit JSON Type',['../md_docs_2cookbook_2json__writer.html#autotoc_md69',1,'']]],
+  ['explicit_20signatures_20',['Explicit signatures',['../md_docs_2cookbook_2json__apply.html#autotoc_md51',1,'']]],
+  ['explicitly_20enabling_20reflection_21',['Explicitly enabling reflection',['../md_docs_2cookbook_2reflection.html#autotoc_md201',1,'']]],
+  ['exporting_20json_20schema_22',['Exporting JSON Schema',['../md_docs_2cookbook_2json__schema.html',1,'']]],
+  ['extracting_20raw_20json_23',['Inserting and Extracting Raw JSON',['../md_docs_2cookbook_2inserting__extracting__raw__json.html',1,'']]]
 ];
