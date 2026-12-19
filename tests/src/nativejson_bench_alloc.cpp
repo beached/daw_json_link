@@ -35,13 +35,13 @@ using AllocType = daw::fixed_allocator<char>;
 using namespace daw::json::options;
 
 void test( char **argv, AllocType &alloc ) {
-	auto const json_data1 = daw::read_file( argv[1] ).value( );
+	auto const json_data1 = daw::json_test::read_test_file( argv[1] );
 	daw_json_ensure( not json_data1.empty( ),
 	                 daw::json::ErrorReason::EmptyJSONDocument );
-	auto const json_data2 = daw::read_file( argv[2] ).value( );
+	auto const json_data2 = daw::json_test::read_test_file( argv[2] );
 	daw_json_ensure( not json_data2.empty( ),
 	                 daw::json::ErrorReason::EmptyJSONDocument );
-	auto const json_data3 = daw::read_file( argv[3] ).value( );
+	auto const json_data3 = daw::json_test::read_test_file( argv[3] );
 	daw_json_ensure( not json_data3.empty( ),
 	                 daw::json::ErrorReason::EmptyJSONDocument );
 	auto json_sv1 = std::string_view( json_data1.data( ), json_data1.size( ) );

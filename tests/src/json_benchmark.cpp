@@ -6,6 +6,7 @@
 // Official repository: https://github.com/beached/daw_json_link
 //
 
+#include "daw_json_test_file.h"
 #include "apache_builds_json.h"
 #include "bench_result.h"
 #include "citm_test_json.h"
@@ -350,13 +351,13 @@ inline namespace {
 	std::string read_test_data( std::string const &test_data_path,
 	                            std::string const &file_name ) {
 		auto const file_path = test_data_path + '/' + file_name;
-		auto json_data = daw::read_file( file_path );
+		auto json_data = daw::json_test::read_test_file( file_path );
 		// Minimum json data size is 2 '{}'
-		if( not json_data or json_data->size( ) <= 2 ) {
+		if( json_data.size( ) <= 2 ) {
 			std::cerr << "Could not read test data file: " << file_path << '\n';
 			exit( 1 );
 		}
-		return std::move( *json_data );
+		return json_data;
 	}
 } // namespace
 
@@ -412,7 +413,7 @@ int main( int argc, char **argv )
 	std::string out_data{ };
 	{
 
-		auto const json_data_results_file = daw::read_file( argv[2] ).value( );
+		auto const json_data_results_file = daw::json_test::read_test_file( argv[2] );
 		auto old_results = [&]( ) -> std::vector<daw::bench::bench_result> {
 			if( json_data_results_file.size( ) < 2U ) {
 				return { };

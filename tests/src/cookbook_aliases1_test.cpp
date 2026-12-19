@@ -10,6 +10,8 @@
  * This example shows mapping types like json_string to user classes
  */
 
+#include "daw_json_test_file.h"
+
 #include <daw/json/daw_json_link.h>
 
 #include <daw/daw_read_file.h>
@@ -41,10 +43,10 @@ int main( int argc, char **argv )
 		puts( "Must supply path to cookbook_aliases1.json file\n" );
 		exit( EXIT_FAILURE );
 	}
-	auto const data = daw::read_file( argv[1] );
-	assert( data and data->size( ) > 0 );
+	auto const data = daw::json_test::read_test_file( argv[1] );
+	assert( not data.empty( ) );
 
-	MyClass const c0 = daw::json::from_json<MyClass>( *data );
+	MyClass const c0 = daw::json::from_json<MyClass>( data );
 	std::string const json0 = daw::json::to_json( c0 );
 	std::cout << json0 << '\n';
 	(void)c0;

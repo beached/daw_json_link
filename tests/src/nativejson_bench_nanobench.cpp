@@ -6,6 +6,7 @@
 // Official repository: https://github.com/beached/daw_json_link
 //
 
+#include "daw_json_test_file.h"
 #include "citm_test_json.h"
 #include "daw_json_benchmark.h"
 #include "geojson_json.h"
@@ -104,9 +105,9 @@ int main( int argc, char **argv ) {
 		exit( 1 );
 	}
 
-	std::string const twitter_doc = daw::read_file( argv[1] ).value( );
-	std::string const citm_doc = daw::read_file( argv[2] ).value( );
-	std::string const canada_doc = daw::read_file( argv[3] ).value( );
+	std::string const twitter_doc = daw::json_test::read_test_file( argv[1] );
+	std::string const citm_doc = daw::json_test::read_test_file( argv[2] );
+	std::string const canada_doc = daw::json_test::read_test_file( argv[3] );
 
 	bench<checked_pol>(
 	  "checked", twitter_doc, citm_doc, canada_doc );

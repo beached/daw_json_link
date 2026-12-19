@@ -19,7 +19,7 @@
 #include <unistd.h>
 
 int main( ) {
-	std::string const json_text = daw::read_file( "/tmp/1.json" ).value( );
+	std::string const json_text = daw::json_test::read_test_file( "/tmp/1.json" );
 
 	double x = 0;
 	double y = 0;

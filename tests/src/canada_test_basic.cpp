@@ -11,6 +11,7 @@
 //  provides a cleaner way to profile without the benchmarking harness
 //
 
+#include "daw_json_test_file.h"
 #include "geojson_json.h"
 
 #include <daw/daw_do_not_optimize.h>
@@ -31,7 +32,7 @@ int main( int argc, char **argv )
 		exit( 1 );
 	}
 	using namespace daw::json;
-	auto json_data = std::string( daw::read_file( argv[1] ).value( ) );
+	auto json_data = std::string( daw::json_test::read_test_file( argv[1] ) );
 #if defined( DAW_USE_EXCEPTIONS )
 	try {
 #endif

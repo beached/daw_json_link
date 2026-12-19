@@ -126,7 +126,7 @@ int main( int argc, char **argv ) {
 			exit( 1 );
 		}
 
-		json_doc = daw::read_file( argv[1] );
+		json_doc = daw::json_test::read_test_file( argv[1] );
 		daw::string_view const json_sv = json_doc.value( );
 		assert( json_sv.size( ) > 2 and "Minimum json data size is 2 '{}'" );
 

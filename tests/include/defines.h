@@ -10,6 +10,7 @@
 
 #include "daw/json/daw_json_exception.h"
 #include "daw/json/daw_json_find_path.h"
+#include "daw_json_test_file.h"
 
 #include <daw/ciso646.h>
 #include <daw/daw_attributes.h>

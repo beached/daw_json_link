@@ -18,6 +18,8 @@
 // predictable for the branch predictor, the mixed array is not
 //
 
+#include "daw_json_test_file.h"
+
 #include <daw/json/daw_from_json_simd.h>
 #include <daw/json/daw_json_iterator.h>
 #include <daw/json/daw_json_link.h>
@@ -165,12 +167,7 @@ int main( int argc, char **argv ) {
 	if( runs < 1 ) {
 		return usage( );
 	}
-	auto const file_data = daw::read_file( path );
-	if( not file_data ) {
-		std::cerr << "Could not read " << path << '\n';
-		return 1;
-	}
-	auto const &document = *file_data;
+	auto const document = daw::json_test::read_test_file( path );
 
 	auto categories = std::vector<category_t>( );
 	for( auto const member : json_value( document ) ) {

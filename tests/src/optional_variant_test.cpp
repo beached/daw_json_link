@@ -60,7 +60,7 @@ int main( int argc, char **argv )
 		puts( "Must supply path to optional_variant.json file\n" );
 		exit( EXIT_FAILURE );
 	}
-	auto const data = daw::read_file( argv[1] ).value( );
+	auto const data = daw::json_test::read_test_file( argv[1] );
 	puts( "Original" );
 	puts( data.c_str( ) );
 	auto stuff =

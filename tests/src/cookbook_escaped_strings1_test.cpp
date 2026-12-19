@@ -65,7 +65,7 @@ int main( int argc, char **argv )
 	                                             "www.ハンドボールサムズ.com",
 	                                             "🦄.com" } };
 
-	auto const data = daw::read_file( argv[1] ).value( );
+	auto const data = daw::json_test::read_test_file( argv[1] );
 
 	auto const cls =
 	  daw::json::from_json<daw::cookbook_escaped_strings1::WebData>(

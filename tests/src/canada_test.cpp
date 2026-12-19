@@ -167,7 +167,7 @@ int main( int argc, char **argv )
 		return true;
 	}( );
 
-	auto const json_data1 = daw::read_file( argv[1] ).value( );
+	auto const json_data1 = daw::json_test::read_test_file( argv[1] );
 	assert( json_data1.size( ) > 2 and "Minimum json data size is 2 '{}'" );
 
 	auto const sz = json_data1.size( );

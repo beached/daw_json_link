@@ -110,7 +110,7 @@ int main( int argc, char **argv )
 		exit( 1 );
 	}
 	auto fname = argv[1];
-	auto const json_data1 = *daw::read_file( fname );
+	auto const json_data1 = daw::json_test::read_test_file( fname );
 	test_assert( json_data1.size( ) > 2, "Minimum json data size is 2 '{}'" );
 
 	test<options::PolicyCommentTypes::cpp>( json_data1 );

@@ -270,7 +270,7 @@ int main( int argc, char **argv )
 		return true;
 	}( );
 	std::string const json_data = [argv] {
-		auto const mmf = daw::read_file( argv[1] ).value( );
+		auto const mmf = daw::json_test::read_test_file( argv[1] );
 		test_assert( mmf.size( ) > 2, "Minimum json data size is 2 '{}'" );
 		return std::string( mmf.data( ), mmf.size( ) );
 	}( );

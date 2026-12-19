@@ -49,9 +49,9 @@ int main( int argc, char **argv )
 			exit( 1 );
 		}
 
-		auto const json_data1 = daw::read_file( argv[1] ).value( );
-		auto const json_data2 = daw::read_file( argv[2] ).value( );
-		auto const json_data3 = daw::read_file( argv[3] ).value( );
+		auto const json_data1 = daw::json_test::read_test_file( argv[1] );
+		auto const json_data2 = daw::json_test::read_test_file( argv[2] );
+		auto const json_data3 = daw::json_test::read_test_file( argv[3] );
 		auto json_sv1 = std::string_view( json_data1.data( ), json_data1.size( ) );
 		auto json_sv2 = std::string_view( json_data2.data( ), json_data2.size( ) );
 		auto json_sv3 = std::string_view( json_data3.data( ), json_data3.size( ) );

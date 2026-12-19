@@ -132,7 +132,7 @@ int main( int argc, char **argv )
 		          << " json_in.json [json_out.json] [--verbose]\n";
 		exit( EXIT_FAILURE );
 	}
-	auto const data = daw::read_file( std::string( args[0].value ) ).value( );
+	auto const data = daw::json_test::read_test_file( std::string( args[0].value ) );
 
 #if defined( DAW_USE_EXCEPTIONS )
 	try {
