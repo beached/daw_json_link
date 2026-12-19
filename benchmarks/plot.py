@@ -106,10 +106,8 @@ def load():
             if not m:
                 continue
             lib, mn, md, mbs = m.groups()
-            if lib == "sj" and comp != "gcc 16.2":
-                continue
             rows.append(dict(bench="kostya", doc="kostya", lib=lib, compiler=comp, op="parse",
-                             min_us=float(mn) * 1e3, median_us=float(md) * 1e3,
+                             min_us=round(float(mn) * 1e3, 1), median_us=round(float(md) * 1e3, 1),
                              bytes=round(float(mbs) * float(md) * 1e3)))
     for f in sorted((DATA / "amazon_lines").glob("results_*.txt")):
         comp = COMPILERS[f.stem.split("_", 1)[1]]
@@ -228,7 +226,7 @@ def combined(rows, op):
 def main():
     rows = load()
     with open(DATA / "summary.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["bench", "doc", "op", "lib", "compiler", "median_us", "min_us", "bytes", "gb_s"], extrasaction="ignore")
+        w = csv.DictWriter(f, fieldnames=["bench", "doc", "op", "lib", "compiler", "median_us", "min_us", "bytes", "gb_s"], extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         for r in rows:
             w.writerow({**r, "lib": (ALINES_NAMES if r["bench"] == "amazon_lines" else amazon_names(max(AMAZON_THREADS.values(), default=0)) if r["doc"].startswith("amazon") else {"write": {**LIB_NAMES, **WRITE_NAMES}, "find": FIND_NAMES}.get(r["op"], LIB_NAMES))[r["lib"]], "gb_s": f"{r['gb_s']:.3f}"})

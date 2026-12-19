@@ -135,19 +135,20 @@ apache,apache,write,serde_json,rustc,67.2,65.0,94595,1.408
 find_tweet,find_tweet,find,serde_json + search,rustc,326.4,307.4,631515,1.935
 amazon,amazon,parse,serde_json StreamDeserializer,rustc,161.1,144.5,277673,1.724
 amazon_large,amazon_large,parse,serde_json StreamDeserializer,rustc,5929.2,5644.0,10548466,1.779
-kostya,kostya,parse,daw_json_link from_json,clang 21.1,79180.0,77120.0,111485440,1.408
-kostya,kostya,parse,daw_json_link json_array_range,clang 21.1,83750.0,82610.0,111471250,1.331
-kostya,kostya,parse,daw_json_link from_json_simd,clang 21.1,54860.0,53270.0,111530380,2.033
-kostya,kostya,parse,daw_json_link json_simd_array_range,clang 21.1,56360.0,54470.0,111536440,1.979
-kostya,kostya,parse,glaze,clang 21.1,68600.0,66680.0,111543600,1.626
-kostya,kostya,parse,nlohmann/json,clang 21.1,995560.0,993870.0,111502720,0.112
-kostya,kostya,parse,daw_json_link from_json,gcc 16.2,90370.0,88770.0,111516580,1.234
-kostya,kostya,parse,daw_json_link json_array_range,gcc 16.2,93830.0,93120.0,111563870,1.189
-kostya,kostya,parse,daw_json_link from_json_simd,gcc 16.2,56080.0,54330.0,111487040,1.988
-kostya,kostya,parse,daw_json_link json_simd_array_range,gcc 16.2,58400.0,55880.0,111485600,1.909
-kostya,kostya,parse,glaze,gcc 16.2,60660.0,59800.0,111493080,1.838
-kostya,kostya,parse,nlohmann/json,gcc 16.2,893030.0,884840.0,111628750,0.125
-kostya,kostya,parse,simdjson on-demand,gcc 16.2,42910.0,42410.0,111523090,2.599
+kostya,kostya,parse,daw_json_link from_json,clang 21.1,83420.0,81360.0,111532540,1.337
+kostya,kostya,parse,daw_json_link json_array_range,clang 21.1,89490.0,87000.0,111504540,1.246
+kostya,kostya,parse,daw_json_link from_json_simd,clang 21.1,56310.0,55100.0,111493800,1.980
+kostya,kostya,parse,daw_json_link json_simd_array_range,clang 21.1,50420.0,48570.0,111529040,2.212
+kostya,kostya,parse,glaze,clang 21.1,67190.0,65920.0,111535400,1.660
+kostya,kostya,parse,nlohmann/json,clang 21.1,1030410.0,1022920.0,111284280,0.108
+kostya,kostya,parse,simdjson on-demand,clang 21.1,45520.0,44210.0,111524000,2.450
+kostya,kostya,parse,daw_json_link from_json,gcc 16.2,92760.0,90760.0,111497520,1.202
+kostya,kostya,parse,daw_json_link json_array_range,gcc 16.2,96910.0,95350.0,111543410,1.151
+kostya,kostya,parse,daw_json_link from_json_simd,gcc 16.2,55950.0,55400.0,111508350,1.993
+kostya,kostya,parse,daw_json_link json_simd_array_range,gcc 16.2,52290.0,51420.0,111534570,2.133
+kostya,kostya,parse,glaze,gcc 16.2,62930.0,61880.0,111511960,1.772
+kostya,kostya,parse,nlohmann/json,gcc 16.2,925070.0,917580.0,111933470,0.121
+kostya,kostya,parse,simdjson on-demand,gcc 16.2,45100.0,44160.0,111532300,2.473
 kostya,kostya,parse,serde_json,rustc,143760.0,141750.0,111557760,0.776
 amazon_lines,amazon_lines,parse,find the line ends only (string_view::find),clang 21.1,562.7951999999999,529.6896,10548466,18.743
 amazon_lines,amazon_lines,parse,"daw from_json_simd per line, finding line ends",clang 21.1,4309.747199999999,4156.2576,10548466,2.448

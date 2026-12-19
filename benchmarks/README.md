@@ -156,7 +156,9 @@ building and walking the rest within about 5%.
 * simdjson, nlohmann and serde write `null` for empty optionals. daw_json_link and glaze
   omit them, so twitter output is 463 KB for the first three and 422 KB for the last
   two. Serialize throughput uses each library's own output size.
-* simdjson's reflection needs gcc 16 with `-freflection`, so it has gcc results only.
+* simdjson's reflection needs gcc 16 with `-freflection`, so it has gcc results only,
+  except on kostya: its hand-written on-demand loop needs no reflection, so it is built
+  with both compilers.
   serde is built with rustc (`-C target-cpu=native`, fat LTO), with serde_json's
   `float_roundtrip` feature: without it serde_json does not round floats correctly
   (canada parses to different doubles), and every C++ library here does. With it,

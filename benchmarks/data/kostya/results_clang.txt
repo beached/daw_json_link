@@ -1,7 +1,7 @@
-kostya daw       77.12 ms min     79.18 ms med    1408 MB/s ok
-kostya dawi      82.61 ms min     83.75 ms med    1331 MB/s ok
-kostya daws      53.27 ms min     54.86 ms med    2033 MB/s ok
-kostya dawsi     54.47 ms min     56.36 ms med    1979 MB/s ok
-kostya glz       66.68 ms min     68.60 ms med    1626 MB/s ok
-kostya nl       993.87 ms min    995.56 ms med     112 MB/s ok
-kostya sj        44.84 ms min     45.39 ms med    2457 MB/s ok
+kostya daw       81.36 ms min     83.42 ms med    1337 MB/s ok
+kostya dawi      87.00 ms min     89.49 ms med    1246 MB/s ok
+kostya daws      55.10 ms min     56.31 ms med    1980 MB/s ok
+kostya dawsi     48.57 ms min     50.42 ms med    2212 MB/s ok
+kostya glz       65.92 ms min     67.19 ms med    1660 MB/s ok
+kostya nl      1022.92 ms min   1030.41 ms med     108 MB/s ok
+kostya sj        44.21 ms min     45.52 ms med    2450 MB/s ok
