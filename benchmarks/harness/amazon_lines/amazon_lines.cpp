@@ -109,12 +109,12 @@ static bool run( std::string_view mode, std::string_view body, agg_t &a ) {
 		a.add( "bytes", 0, bytes );
 	} else if( mode == "daws" ) {
 		each_line( body, [&]( std::string_view line ) {
-			auto [b, r, v] = daw::json::experimental::from_json_simd<line_t>( line );
+			auto [b, r, v] = daw::json::from_json_simd<line_t>( line );
 			a.add( b, r, v );
 		} );
 	} else if( mode == "daws_pre" ) {
 		for( auto line : g_lines ) {
-			auto [b, r, v] = daw::json::experimental::from_json_simd<line_t>( line );
+			auto [b, r, v] = daw::json::from_json_simd<line_t>( line );
 			a.add( b, r, v );
 		}
 	} else if( mode == "daw_pre" ) {

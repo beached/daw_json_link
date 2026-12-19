@@ -404,7 +404,7 @@ template<class T>
 void reject( std::string const &text ) {
 	bool caught = false;
 	try {
-		(void)daw::json::experimental::from_json_simd<T>( text );
+		(void)daw::json::from_json_simd<T>( text );
 	} catch( daw::json::json_exception const & ) { caught = true; }
 	check( caught );
 }
@@ -412,7 +412,7 @@ template<class T>
 void reject_at( std::string const &text, std::size_t offset ) {
 	bool caught = false;
 	try {
-		(void)daw::json::experimental::from_json_simd<T>( text );
+		(void)daw::json::from_json_simd<T>( text );
 	} catch( daw::json::json_exception const &je ) {
 		caught = je.parse_location( ) == text.data( ) + offset;
 	}
@@ -430,7 +430,7 @@ void test_raw_string_escapes( ) {
 	// The offset of the error when rejected, or -1
 	auto const simd_error = [&]( std::string const &doc ) -> std::ptrdiff_t {
 		try {
-			(void)daw::json::experimental::from_json_simd<array_t>( doc, strict );
+			(void)daw::json::from_json_simd<array_t>( doc, strict );
 		} catch( daw::json::json_exception const &je ) {
 			return je.parse_location( ) - doc.data( );
 		}
@@ -460,7 +460,7 @@ void test_raw_string_escapes( ) {
 					daw_ensure( scalar_rejects( doc ) == not valid );
 					if( valid ) {
 						auto const values =
-						  daw::json::experimental::from_json_simd<array_t>( doc, strict );
+						  daw::json::from_json_simd<array_t>( doc, strict );
 						daw_ensure( values.size( ) == 3 );
 						daw_ensure( values[1] == contents + suffix );
 					} else {
@@ -471,9 +471,9 @@ void test_raw_string_escapes( ) {
 					}
 					// Without the option anything may be escaped
 					daw_ensure(
-					  daw::json::experimental::from_json_simd<array_t>( doc ).size( ) ==
+					  daw::json::from_json_simd<array_t>( doc ).size( ) ==
 					  3 );
-					daw_ensure( daw::json::experimental::from_json_simd<array_t>(
+					daw_ensure( daw::json::from_json_simd<array_t>(
 					              doc,
 					              options::parse_flags<options::CheckedParseMode::no> )
 					              .size( ) == 3 );
@@ -482,11 +482,11 @@ void test_raw_string_escapes( ) {
 		}
 	}
 	// A whole document, with nothing after the string
-	daw_ensure( daw::json::experimental::from_json_simd<raw_t>(
+	daw_ensure( daw::json::from_json_simd<raw_t>(
 	              R"("a\\q")", strict ) == R"(a\\q)" );
 	bool rejected = false;
 	try {
-		(void)daw::json::experimental::from_json_simd<raw_t>( R"("a\q")", strict );
+		(void)daw::json::from_json_simd<raw_t>( R"("a\q")", strict );
 	} catch( daw::json::json_exception const & ) { rejected = true; }
 	daw_ensure( rejected );
 }
@@ -501,7 +501,7 @@ void test_integers( ) {
 		bool simd_rejects = false;
 		bool scalar_rejects = false;
 		try {
-			simd = daw::json::experimental::from_json_simd<std::vector<T>>( doc );
+			simd = daw::json::from_json_simd<std::vector<T>>( doc );
 		} catch( daw::json::json_exception const & ) { simd_rejects = true; }
 		try {
 			scalar = daw::json::from_json<std::vector<T>>( doc );
@@ -565,7 +565,7 @@ void test_invalid_byte_after( std::string const &value ) {
 		                                "[" + bad + "," + value + "]",
 		                                "[" + value + "," + bad + "]" } ) {
 			daw_ensure( rejects( [&] {
-				(void)daw::json::experimental::from_json_simd<array_t>( doc );
+				(void)daw::json::from_json_simd<array_t>( doc );
 			} ) );
 			daw_ensure(
 			  rejects( [&] { (void)daw::json::from_json<array_t>( doc ); } ) );
@@ -575,12 +575,12 @@ void test_invalid_byte_after( std::string const &value ) {
 			continue;
 		}
 		daw_ensure( rejects( [&] {
-			(void)daw::json::experimental::from_json_simd<JsonMember>( bad );
+			(void)daw::json::from_json_simd<JsonMember>( bad );
 		} ) );
 		daw_ensure(
 		  rejects( [&] { (void)daw::json::from_json<JsonMember>( bad ); } ) );
 	}
-	daw_ensure( daw::json::experimental::from_json_simd<array_t>( "[" + value +
+	daw_ensure( daw::json::from_json_simd<array_t>( "[" + value +
 	                                                              " ]" )
 	              .size( ) == 1 );
 }
@@ -592,7 +592,7 @@ void test_unparsed_end( ) {
 	using array_t = daw::json::json_array_no_name<JsonMember>;
 	auto const accepts = []( std::string const &doc ) {
 		try {
-			(void)daw::json::experimental::from_json_simd<array_t>( doc );
+			(void)daw::json::from_json_simd<array_t>( doc );
 		} catch( daw::json::json_exception const & ) { return false; }
 		return true;
 	};
@@ -659,7 +659,7 @@ int main( ) {
 	test_integers<std::int32_t>( );
 	test_integers<std::uint16_t>( );
 	test_integers<std::int8_t>( );
-	using daw::json::experimental::from_json_simd;
+	using daw::json::from_json_simd;
 	check( from_json_simd<scan_ordered_point>( "[9,7]" ).y == 7 );
 	// Members are parsed in mapping order, as scalar does; one found before
 	// its turn is skipped and read when its turn comes.
@@ -1037,7 +1037,7 @@ int main( ) {
 	reject<scan_raw_holder>( R"({"raw":{"a" 1},"n":1})" );
 
 	// In-situ strings are decoded into the writable document
-	using daw::json::experimental::from_json_simd_insitu;
+	using daw::json::from_json_simd_insitu;
 	static_assert(
 	  sp::forward_supported<json_deduced_type<scan_insitu_holder>>( ) );
 	{

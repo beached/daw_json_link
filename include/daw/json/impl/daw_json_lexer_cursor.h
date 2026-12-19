@@ -133,6 +133,18 @@ namespace daw::json {
 					return daw::simd::unchecked_load<simd_type>(
 					  daw::span<char const>( buffer, simd_size ) );
 				}
+
+#if defined( __AVX512VBMI2__ ) or defined( DAW_HAS_AVX2_SIMD )
+				/// Prefetch the line distance bytes past p.  The address is formed as
+				/// an integer, as it may be past the end of the data, and a prefetch
+				/// never faults
+				DAW_ATTRIB_INLINE void prefetch_ahead( char const *p,
+				                                              std::size_t distance ) {
+					_mm_prefetch( reinterpret_cast<char const *>(
+					                reinterpret_cast<std::uintptr_t>( p ) + distance ),
+					              _MM_HINT_T0 );
+				}
+#endif
 			} // namespace lexer_cursor_details
 
 			/// The open brackets of a skip with options::StrictSkipChecks::yes.  At
@@ -192,6 +204,9 @@ namespace daw::json {
 			public:
 				static constexpr std::size_t block_size = 64U;
 				static constexpr std::size_t block_count = 4U;
+				/// How far ahead of the block being classified build_structural_chunk
+				/// prefetches.  1 to 4 KiB measured the same
+				static constexpr std::size_t stage1_prefetch_distance = 2048U;
 				/// build_structural_index writes up to this many entries past the last
 				static constexpr std::size_t structural_index_padding =
 				  daw::simd_impl::flatten_bits_capacity;
@@ -471,7 +486,9 @@ namespace daw::json {
 				/// entries, and no sentinel is written
 				[[nodiscard]] static inline std::uint32_t
 				build_structural_chunk( char const *first, std::size_t count,
-				                        chunk_carry &carry, std::uint32_t *offsets ) {
+				                        chunk_carry &carry_io, std::uint32_t *offsets ) {
+					// A copy, as offsets could alias it
+					auto carry = carry_io;
 					auto token_count = std::uint32_t{ 0 };
 					auto const full_end = count - count % block_size;
 					auto block_offset = std::size_t{ 0 };
@@ -483,6 +500,11 @@ namespace daw::json {
 					auto previous_events = std::uint64_t{ 0 };
 					auto previous_offset = std::uint32_t{ 0 };
 					auto const lagged_block = [&]( std::size_t offset ) {
+						// Chunks are indexed between bursts of parsing, and the hardware
+						// prefetcher falls behind, so stage 1 stalls on the input.  On
+						// kostya it took twice the time of one pass over the document
+						lexer_cursor_details::prefetch_ahead( first + offset,
+						                                      stage1_prefetch_distance );
 						auto const classified =
 						  classify_block<false>( first + offset, block_size, carry );
 						carry = classified.carry;
@@ -518,6 +540,7 @@ namespace daw::json {
 						                            carry,
 						                            &offsets[token_count] );
 					}
+					carry_io = carry;
 					return token_count;
 				}
 

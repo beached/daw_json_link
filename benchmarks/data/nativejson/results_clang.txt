@@ -80,13 +80,13 @@ apache   sj    write      10.5 us min      10.6 us med    8916 MB/s (94595 B)
 # find_tweet glz   same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
 # find_tweet nl    same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
 # find_tweet sj    same "RT @shiawaseomamori: 一に止まると書いて、正しいという意味だなんて、この年になるまで知りませんでした。 人は生きていると、前へ前へという気持ちばかり急いて、どんどん大切なものを置き去りにしていくものでしょう。本当に正しいことというのは、一番初めの場所にあるの…"
-find_tweet daw   find      237.9 us min     246.3 us med    2564 MB/s
-find_tweet daws  find      109.6 us min     115.6 us med    5463 MB/s
-find_tweet dawi  find       29.9 us min      30.8 us med   20487 MB/s
-find_tweet dawsi find       13.7 us min      19.7 us med   32119 MB/s
-find_tweet glz   find      234.2 us min     240.8 us med    2622 MB/s
-find_tweet nl    find     4006.1 us min    4157.9 us med     152 MB/s
-find_tweet sj    find       49.8 us min      53.9 us med   11709 MB/s
+find_tweet daw   find      227.1 us min     242.2 us med    2607 MB/s
+find_tweet daws  find      104.4 us min     107.6 us med    5868 MB/s
+find_tweet dawi  find       28.5 us min      29.4 us med   21499 MB/s
+find_tweet dawsi find       11.8 us min      13.2 us med   47882 MB/s
+find_tweet glz   find      223.2 us min     229.4 us med    2753 MB/s
+find_tweet nl    find     3760.2 us min    3923.9 us med     161 MB/s
+find_tweet sj    find       48.6 us min      51.3 us med   12316 MB/s
 # amazon 277673 B, 10 brands, 82551 reviews, rating sum 303194.200000, 1 threads
 # amazon daw   same
 # amazon daws  same

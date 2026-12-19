@@ -122,6 +122,35 @@ namespace daw::json {
 					operator++( );
 					return event;
 				}
+
+				/// Take events up to and including the closing bracket at depth 0,
+				/// starting inside a container whose opening event was taken, and
+				/// return it.  Strings and scalars are one event, so only brackets
+				/// count.  The end event is a closing bracket, so the walk ends there
+				/// too.  The position, size and chunk are kept in locals, so they stay
+				/// in registers between refills
+				[[nodiscard]] DAW_ATTRIB_INLINE char const *take_to_close( ) {
+					auto pos = position;
+					auto sz = size;
+					auto base = chunk_first;
+					auto depth = std::size_t{ 1 };
+					while( true ) {
+						auto const event = base + offsets[pos];
+						if( DAW_UNLIKELY( ++pos == sz ) ) {
+							refill( );
+							pos = 0U;
+							sz = size;
+							base = chunk_first;
+						}
+						auto const c = *event;
+						if( c == '{' or c == '[' ) {
+							++depth;
+						} else if( ( c == '}' or c == ']' ) and --depth == 0U ) {
+							position = pos;
+							return event;
+						}
+					}
+				}
 			};
 
 			/// The whitespace of the lexer_cursor stage 1, 0x01 to 0x20
@@ -180,21 +209,10 @@ namespace daw::json {
 				switch( *value_first ) {
 				case '{':
 				case '[': {
-					// Strings and scalars are one event, so only the brackets matter.
-					// The end event is a closing bracket, so the walk ends there too
-					auto depth = std::size_t{ 1 };
-					while( true ) {
-						auto const event = events.take( );
-						auto const c = *event;
-						if( c == '{' or c == '[' ) {
-							++depth;
-						} else if( ( c == '}' or c == ']' ) and --depth == 0U ) {
-							daw_json_assert_weak( not simd_class_event_buffer::is_end( event ),
-							                      ErrorReason::UnexpectedEndOfData,
-							                      parse_state );
-							break;
-						}
-					}
+					auto const close = events.take_to_close( );
+					daw_json_assert_weak( not simd_class_event_buffer::is_end( close ),
+					                      ErrorReason::UnexpectedEndOfData,
+					                      parse_state );
 					return events.take( );
 				}
 				case 't':
@@ -268,22 +286,13 @@ namespace daw::json {
 			                       simd_class_event_buffer &events ) {
 				if constexpr( ParseState::is_unchecked_input or
 				              not ParseState::strict_skip_checks ) {
-					// The end event is a closing bracket, so the walk ends there too
-					auto depth = std::size_t{ 1 };
-					while( true ) {
-						auto const event = events.take( );
-						auto const c = *event;
-						if( c == '{' or c == '[' ) {
-							++depth;
-						} else if( ( c == '}' or c == ']' ) and --depth == 0U ) {
-							if( DAW_UNLIKELY( simd_class_event_buffer::is_end( event ) ) ) {
-								DAW_UNLIKELY_BRANCH
-								daw_json_error(
-								  false, ErrorReason::UnexpectedEndOfData, value_state );
-							}
-							return event;
-						}
+					auto const event = events.take_to_close( );
+					if( DAW_UNLIKELY( simd_class_event_buffer::is_end( event ) ) ) {
+						DAW_UNLIKELY_BRANCH
+						daw_json_error(
+						  false, ErrorReason::UnexpectedEndOfData, value_state );
 					}
+					return event;
 				} else {
 					enum class expect { first_item, item, separator };
 					auto brackets = strict_skip_brackets{ };
@@ -435,6 +444,9 @@ namespace daw::json {
 					// the next iteration or the loop below
 					DAW_CPP23_STATIC_LOCAL constexpr std::size_t number_count =
 					  leading_number_count( );
+					// The mapped members located so far.  Once all are, the rest of the
+					// class is skipped by skip_class_tail
+					auto found = std::size_t{ 0 };
 					if constexpr( number_count != 0U ) {
 						for( std::size_t n = 0;
 						     n < number_count and events.size - events.position > 4U;
@@ -464,11 +476,17 @@ namespace daw::json {
 							locations[n].set_range(
 							  ParseState( value, last, class_first, last ) );
 							events.position += 4U;
+							++found;
 						}
 					}
 					auto event = events.take( );
 					while( true ) {
 						if( *event == '}' ) {
+							break;
+						}
+						if( found == sizeof...( JsonMembers ) ) {
+							event = skip_class_tail<must_exist>(
+							  event, parse_state, class_first, events );
 							break;
 						}
 						daw_json_assert_weak(
@@ -495,6 +513,7 @@ namespace daw::json {
 						    locations[name_pos].missing( ) ) {
 							locations[name_pos].set_range(
 							  ParseState( value_first, last, class_first, last ) );
+							++found;
 							delimiter = scan_mapped_value( value_first, events, parse_state );
 						} else {
 							if constexpr( must_exist ) {
@@ -525,6 +544,62 @@ namespace daw::json {
 				}
 
 			private:
+				/// Skip the members left in the class once every mapped member has been
+				/// located, from event, the event of the next member's name, to the
+				/// closing brace, which is returned.  The checks are those of the
+				/// scan_class loop, whose members would all be skipped now, without
+				/// looking up the names
+				template<bool MustExist, typename ParseState>
+				[[nodiscard]] static char const *
+				skip_class_tail( char const *event, ParseState const &parse_state,
+				                 char const *class_first,
+				                 simd_class_event_buffer &events ) {
+					using events_t = simd_class_event_buffer;
+					auto const last = parse_state.last;
+					while( true ) {
+						daw_json_assert_weak(
+						  *event == '"',
+						  events_t::event_reason( event, ErrorReason::InvalidMemberName ),
+						  parse_state );
+						auto const colon = events.take( );
+						daw_json_assert_weak(
+						  *colon == ':',
+						  events_t::event_reason( colon, ErrorReason::InvalidMemberName ),
+						  parse_state );
+						// Usually the closing quote is right before the colon
+						if( DAW_UNLIKELY( colon[-1] != '"' or colon - 1 == event ) ) {
+							(void)scan_member_name( event + 1, colon, parse_state );
+						}
+						auto const value_first = events.take( );
+						daw_json_assert_weak(
+						  *value_first != ',' and *value_first != '}' and
+						    *value_first != ']' and *value_first != ':',
+						  events_t::event_reason( value_first,
+						                          ErrorReason::InvalidStartOfValue ),
+						  parse_state );
+						if constexpr( MustExist ) {
+							daw_json_error( true, ErrorReason::UnknownMember, parse_state );
+						}
+						auto const delimiter = skip_unmapped_value(
+						  ParseState( value_first, last, class_first, last ), events );
+						if( *delimiter == '}' ) {
+							return delimiter;
+						}
+						daw_json_assert_weak(
+						  *delimiter == ',',
+						  events_t::event_reason( delimiter,
+						                          ErrorReason::ExpectedTokenNotFound ),
+						  parse_state );
+						event = events.take( );
+						if( *event == '}' ) {
+							daw_json_assert_weak( simd_class_allows_trailing_comma,
+							                      ErrorReason::TrailingComma,
+							                      parse_state );
+							return event;
+						}
+					}
+				}
+
 				/// After a number or literal that is a member's value only the next
 				/// member or the end of the class can come.  The scalar parsers also
 				/// end it at a 0x00, as it can be the end of the data, and one that is

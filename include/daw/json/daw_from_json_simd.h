@@ -35,49 +35,47 @@ namespace daw::json {
 			}
 		} // namespace json_details::simd_parse
 
-		namespace experimental {
-			/// Experimental shared-index parser. Skipped values receive
-			/// structural, not full lexical, validation. See
-			/// reflection_json_parser_design.md.  The index is a fixed size buffer
-			/// on the stack, nothing is allocated for it
-			template<typename JsonMember, typename String, auto... PolicyFlags>
-			DAW_ATTRIB_NOINLINE [[nodiscard]] auto
-			from_json_simd( String &&document,
-			                options::parse_flags_t<PolicyFlags...> = { } ) {
-				auto doc = daw::string_view( DAW_FWD( document ) );
-				return json_details::simd_parse::
-				  from_json_simd_dispatch<JsonMember, char const, PolicyFlags...>(
-				    daw::span<char const>( doc.data( ), doc.size( ) ),
-				    static_cast<bool>( doc.is_zero_terminated( ) ) );
-			}
+		/// Shared-index SIMD parser. Skipped values receive
+		/// structural, not full lexical, validation. See
+		/// reflection_json_parser_design.md.  The index is a fixed size buffer
+		/// on the stack, nothing is allocated for it
+		template<typename JsonMember, typename String, auto... PolicyFlags>
+		DAW_ATTRIB_NOINLINE [[nodiscard]] auto
+		from_json_simd( String &&document,
+		                options::parse_flags_t<PolicyFlags...> = { } ) {
+			auto doc = daw::string_view( DAW_FWD( document ) );
+			return json_details::simd_parse::
+			  from_json_simd_dispatch<JsonMember, char const, PolicyFlags...>(
+			    daw::span<char const>( doc.data( ), doc.size( ) ),
+			    static_cast<bool>( doc.is_zero_terminated( ) ) );
+		}
 
-			/// As from_json_insitu, parse a writable buffer with string mutation
-			/// enabled.  The buffer must remain alive and at a stable address while
-			/// borrowed results are used.  Parsing may modify the buffer, including
-			/// on failure
-			template<typename JsonMember, typename String, auto... PolicyFlags>
-			DAW_ATTRIB_NOINLINE [[nodiscard]] auto
-			from_json_simd_insitu( String &&document,
-			                       options::parse_flags_t<PolicyFlags...> = { } ) {
-				static_assert(
-				  std::is_same_v<decltype( std::data( document ) ), char *>,
-				  "from_json_simd_insitu requires a mutable character "
-				  "buffer" );
-				auto doc =
-				  daw::span<char>( std::data( document ), std::size( document ) );
-				// Only a string view knows whether its source is zero terminated
-				bool is_zero_terminated = false;
-				if constexpr( std::is_constructible_v<daw::string_view, String &> ) {
-					is_zero_terminated = static_cast<bool>(
-					  daw::string_view( document ).is_zero_terminated( ) );
-				}
-				return json_details::simd_parse::from_json_simd_dispatch<
-				  JsonMember,
-				  char,
-				  PolicyFlags...,
-				  options::AllowStringMutation::yes>( doc, is_zero_terminated );
+		/// As from_json_insitu, parse a writable buffer with string mutation
+		/// enabled.  The buffer must remain alive and at a stable address while
+		/// borrowed results are used.  Parsing may modify the buffer, including
+		/// on failure
+		template<typename JsonMember, typename String, auto... PolicyFlags>
+		DAW_ATTRIB_NOINLINE [[nodiscard]] auto
+		from_json_simd_insitu( String &&document,
+		                       options::parse_flags_t<PolicyFlags...> = { } ) {
+			static_assert(
+			  std::is_same_v<decltype( std::data( document ) ), char *>,
+			  "from_json_simd_insitu requires a mutable character "
+			  "buffer" );
+			auto doc =
+			  daw::span<char>( std::data( document ), std::size( document ) );
+			// Only a string view knows whether its source is zero terminated
+			bool is_zero_terminated = false;
+			if constexpr( std::is_constructible_v<daw::string_view, String &> ) {
+				is_zero_terminated = static_cast<bool>(
+				  daw::string_view( document ).is_zero_terminated( ) );
 			}
-		} // namespace experimental
+			return json_details::simd_parse::from_json_simd_dispatch<
+			  JsonMember,
+			  char,
+			  PolicyFlags...,
+			  options::AllowStringMutation::yes>( doc, is_zero_terminated );
+		}
 
 #endif
 	} // namespace DAW_JSON_VER

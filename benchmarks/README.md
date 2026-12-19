@@ -20,7 +20,7 @@ into the same plain structs, and the harness checks that the results match.
   x, y and z.
 
 Throughput is document bytes divided by the median time, in GB/s (10⁹ bytes/s).
-Higher is better.
+Higher is better. find_tweet and the per-line amazon chart show time instead.
 
 ## nativejson: combined
 
@@ -66,10 +66,10 @@ whitespace-heavy formatting. The three empty objects (`assignedLabels`, `overall
 
 simdjson's `find_tweet` benchmark: return the `text` of the status whose `id` is
 505874901689851904, the 14th of 100 in `"statuses"`. `find_tweet.json` is twitter.json
-with exact integer ids (twitter.json's ids were rounded through a double). Throughput is
-the whole 631 KB document over the time, even when a library stops early. The daw
-ranges never read past the 14th status, so their GB/s is not a scan rate; simdjson
-also stops there, but indexes the whole document first.
+with exact integer ids (twitter.json's ids were rounded through a double). The chart
+shows the median time per find, on a log scale, not GB/s: the daw ranges never read past
+the 14th status (about 80 KB of the 631 KB), so bytes over time would not be a scan rate.
+simdjson also stops there, but indexes the whole document first.
 
 There are two ways to do it, and the chart shows both:
 
@@ -142,7 +142,7 @@ building and walking the rest within about 5%.
 | Library | Parse | Serialize |
 |---|---|---|
 | daw_json_link `from_json` | `daw::json::from_json<T>` | `daw::json::to_json` (shared by both parsers) |
-| daw_json_link `from_json_simd` | `daw::json::experimental::from_json_simd<T>` | |
+| daw_json_link `from_json_simd` | `daw::json::from_json_simd<T>` | |
 | daw_json_link `json_array_range` (kostya, find_tweet) | iterate `"coordinates"` / `"statuses"` without building a vector | |
 | daw_json_link `json_simd_array_range` (kostya, find_tweet) | SIMD version of the same | |
 | glaze | `glz::read<{.error_on_unknown_keys = false}>` | `glz::write_json` |
@@ -156,7 +156,9 @@ building and walking the rest within about 5%.
 * simdjson, nlohmann and serde write `null` for empty optionals. daw_json_link and glaze
   omit them, so twitter output is 463 KB for the first three and 422 KB for the last
   two. Serialize throughput uses each library's own output size.
-* simdjson's reflection needs gcc 16 with `-freflection`, so it has gcc results only.
+* simdjson's reflection needs gcc 16 with `-freflection`, so it has gcc results only,
+  except on kostya: its hand-written on-demand loop needs no reflection, so it is built
+  with both compilers.
   serde is built with rustc (`-C target-cpu=native`, fat LTO), with serde_json's
   `float_roundtrip` feature: without it serde_json does not round floats correctly
   (canada parses to different doubles), and every C++ library here does. With it,

@@ -60,7 +60,7 @@ void test( std::string_view json_sv1, bool do_asserts ) {
 		  "citm_catalog bench(checked,simd)",
 		  sz,
 		  []( auto f1 ) {
-			  return daw::json::experimental::from_json_simd<daw::citm::citm_object_t>(
+			  return daw::json::from_json_simd<daw::citm::citm_object_t>(
 			    f1, parse_flags<> );
 		  },
 		  json_sv1 );
@@ -98,7 +98,7 @@ void test( std::string_view json_sv1, bool do_asserts ) {
 		  "citm_catalog bench(unchecked,simd)",
 		  sz,
 		  []( auto f1 ) {
-			  return daw::json::experimental::from_json_simd<daw::citm::citm_object_t>(
+			  return daw::json::from_json_simd<daw::citm::citm_object_t>(
 			    f1, parse_flags<CheckedParseMode::no> );
 		  },
 		  json_sv1 );

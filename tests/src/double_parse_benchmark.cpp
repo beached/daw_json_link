@@ -88,7 +88,7 @@ namespace {
 
 	[[nodiscard]] std::vector<double>
 	collect_from_json_simd( std::string_view array ) {
-		return experimental::from_json_simd<std::vector<double>>( array );
+		return from_json_simd<std::vector<double>>( array );
 	}
 
 	[[nodiscard]] std::vector<double> collect_iterator( std::string_view array ) {
@@ -102,7 +102,7 @@ namespace {
 	[[nodiscard]] std::vector<double>
 	collect_simd_iterator( std::string_view array ) {
 		auto result = std::vector<double>( );
-		for( auto value : experimental::json_simd_block_iterator<double>( array ) ) {
+		for( auto value : json_simd_block_iterator<double>( array ) ) {
 			result.push_back( value );
 		}
 		return result;
@@ -116,7 +116,7 @@ namespace {
 	}
 
 	void time_from_json_simd( std::string_view array ) {
-		auto v = experimental::from_json_simd<std::vector<double>>( array );
+		auto v = from_json_simd<std::vector<double>>( array );
 		daw::do_not_optimize( v );
 	}
 
@@ -130,7 +130,7 @@ namespace {
 
 	void time_simd_iterator( std::string_view array ) {
 		double sum = 0.0;
-		for( auto value : experimental::json_simd_block_iterator<double>( array ) ) {
+		for( auto value : json_simd_block_iterator<double>( array ) ) {
 			sum += value;
 		}
 		daw::do_not_optimize( sum );

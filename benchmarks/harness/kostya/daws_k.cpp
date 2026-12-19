@@ -9,4 +9,4 @@ namespace daw::json {
 		using type = json_member_list<json_link<"coordinates", std::vector<kj::coord_t>>>;
 	};
 } // namespace daw::json
-kj::result_t daws_run( std::string_view s ) { return kj::average( daw::json::experimental::from_json_simd<kj::doc_t>( s ).coordinates ); }
+kj::result_t daws_run( std::string_view s ) { return kj::average( daw::json::from_json_simd<kj::doc_t>( s ).coordinates ); }

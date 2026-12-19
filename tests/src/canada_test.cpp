@@ -62,7 +62,7 @@ auto get_canada_simd_check( std::string_view f1 ) {
 	/*return daw::json::from_json<daw::geojson::Polygon>(
 	  f1, "features[0].geometry", daw::json::options::parse_flags<> );
 	  */
-	return daw::json::experimental::from_json_simd<daw::geojson::FeatureCollection>(
+	return daw::json::from_json_simd<daw::geojson::FeatureCollection>(
 	  f1, daw::json::options::parse_flags<> );
 }
 auto get_canada_nocheck( std::string_view f1 ) {
@@ -79,7 +79,7 @@ auto get_canada_simd_nocheck( std::string_view f1 ) {
 	  f1, "features[0].geometry",
 	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no> );
 	  */
-	return daw::json::experimental::from_json_simd<daw::geojson::FeatureCollection>(
+	return daw::json::from_json_simd<daw::geojson::FeatureCollection>(
 	  f1,
 	  daw::json::options::parse_flags<daw::json::options::CheckedParseMode::no> );
 }

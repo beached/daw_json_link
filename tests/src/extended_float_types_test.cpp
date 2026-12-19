@@ -198,7 +198,7 @@ static void check_class_with( Member<A> const &a, Member<B> const &b,
 	ensure_members( array[1], "array element out of order" );
 
 #if defined( DAW_HAS_SIMD )
-	using daw::json::experimental::from_json_simd;
+	using daw::json::from_json_simd;
 	ensure_members( from_json_simd<class_t>( in_order ), "simd in order" );
 	ensure_members( from_json_simd<class_t>( out_of_order ),
 	                "simd out of order" );

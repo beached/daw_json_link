@@ -404,7 +404,7 @@ template<> struct daw::json::json_data_contract<tweet_view_t> {
 template<typename T>
 static bool parse_impl( std::string_view s, T &out ) {
 #if defined( NJ_DAW_SIMD )
-	out = daw::json::experimental::from_json_simd<T>( s );
+	out = daw::json::from_json_simd<T>( s );
 #else
 	out = daw::json::from_json<T>( s );
 #endif
@@ -446,7 +446,7 @@ bool CAT( LIB, _find )( std::string_view s, std::uint64_t id, std::string &out )
 }
 #if defined( NJ_DAW_SIMD )
 bool dawsi_find( std::string_view s, std::uint64_t id, std::string &out ) {
-	for( tweet_view_t t : daw::json::experimental::json_simd_array_range<tweet_view_t>( s, "statuses" ) ) {
+	for( tweet_view_t t : daw::json::json_simd_array_range<tweet_view_t>( s, "statuses" ) ) {
 #else
 bool dawi_find( std::string_view s, std::uint64_t id, std::string &out ) {
 	for( tweet_view_t t : daw::json::json_array_range<tweet_view_t>( s, "statuses" ) ) {
@@ -507,7 +507,7 @@ bool dawt_amazon( std::string_view s, nj::amazon_t &out ) {
 // from_json_simd on each line
 static void amazon_lines( std::string_view s, nj::amazon_t &out ) {
 	nj::for_each_line( s, [&]( std::string_view line ) {
-		auto [brand, rating, reviews] = daw::json::experimental::from_json_simd<amazon_line_t>( line );
+		auto [brand, rating, reviews] = daw::json::from_json_simd<amazon_line_t>( line );
 		nj::amazon_add( out, brand, rating, reviews );
 	} );
 }

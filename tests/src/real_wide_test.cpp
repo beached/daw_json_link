@@ -126,7 +126,7 @@ static void check_one( std::string const &number, uint128_t expected ) {
 		ensure( two.b, "b" );
 	}
 #if defined( DAW_HAS_SIMD )
-	auto const ary = daw::json::experimental::from_json_simd<std::vector<T>>(
+	auto const ary = daw::json::from_json_simd<std::vector<T>>(
 	  "[" + number + "," + number + "]" );
 	daw_ensure( ary.size( ) == 2 );
 	ensure( ary[0], "simd element" );

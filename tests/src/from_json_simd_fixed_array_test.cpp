@@ -124,7 +124,7 @@ namespace {
 			scalar.emplace( daw::json::from_json<T>( doc ) );
 		} catch( daw::json::json_exception const & ) {}
 		try {
-			simd.emplace( daw::json::experimental::from_json_simd<T>( doc ) );
+			simd.emplace( daw::json::from_json_simd<T>( doc ) );
 		} catch( daw::json::json_exception const & ) {}
 		if( not( scalar == simd ) ) {
 			std::fprintf( stderr, "mismatch: scalar %s, simd %s\n%.*s\n",
@@ -135,7 +135,7 @@ namespace {
 #else
 		// Errors terminate without exceptions, so only valid documents
 		auto const scalar = daw::json::from_json<T>( doc );
-		auto const simd = daw::json::experimental::from_json_simd<T>( doc );
+		auto const simd = daw::json::from_json_simd<T>( doc );
 		daw_ensure( scalar == simd );
 #endif
 	}
