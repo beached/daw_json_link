@@ -11,7 +11,8 @@ void from_json( json const &j, metadata_t &v ) {
 	nj_get( j, "iso_language_code", v.iso_language_code );
 }
 void to_json( json &j, metadata_t const &v ) {
-	j = json{ { "result_type", v.result_type }, { "iso_language_code", v.iso_language_code } };
+	j["result_type"] = v.result_type;
+	j["iso_language_code"] = v.iso_language_code;
 }
 void from_json( json const &j, url_item_t &v ) {
 	nj_get( j, "url", v.url );
@@ -20,20 +21,24 @@ void from_json( json const &j, url_item_t &v ) {
 	nj_get( j, "indices", v.indices );
 }
 void to_json( json &j, url_item_t const &v ) {
-	j = json{ { "url", v.url }, { "expanded_url", v.expanded_url }, { "display_url", v.display_url }, { "indices", v.indices } };
+	j["url"] = v.url;
+	j["expanded_url"] = v.expanded_url;
+	j["display_url"] = v.display_url;
+	j["indices"] = v.indices;
 }
 void from_json( json const &j, urls_t &v ) {
 	nj_get( j, "urls", v.urls );
 }
 void to_json( json &j, urls_t const &v ) {
-	j = json{ { "urls", v.urls } };
+	j["urls"] = v.urls;
 }
 void from_json( json const &j, user_entities_t &v ) {
 	nj_get( j, "url", v.url );
 	nj_get( j, "description", v.description );
 }
 void to_json( json &j, user_entities_t const &v ) {
-	j = json{ { "url", v.url }, { "description", v.description } };
+	j["url"] = v.url;
+	j["description"] = v.description;
 }
 void from_json( json const &j, user_t &v ) {
 	nj_get( j, "id", v.id );
@@ -78,14 +83,54 @@ void from_json( json const &j, user_t &v ) {
 	nj_get( j, "notifications", v.notifications );
 }
 void to_json( json &j, user_t const &v ) {
-	j = json{ { "id", v.id }, { "id_str", v.id_str }, { "name", v.name }, { "screen_name", v.screen_name }, { "location", v.location }, { "description", v.description }, { "url", v.url }, { "entities", v.entities }, { "protected", v.protected_ }, { "followers_count", v.followers_count }, { "friends_count", v.friends_count }, { "listed_count", v.listed_count }, { "created_at", v.created_at }, { "favourites_count", v.favourites_count }, { "utc_offset", v.utc_offset }, { "time_zone", v.time_zone }, { "geo_enabled", v.geo_enabled }, { "verified", v.verified }, { "statuses_count", v.statuses_count }, { "lang", v.lang }, { "contributors_enabled", v.contributors_enabled }, { "is_translator", v.is_translator }, { "is_translation_enabled", v.is_translation_enabled }, { "profile_background_color", v.profile_background_color }, { "profile_background_image_url", v.profile_background_image_url }, { "profile_background_image_url_https", v.profile_background_image_url_https }, { "profile_background_tile", v.profile_background_tile }, { "profile_image_url", v.profile_image_url }, { "profile_image_url_https", v.profile_image_url_https }, { "profile_banner_url", v.profile_banner_url }, { "profile_link_color", v.profile_link_color }, { "profile_sidebar_border_color", v.profile_sidebar_border_color }, { "profile_sidebar_fill_color", v.profile_sidebar_fill_color }, { "profile_text_color", v.profile_text_color }, { "profile_use_background_image", v.profile_use_background_image }, { "default_profile", v.default_profile }, { "default_profile_image", v.default_profile_image }, { "following", v.following }, { "follow_request_sent", v.follow_request_sent }, { "notifications", v.notifications } };
+	j["id"] = v.id;
+	j["id_str"] = v.id_str;
+	j["name"] = v.name;
+	j["screen_name"] = v.screen_name;
+	j["location"] = v.location;
+	j["description"] = v.description;
+	j["url"] = v.url;
+	j["entities"] = v.entities;
+	j["protected"] = v.protected_;
+	j["followers_count"] = v.followers_count;
+	j["friends_count"] = v.friends_count;
+	j["listed_count"] = v.listed_count;
+	j["created_at"] = v.created_at;
+	j["favourites_count"] = v.favourites_count;
+	j["utc_offset"] = v.utc_offset;
+	j["time_zone"] = v.time_zone;
+	j["geo_enabled"] = v.geo_enabled;
+	j["verified"] = v.verified;
+	j["statuses_count"] = v.statuses_count;
+	j["lang"] = v.lang;
+	j["contributors_enabled"] = v.contributors_enabled;
+	j["is_translator"] = v.is_translator;
+	j["is_translation_enabled"] = v.is_translation_enabled;
+	j["profile_background_color"] = v.profile_background_color;
+	j["profile_background_image_url"] = v.profile_background_image_url;
+	j["profile_background_image_url_https"] = v.profile_background_image_url_https;
+	j["profile_background_tile"] = v.profile_background_tile;
+	j["profile_image_url"] = v.profile_image_url;
+	j["profile_image_url_https"] = v.profile_image_url_https;
+	j["profile_banner_url"] = v.profile_banner_url;
+	j["profile_link_color"] = v.profile_link_color;
+	j["profile_sidebar_border_color"] = v.profile_sidebar_border_color;
+	j["profile_sidebar_fill_color"] = v.profile_sidebar_fill_color;
+	j["profile_text_color"] = v.profile_text_color;
+	j["profile_use_background_image"] = v.profile_use_background_image;
+	j["default_profile"] = v.default_profile;
+	j["default_profile_image"] = v.default_profile_image;
+	j["following"] = v.following;
+	j["follow_request_sent"] = v.follow_request_sent;
+	j["notifications"] = v.notifications;
 }
 void from_json( json const &j, hashtag_t &v ) {
 	nj_get( j, "text", v.text );
 	nj_get( j, "indices", v.indices );
 }
 void to_json( json &j, hashtag_t const &v ) {
-	j = json{ { "text", v.text }, { "indices", v.indices } };
+	j["text"] = v.text;
+	j["indices"] = v.indices;
 }
 void from_json( json const &j, user_mention_t &v ) {
 	nj_get( j, "screen_name", v.screen_name );
@@ -95,7 +140,11 @@ void from_json( json const &j, user_mention_t &v ) {
 	nj_get( j, "indices", v.indices );
 }
 void to_json( json &j, user_mention_t const &v ) {
-	j = json{ { "screen_name", v.screen_name }, { "name", v.name }, { "id", v.id }, { "id_str", v.id_str }, { "indices", v.indices } };
+	j["screen_name"] = v.screen_name;
+	j["name"] = v.name;
+	j["id"] = v.id;
+	j["id_str"] = v.id_str;
+	j["indices"] = v.indices;
 }
 void from_json( json const &j, size_t_ &v ) {
 	nj_get( j, "w", v.w );
@@ -103,7 +152,9 @@ void from_json( json const &j, size_t_ &v ) {
 	nj_get( j, "resize", v.resize );
 }
 void to_json( json &j, size_t_ const &v ) {
-	j = json{ { "w", v.w }, { "h", v.h }, { "resize", v.resize } };
+	j["w"] = v.w;
+	j["h"] = v.h;
+	j["resize"] = v.resize;
 }
 void from_json( json const &j, sizes_t &v ) {
 	nj_get( j, "medium", v.medium );
@@ -112,7 +163,10 @@ void from_json( json const &j, sizes_t &v ) {
 	nj_get( j, "large", v.large );
 }
 void to_json( json &j, sizes_t const &v ) {
-	j = json{ { "medium", v.medium }, { "small", v.small }, { "thumb", v.thumb }, { "large", v.large } };
+	j["medium"] = v.medium;
+	j["small"] = v.small;
+	j["thumb"] = v.thumb;
+	j["large"] = v.large;
 }
 void from_json( json const &j, media_t &v ) {
 	nj_get( j, "id", v.id );
@@ -129,7 +183,18 @@ void from_json( json const &j, media_t &v ) {
 	nj_get( j, "source_status_id_str", v.source_status_id_str );
 }
 void to_json( json &j, media_t const &v ) {
-	j = json{ { "id", v.id }, { "id_str", v.id_str }, { "indices", v.indices }, { "media_url", v.media_url }, { "media_url_https", v.media_url_https }, { "url", v.url }, { "display_url", v.display_url }, { "expanded_url", v.expanded_url }, { "type", v.type }, { "sizes", v.sizes }, { "source_status_id", v.source_status_id }, { "source_status_id_str", v.source_status_id_str } };
+	j["id"] = v.id;
+	j["id_str"] = v.id_str;
+	j["indices"] = v.indices;
+	j["media_url"] = v.media_url;
+	j["media_url_https"] = v.media_url_https;
+	j["url"] = v.url;
+	j["display_url"] = v.display_url;
+	j["expanded_url"] = v.expanded_url;
+	j["type"] = v.type;
+	j["sizes"] = v.sizes;
+	j["source_status_id"] = v.source_status_id;
+	j["source_status_id_str"] = v.source_status_id_str;
 }
 void from_json( json const &j, entities_t &v ) {
 	nj_get( j, "hashtags", v.hashtags );
@@ -138,7 +203,10 @@ void from_json( json const &j, entities_t &v ) {
 	nj_get( j, "media", v.media );
 }
 void to_json( json &j, entities_t const &v ) {
-	j = json{ { "hashtags", v.hashtags }, { "urls", v.urls }, { "user_mentions", v.user_mentions }, { "media", v.media } };
+	j["hashtags"] = v.hashtags;
+	j["urls"] = v.urls;
+	j["user_mentions"] = v.user_mentions;
+	j["media"] = v.media;
 }
 void from_json( json const &j, status_base_t &v ) {
 	nj_get( j, "metadata", v.metadata );
@@ -163,7 +231,26 @@ void from_json( json const &j, status_base_t &v ) {
 	nj_get( j, "lang", v.lang );
 }
 void to_json( json &j, status_base_t const &v ) {
-	j = json{ { "metadata", v.metadata }, { "created_at", v.created_at }, { "id", v.id }, { "id_str", v.id_str }, { "text", v.text }, { "source", v.source }, { "truncated", v.truncated }, { "in_reply_to_status_id", v.in_reply_to_status_id }, { "in_reply_to_status_id_str", v.in_reply_to_status_id_str }, { "in_reply_to_user_id", v.in_reply_to_user_id }, { "in_reply_to_user_id_str", v.in_reply_to_user_id_str }, { "in_reply_to_screen_name", v.in_reply_to_screen_name }, { "user", v.user }, { "retweet_count", v.retweet_count }, { "favorite_count", v.favorite_count }, { "entities", v.entities }, { "favorited", v.favorited }, { "retweeted", v.retweeted }, { "possibly_sensitive", v.possibly_sensitive }, { "lang", v.lang } };
+	j["metadata"] = v.metadata;
+	j["created_at"] = v.created_at;
+	j["id"] = v.id;
+	j["id_str"] = v.id_str;
+	j["text"] = v.text;
+	j["source"] = v.source;
+	j["truncated"] = v.truncated;
+	j["in_reply_to_status_id"] = v.in_reply_to_status_id;
+	j["in_reply_to_status_id_str"] = v.in_reply_to_status_id_str;
+	j["in_reply_to_user_id"] = v.in_reply_to_user_id;
+	j["in_reply_to_user_id_str"] = v.in_reply_to_user_id_str;
+	j["in_reply_to_screen_name"] = v.in_reply_to_screen_name;
+	j["user"] = v.user;
+	j["retweet_count"] = v.retweet_count;
+	j["favorite_count"] = v.favorite_count;
+	j["entities"] = v.entities;
+	j["favorited"] = v.favorited;
+	j["retweeted"] = v.retweeted;
+	j["possibly_sensitive"] = v.possibly_sensitive;
+	j["lang"] = v.lang;
 }
 void from_json( json const &j, status_t &v ) {
 	nj_get( j, "metadata", v.metadata );
@@ -189,7 +276,27 @@ void from_json( json const &j, status_t &v ) {
 	nj_get( j, "retweeted_status", v.retweeted_status );
 }
 void to_json( json &j, status_t const &v ) {
-	j = json{ { "metadata", v.metadata }, { "created_at", v.created_at }, { "id", v.id }, { "id_str", v.id_str }, { "text", v.text }, { "source", v.source }, { "truncated", v.truncated }, { "in_reply_to_status_id", v.in_reply_to_status_id }, { "in_reply_to_status_id_str", v.in_reply_to_status_id_str }, { "in_reply_to_user_id", v.in_reply_to_user_id }, { "in_reply_to_user_id_str", v.in_reply_to_user_id_str }, { "in_reply_to_screen_name", v.in_reply_to_screen_name }, { "user", v.user }, { "retweet_count", v.retweet_count }, { "favorite_count", v.favorite_count }, { "entities", v.entities }, { "favorited", v.favorited }, { "retweeted", v.retweeted }, { "possibly_sensitive", v.possibly_sensitive }, { "lang", v.lang }, { "retweeted_status", v.retweeted_status } };
+	j["metadata"] = v.metadata;
+	j["created_at"] = v.created_at;
+	j["id"] = v.id;
+	j["id_str"] = v.id_str;
+	j["text"] = v.text;
+	j["source"] = v.source;
+	j["truncated"] = v.truncated;
+	j["in_reply_to_status_id"] = v.in_reply_to_status_id;
+	j["in_reply_to_status_id_str"] = v.in_reply_to_status_id_str;
+	j["in_reply_to_user_id"] = v.in_reply_to_user_id;
+	j["in_reply_to_user_id_str"] = v.in_reply_to_user_id_str;
+	j["in_reply_to_screen_name"] = v.in_reply_to_screen_name;
+	j["user"] = v.user;
+	j["retweet_count"] = v.retweet_count;
+	j["favorite_count"] = v.favorite_count;
+	j["entities"] = v.entities;
+	j["favorited"] = v.favorited;
+	j["retweeted"] = v.retweeted;
+	j["possibly_sensitive"] = v.possibly_sensitive;
+	j["lang"] = v.lang;
+	j["retweeted_status"] = v.retweeted_status;
 }
 void from_json( json const &j, search_metadata_t &v ) {
 	nj_get( j, "completed_in", v.completed_in );
@@ -203,14 +310,23 @@ void from_json( json const &j, search_metadata_t &v ) {
 	nj_get( j, "since_id_str", v.since_id_str );
 }
 void to_json( json &j, search_metadata_t const &v ) {
-	j = json{ { "completed_in", v.completed_in }, { "max_id", v.max_id }, { "max_id_str", v.max_id_str }, { "next_results", v.next_results }, { "query", v.query }, { "refresh_url", v.refresh_url }, { "count", v.count }, { "since_id", v.since_id }, { "since_id_str", v.since_id_str } };
+	j["completed_in"] = v.completed_in;
+	j["max_id"] = v.max_id;
+	j["max_id_str"] = v.max_id_str;
+	j["next_results"] = v.next_results;
+	j["query"] = v.query;
+	j["refresh_url"] = v.refresh_url;
+	j["count"] = v.count;
+	j["since_id"] = v.since_id;
+	j["since_id_str"] = v.since_id_str;
 }
 void from_json( json const &j, twitter_t &v ) {
 	nj_get( j, "statuses", v.statuses );
 	nj_get( j, "search_metadata", v.search_metadata );
 }
 void to_json( json &j, twitter_t const &v ) {
-	j = json{ { "statuses", v.statuses }, { "search_metadata", v.search_metadata } };
+	j["statuses"] = v.statuses;
+	j["search_metadata"] = v.search_metadata;
 }
 void from_json( json const &j, event_t &v ) {
 	nj_get( j, "description", v.description );
@@ -223,7 +339,14 @@ void from_json( json const &j, event_t &v ) {
 	nj_get( j, "topicIds", v.topicIds );
 }
 void to_json( json &j, event_t const &v ) {
-	j = json{ { "description", v.description }, { "id", v.id }, { "logo", v.logo }, { "name", v.name }, { "subTopicIds", v.subTopicIds }, { "subjectCode", v.subjectCode }, { "subtitle", v.subtitle }, { "topicIds", v.topicIds } };
+	j["description"] = v.description;
+	j["id"] = v.id;
+	j["logo"] = v.logo;
+	j["name"] = v.name;
+	j["subTopicIds"] = v.subTopicIds;
+	j["subjectCode"] = v.subjectCode;
+	j["subtitle"] = v.subtitle;
+	j["topicIds"] = v.topicIds;
 }
 void from_json( json const &j, price_t &v ) {
 	nj_get( j, "amount", v.amount );
@@ -231,21 +354,25 @@ void from_json( json const &j, price_t &v ) {
 	nj_get( j, "seatCategoryId", v.seatCategoryId );
 }
 void to_json( json &j, price_t const &v ) {
-	j = json{ { "amount", v.amount }, { "audienceSubCategoryId", v.audienceSubCategoryId }, { "seatCategoryId", v.seatCategoryId } };
+	j["amount"] = v.amount;
+	j["audienceSubCategoryId"] = v.audienceSubCategoryId;
+	j["seatCategoryId"] = v.seatCategoryId;
 }
 void from_json( json const &j, area_t &v ) {
 	nj_get( j, "areaId", v.areaId );
 	nj_get( j, "blockIds", v.blockIds );
 }
 void to_json( json &j, area_t const &v ) {
-	j = json{ { "areaId", v.areaId }, { "blockIds", v.blockIds } };
+	j["areaId"] = v.areaId;
+	j["blockIds"] = v.blockIds;
 }
 void from_json( json const &j, seat_category_t &v ) {
 	nj_get( j, "areas", v.areas );
 	nj_get( j, "seatCategoryId", v.seatCategoryId );
 }
 void to_json( json &j, seat_category_t const &v ) {
-	j = json{ { "areas", v.areas }, { "seatCategoryId", v.seatCategoryId } };
+	j["areas"] = v.areas;
+	j["seatCategoryId"] = v.seatCategoryId;
 }
 void from_json( json const &j, performance_t &v ) {
 	nj_get( j, "eventId", v.eventId );
@@ -259,7 +386,15 @@ void from_json( json const &j, performance_t &v ) {
 	nj_get( j, "venueCode", v.venueCode );
 }
 void to_json( json &j, performance_t const &v ) {
-	j = json{ { "eventId", v.eventId }, { "id", v.id }, { "logo", v.logo }, { "name", v.name }, { "prices", v.prices }, { "seatCategories", v.seatCategories }, { "seatMapImage", v.seatMapImage }, { "start", v.start }, { "venueCode", v.venueCode } };
+	j["eventId"] = v.eventId;
+	j["id"] = v.id;
+	j["logo"] = v.logo;
+	j["name"] = v.name;
+	j["prices"] = v.prices;
+	j["seatCategories"] = v.seatCategories;
+	j["seatMapImage"] = v.seatMapImage;
+	j["start"] = v.start;
+	j["venueCode"] = v.venueCode;
 }
 void from_json( json const &j, citm_t &v ) {
 	nj_get( j, "areaNames", v.areaNames );
@@ -275,20 +410,31 @@ void from_json( json const &j, citm_t &v ) {
 	nj_get( j, "venueNames", v.venueNames );
 }
 void to_json( json &j, citm_t const &v ) {
-	j = json{ { "areaNames", v.areaNames }, { "audienceSubCategoryNames", v.audienceSubCategoryNames }, { "blockNames", v.blockNames }, { "events", v.events }, { "performances", v.performances }, { "seatCategoryNames", v.seatCategoryNames }, { "subTopicNames", v.subTopicNames }, { "subjectNames", v.subjectNames }, { "topicNames", v.topicNames }, { "topicSubTopics", v.topicSubTopics }, { "venueNames", v.venueNames } };
+	j["areaNames"] = v.areaNames;
+	j["audienceSubCategoryNames"] = v.audienceSubCategoryNames;
+	j["blockNames"] = v.blockNames;
+	j["events"] = v.events;
+	j["performances"] = v.performances;
+	j["seatCategoryNames"] = v.seatCategoryNames;
+	j["subTopicNames"] = v.subTopicNames;
+	j["subjectNames"] = v.subjectNames;
+	j["topicNames"] = v.topicNames;
+	j["topicSubTopics"] = v.topicSubTopics;
+	j["venueNames"] = v.venueNames;
 }
 void from_json( json const &j, properties_t &v ) {
 	nj_get( j, "name", v.name );
 }
 void to_json( json &j, properties_t const &v ) {
-	j = json{ { "name", v.name } };
+	j["name"] = v.name;
 }
 void from_json( json const &j, geometry_t &v ) {
 	nj_get( j, "type", v.type );
 	nj_get( j, "coordinates", v.coordinates );
 }
 void to_json( json &j, geometry_t const &v ) {
-	j = json{ { "type", v.type }, { "coordinates", v.coordinates } };
+	j["type"] = v.type;
+	j["coordinates"] = v.coordinates;
 }
 void from_json( json const &j, feature_t &v ) {
 	nj_get( j, "type", v.type );
@@ -296,14 +442,17 @@ void from_json( json const &j, feature_t &v ) {
 	nj_get( j, "geometry", v.geometry );
 }
 void to_json( json &j, feature_t const &v ) {
-	j = json{ { "type", v.type }, { "properties", v.properties }, { "geometry", v.geometry } };
+	j["type"] = v.type;
+	j["properties"] = v.properties;
+	j["geometry"] = v.geometry;
 }
 void from_json( json const &j, canada_t &v ) {
 	nj_get( j, "type", v.type );
 	nj_get( j, "features", v.features );
 }
 void to_json( json &j, canada_t const &v ) {
-	j = json{ { "type", v.type }, { "features", v.features } };
+	j["type"] = v.type;
+	j["features"] = v.features;
 }
 void from_json( json const &j, city_t &v ) {
 	nj_get( j, "country", v.country );
@@ -312,7 +461,10 @@ void from_json( json const &j, city_t &v ) {
 	nj_get( j, "lng", v.lng );
 }
 void to_json( json &j, city_t const &v ) {
-	j = json{ { "country", v.country }, { "name", v.name }, { "lat", v.lat }, { "lng", v.lng } };
+	j["country"] = v.country;
+	j["name"] = v.name;
+	j["lat"] = v.lat;
+	j["lng"] = v.lng;
 }
 void from_json( json const &j, job_t &v ) {
 	nj_get( j, "name", v.name );
@@ -320,14 +472,17 @@ void from_json( json const &j, job_t &v ) {
 	nj_get( j, "color", v.color );
 }
 void to_json( json &j, job_t const &v ) {
-	j = json{ { "name", v.name }, { "url", v.url }, { "color", v.color } };
+	j["name"] = v.name;
+	j["url"] = v.url;
+	j["color"] = v.color;
 }
 void from_json( json const &j, view_t &v ) {
 	nj_get( j, "name", v.name );
 	nj_get( j, "url", v.url );
 }
 void to_json( json &j, view_t const &v ) {
-	j = json{ { "name", v.name }, { "url", v.url } };
+	j["name"] = v.name;
+	j["url"] = v.url;
 }
 void from_json( json const &j, apache_t &v ) {
 	nj_get( j, "mode", v.mode );
@@ -344,20 +499,32 @@ void from_json( json const &j, apache_t &v ) {
 	nj_get( j, "views", v.views );
 }
 void to_json( json &j, apache_t const &v ) {
-	j = json{ { "mode", v.mode }, { "nodeDescription", v.nodeDescription }, { "nodeName", v.nodeName }, { "numExecutors", v.numExecutors }, { "description", v.description }, { "jobs", v.jobs }, { "primaryView", v.primaryView }, { "quietingDown", v.quietingDown }, { "slaveAgentPort", v.slaveAgentPort }, { "useCrumbs", v.useCrumbs }, { "useSecurity", v.useSecurity }, { "views", v.views } };
+	j["mode"] = v.mode;
+	j["nodeDescription"] = v.nodeDescription;
+	j["nodeName"] = v.nodeName;
+	j["numExecutors"] = v.numExecutors;
+	j["description"] = v.description;
+	j["jobs"] = v.jobs;
+	j["primaryView"] = v.primaryView;
+	j["quietingDown"] = v.quietingDown;
+	j["slaveAgentPort"] = v.slaveAgentPort;
+	j["useCrumbs"] = v.useCrumbs;
+	j["useSecurity"] = v.useSecurity;
+	j["views"] = v.views;
 }
 void from_json( json const &j, tweet_min_t &v ) {
 	nj_get( j, "id", v.id );
 	nj_get( j, "text", v.text );
 }
 void to_json( json &j, tweet_min_t const &v ) {
-	j = json{ { "id", v.id }, { "text", v.text } };
+	j["id"] = v.id;
+	j["text"] = v.text;
 }
 void from_json( json const &j, find_doc_t &v ) {
 	nj_get( j, "statuses", v.statuses );
 }
 void to_json( json &j, find_doc_t const &v ) {
-	j = json{ { "statuses", v.statuses } };
+	j["statuses"] = v.statuses;
 }
 } // namespace nj
 template<typename T>
