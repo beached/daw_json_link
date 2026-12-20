@@ -15,7 +15,9 @@ for m in re.finditer(r'json_data_contract<nj::(\w+)>\s*{(.*?)\n\t};', src, re.S)
     out += [f'\tnj_get( j, "{k}", v.{f} );' for k, f in zip(keys, mems)]
     out.append('}')
     out.append(f'void to_json( json &j, {name} const &v ) {{')
-    out.append('\tj = json{ ' + ', '.join(f'{{ "{k}", v.{f} }}' for k, f in zip(keys, mems)) + ' };')
+    # one assignment per member, as NLOHMANN_DEFINE_TYPE_* generates; json{ { "k", v }, ... } first builds a
+    # two-element array (one more allocation) per member and then takes it apart
+    out += [f'\tj["{k}"] = v.{f};' for k, f in zip(keys, mems)]
     out.append('}')
 out.append('} // namespace nj')
 out.append('''template<typename T>
